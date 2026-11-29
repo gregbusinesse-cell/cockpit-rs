@@ -7,6 +7,7 @@ use crate::erreur::{format_err, Erreur, Res};
 use crate::jour::{self, Date};
 use crate::metrique::{self, Boutique};
 use crate::modeles::{Evenement, TypeFil};
+use crate::store::Store;
 use crate::sources::{pays_fr, revenuecat};
 use async_trait::async_trait;
 use serde::Deserialize;
@@ -60,6 +61,7 @@ impl Source for Supabase {
             let lu = decoder(&data).map_err(|e| revenuecat::nomme(e, b))?;
             let points = points(&lu, &aujourdhui);
             ctx.store.lot(|| {
+                effacer_semaine_davant(&ctx.store, &b.id)?;
                 for (m, j, v) in &points {
                     ctx.store.serie(&b.id, m, j, -1, *v)?;
                 }
@@ -77,6 +79,15 @@ impl Source for Supabase {
         }
         Ok(lignes)
     }
+}
+
+/// La première semaine reprise n'a pas de « sept jours avant » mesuré : les `_j7` que PostHog y avait laissés, presque
+/// vides, feraient des écarts absurdes. Ils sont retirés ; la carte se lit alors sans écart.
+pub fn effacer_semaine_davant(store: &Store, business: &str) -> Res<()> {
+    store.db.execute(
+        "delete from serie where business = ? and jour >= ? and jour < ? and instr(metrique, '_j7') > 0          and (metrique like 'actifs%' or metrique like 'installs%' or metrique like 'essais%')",
+        crate::p![business, DEPUIS, jour::decale(DEPUIS, 7)])?;
+    Ok(())
 }
 
 #[derive(Debug, Deserialize)]

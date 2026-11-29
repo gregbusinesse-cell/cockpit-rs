@@ -351,7 +351,7 @@ export async function nouveau(ctx, relire) {
   const barreFiltres = h("div", { class: "nd-filtres" }, filtre(SECTIONS, "section"), h("div", { class: "nd-filtres-ligne" }, filtre(PAYS, "pays"), filtre(PERIODES, "jours"), filtre(PLATEFORMES, "plateforme")));
   const t = vue.tableau;
   const heure = (v) => new Date(v).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (toutes les 20 minutes). Une période plus longue ne remonte pas avant.`);
+  const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (usage toutes les 20 minutes, entonnoirs et retour toutes les 3 heures). Une période plus longue ne remonte pas avant.`);
   const installs = Object.values(t.pays ?? {}).reduce((s, x) => s + x, 0);
   const contenu = (RENDUS[choix.section](t, lire(t), vue) ?? []).flat(Infinity).filter(Boolean);
   const rien = !t.jours.length && !installs;

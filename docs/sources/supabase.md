@@ -26,6 +26,7 @@ Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 5 min. Clé : `SUPAB
 ## Ce que la source écrit
 
 - `serie` : `actifs`, `installs`, `essais`, leurs `_j7`, au total et par store, à partir du 26 nov. 2026 (`DEPUIS`). À partir de ce jour, la source PostHog n'écrit plus ces métriques, ni les actifs par heure, ni son fil d'essais, pour un business qui a une `supabaseUrl`.
+- La première semaine (26 nov. au 2 déc.), les `_j7` laissés par PostHog sont retirés : pas d'écart plutôt qu'un écart faux.
 - `fil` : essais, achats et renouvellements des 3 derniers jours (formule, prix, pays, aucune identité).
 
 ## Écran New data

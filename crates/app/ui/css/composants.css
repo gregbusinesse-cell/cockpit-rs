@@ -1615,7 +1615,7 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-table > span.entete-table { color: var(--secondaire); align-items: flex-end; }
 .nd-table > span small { color: var(--tertiaire); margin-left: var(--e-s); }
 .nd-table .nd-peu, .nd-table .nd-peu b { color: var(--secondaire); font-weight: 400; }
-.nd-table > span:nth-child(n) > span { text-align: right; }
+.nd-table > span.nd-g { text-align: left; justify-content: flex-start; }
 .nd-barre { position: relative; width: 100%; display: flex; justify-content: flex-end; align-items: center; min-height: var(--t-ligne-table); }
 .nd-barre i { position: absolute; left: 0; top: 20%; bottom: 20%; width: calc(var(--part) * 100%); background: var(--blanc-selection); border-radius: var(--r-barre); }
 .nd-barre b { position: relative; font-weight: 500; padding-right: var(--e-s); }

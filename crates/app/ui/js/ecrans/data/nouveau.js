@@ -36,8 +36,8 @@ function table(titre, colonnes, lignes, note) {
   return bloc(
     enTetePanneau(titre, note && h("span", { class: "accessoire-texte" }, note)),
     h("div", { class: "nd-table", style: { "--nd-colonnes": `minmax(0, 2fr) repeat(${colonnes.length - 1}, minmax(0, 1fr))` } },
-      colonnes.map((c) => h("span", { class: "entete-table" }, c)),
-      lignes.map((l) => l.map((c) => h("span", { title: typeof c === "string" ? c : null }, c ?? "")))),
+      colonnes.map((c, i) => h("span", { class: i ? "entete-table" : "entete-table nd-g" }, c)),
+      lignes.map((l) => l.map((c, i) => h("span", { class: i ? null : "nd-g", title: typeof c === "string" ? c : null }, c ?? "")))),
   );
 }
 
@@ -102,44 +102,48 @@ function palmares(d, groupe) {
 }
 
 // ───────── les sections ─────────
+const ECRANS_OB = {
+  g_floHello: "Bonjour", g_floClaim: "Promesse", g_whom: "Pour qui", g_name: "Prénom", g_hello: "Salutation",
+  g_source: "Comment il a connu Zest", g_restrictions: "Choix des restrictions", g_gWelcome: "Introduction",
+  g_pWelcome: "Introduction grossesse", g_question: "Question", g_feel: "Ressenti", g_answer: "Réponse de Zest",
+  g_gWorry: "Inquiétude", g_worry: "Inquiétude", g_noMore: "Fini les doutes", g_analyse: "Analyse", g_plan: "Plan proposé",
+  g_commit: "Engagement", g_launch: "Lancement", g_weeks: "Semaines de grossesse", g_weeksConfirm: "Semaines confirmées",
+  g_pIntro: "Présentation grossesse", g_toxo: "Toxoplasmose", g_doubts: "Doutes", g_cravings: "Envies", g_firstQ: "Première question",
+};
+
 function onboarding(t, d) {
   const i = d.v("tous", "installs");
   const marches = [["Installs", "installs"], ["Onboarding fini", "onboarding_fini"], ["Paywall vu", "paywall_vu"], ["Achat lancé", "achat_lance"], ["Essai ou achat réussi", "achat_reussi"], ["A payé", "payant"]];
   const chemins = [...new Set(t.etapes.map((e) => e[0]))].filter((c) => c !== "avant_choix");
-  // les étapes communes (avant le choix du chemin) sont ajoutées à chaque chemin
+  // jusqu'au choix des restrictions, tout le monde passe par les mêmes écrans ; ensuite, un tableau par chemin
+  const COMMUNES = 7;
   const entonnoir = (chemin) => {
     const m = new Map();
-    const toutesCommunes = new Map();
     for (const [c, sous, mesure, n, s] of t.etapes) {
-      const cible = c === chemin ? m : toutesCommunes;
-      const e = cible.get(sous) ?? { n: 0, suivis: 0, s: 0 };
+      const rang = +sous.slice(0, 3);
+      if (chemin ? c !== chemin || rang <= COMMUNES : rang > COMMUNES) continue;
+      const e = m.get(sous) ?? { n: 0, suivis: 0, s: 0 };
       if (mesure === "etape") e.n += n;
       else { e.suivis += n; e.s += +s || 0; }
-      cible.set(sous, e);
+      m.set(sous, e);
     }
-    for (const [sous, e] of m) {
-      if (+sous.slice(0, 3) <= 7) {
-        for (const [c, s2, mesure, n, s] of t.etapes) {
-          if (s2 !== sous || c === chemin || chemins.includes(c)) continue;
-          if (mesure === "etape") e.n += n;
-          else { e.suivis += n; e.s += +s || 0; }
-        }
-      }
-    }
-    const l = [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    // les écrans vus par presque personne (retours en arrière d'un chemin à l'autre) fausseraient les pertes
+    const plafond = Math.max(0, ...[...m.values()].map((e) => e.n));
+    const l = [...m.entries()].filter(([, e]) => e.n >= plafond * 0.03).sort((a, b) => a[0].localeCompare(b[0]));
     const max = Math.max(0, ...l.map((x) => x[1].n));
-    return table(CHEMINS[chemin] ?? chemin, ["Étape", "Appareils", "Perdus depuis l'étape d'avant", "Temps moyen"],
+    return table(chemin ? `Ensuite : ${(CHEMINS[chemin] ?? chemin).toLowerCase()}` : "Les premiers écrans, communs à tous", ["Étape", "Appareils", "Perdus depuis l'étape d'avant", "Temps moyen"],
       l.map(([sous, e], k) => {
         const [rang, id] = sous.split("|");
         const avant = k ? l[k - 1][1].n : null;
         const perdus = avant == null ? "" : avant - e.n > 0 ? taux(avant - e.n, avant) : "aucun";
-        return [`${+rang}. ${lisible(id)}`, barre(e.n, max), perdus, e.suivis ? duree(e.s / e.suivis) : ""];
+        return [`${+rang}. ${ECRANS_OB[id] ?? lisible(id)}`, barre(e.n, max), perdus, e.suivis ? duree(e.s / e.suivis) : ""];
       }), "écran par écran, installs de la période");
   };
   const pal = ["restriction", "variante", "chemin"].flatMap((g) => (palmares(d, g) ?? []).map(([a, b]) => [`${a} · ${g}`, b]));
   return [
     cartes(...marches.map(([titre, k], x) => i && [titre, nb(d.v("tous", k)), x ? dec((100 * d.v("tous", k)) / i) + " % des installs" : "première session vue"])),
     table("Ce qui convertit le mieux et le moins bien", ["Critère", "Résultat"], pal, `groupes d'au moins ${MINIMUM} installs`),
+    entonnoir(null),
     chemins.map(entonnoir),
     tableSegments(d, "Par chemin", "chemin"),
     tableSegments(d, "Par variante de paywall", "variante"),
@@ -261,7 +265,7 @@ function notifications(t, d) {
     ),
     n("1_demandee") ? table("De « a accepté » à « envoyée »", ["Marche", "Personnes", "Part de la marche d'avant", "Où part le reste"],
       marches.map(([k, nom, base, pourquoi]) => [nom, barre(n(k), n("0_installs")), taux(n(k), n(base)), pourquoi]), "installs de la période") : null,
-    table("Demandes par endroit", ["Endroit", "Demandes", "Acceptées", "Refusées"], endroits.map((e) => [lisible(e), nb(de(e, "demandee")), nb(de(e, "granted")), nb(de(e, "denied"))])),
+    table("Où la permission est demandée", ["Endroit", "Demandes"], endroits.map((e) => [lisible(e), nb(de(e, "demandee"))]), "la réponse n'indique pas encore l'endroit"),
     table("Par notification", ["Notification", "Destinataires", "Acceptées par Apple ou Google", "Échecs", "dont app désinstallée", "Sans appareil", "Ouvertes", "Achats sous 24 h après ouverture"],
       t.push.map((p) => [MODELES[p.template_key] ?? p.template_key, nb(p.destinataires), nb(p.envoyees), nb(p.echecs), nb(p.desinstalles), nb(p.sans_appareil), taux(p.ouvertes, p.envoyees), nb(p.achats_24h)])),
     table("Après l'ouverture", ["Type ouvert", "Ouvertures", "Temps passé ensuite (moyenne)", "Achat dans la foulée"],
@@ -276,7 +280,7 @@ const DELAIS = ["Moins d'1 h après le début", "Entre 1 h et 24 h", "Le 2e jour
 function abonnements(t, d, vue) {
   const a = t.abonnements;
   const taux_eur = vue.tauxEur ?? 0;
-  const eur = (usd) => (taux_eur ? euros(usd * taux_eur) : nb(usd) + " $");
+  const eur = (usd, d = 0) => (taux_eur ? euros(usd * taux_eur, d) : dec(usd, d) + " $");
   const segments = [...new Set(t.retour.map((r) => r[0]))];
   const de = (k, j) => t.retour.find((r) => r[0] === k && +r[1] === j);
   const courbe = t.retour.filter((r) => r[0] === "tous" && +r[1] > 0 && r[3] > 0).sort((x, y) => x[1].localeCompare(y[1]));
@@ -299,12 +303,12 @@ function abonnements(t, d, vue) {
       rc.mrr != null && ["MRR (RevenueCat)", euros(rc.mrr), "tous pays, en direct"],
       rc.mrr != null && rc.abonnes && ["Revenu mensuel par abonné", euros(rc.mrr / rc.abonnes, 2), nb(rc.abonnes) + " abonnés actifs"],
       rc.mrr != null && ["Objectif 1 M€ par mois", dec((100 * rc.mrr) / 1e6, 2) + " %", "du MRR visé"],
-      i && ["Revenu par install", eur(revenu / i), "encaissé à ce jour sur ces installs, encore partiel"],
+      i && ["Revenu par install", eur(revenu / i, 2), "encaissé à ce jour sur ces installs, encore partiel"],
       rc.churn != null && ["Abonnés perdus par mois (churn)", dec(rc.churn) + " %", "dernier mois complet, RevenueCat"],
       rc.ltv30 != null && ["Encaissé par client payant", euros(rc.ltv30, 2), "dans ses 30 premiers jours, RevenueCat"],
       rc.remboursements != null && ["Remboursements", dec(rc.remboursements) + " %", "des transactions des 3 derniers mois, RevenueCat"],
     ),
-    table("Retour jour par jour", ["Jour après l'install", "Revenus ce jour-là", "Temps passé par personne revenue"],
+    table("Retour jour par jour", ["Jour après l'install", "Personnes revenues", "Temps passé par personne revenue"],
       courbe.map((r) => ["J" + +r[1], taux(r[2], r[3]), r[2] ? duree(r[4] / r[2]) : ""]), "seuls les jours entièrement passés comptent"),
     table("Retour par groupe", garde(["Groupe", "J1", "J2", "J3", "J7", "J14", "J30"]), lignesRetour.filter((l) => l.slice(1).some((x) => x !== "")).map(garde)),
     colonnes.length ? table("Cohortes d'installation", ["Jour d'install", ...colonnes.map((j) => "J" + j)],
@@ -313,7 +317,7 @@ function abonnements(t, d, vue) {
     table("De l'install au paiement, par variante", ["Variante", "Installs", "Essai", "Essai terminé puis payé", "A payé", "Encaissé", "Par install"],
       ["tous", ...d.groupe("variante")].filter((k) => d.v(k, "installs")).map((k) => {
         const u = d.seg.get(k)?.revenu_usd?.somme ?? 0;
-        return [k === "tous" ? "Tous" : nomSegment(k), nb(d.v(k, "installs")), taux(d.v(k, "essai"), d.v(k, "installs")), d.v(k, "essai_arrive_a_terme") ? taux(d.v(k, "payant_apres_essai_termine"), d.v(k, "essai_arrive_a_terme")) : "essais en cours", taux(d.v(k, "payant"), d.v(k, "installs")), eur(u), eur(u / d.v(k, "installs"))];
+        return [k === "tous" ? "Tous" : nomSegment(k), nb(d.v(k, "installs")), taux(d.v(k, "essai"), d.v(k, "installs")), d.v(k, "essai_arrive_a_terme") ? taux(d.v(k, "payant_apres_essai_termine"), d.v(k, "essai_arrive_a_terme")) : "essais en cours", taux(d.v(k, "payant"), d.v(k, "installs")), eur(u), eur(u / d.v(k, "installs"), 2)];
       })),
     a.total ? table("Vie des abonnements commencés sur la période", ["Étape", "Abonnements", "Part"], [
       ["Essais démarrés", nb(a.essais), ""],

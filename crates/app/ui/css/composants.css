@@ -1597,3 +1597,26 @@ button.etape:hover { background: var(--blanc-survol); }
 .plus-valeurs:hover { color: var(--texte); }
 .rang-decoupe.total { padding-right: calc(var(--e-l) + var(--t-arbre-ecarter)); border-top: var(--filet) solid var(--blanc-grille); }
 .rang-decoupe.total .nom-decoupe { padding: 0 var(--e-m); color: var(--secondaire); }
+
+/* New data */
+.nd-filtres { display: flex; flex-direction: column; gap: var(--e-m); align-items: flex-start; }
+.nd-filtres-ligne { display: flex; flex-wrap: wrap; gap: var(--e-m); }
+.nd-note { font: var(--f-petit); color: var(--secondaire); max-width: 100ch; }
+.nd-table {
+  display: grid;
+  grid-template-columns: var(--nd-colonnes);
+  align-items: center;
+  gap: var(--e-s) var(--e-xl);
+  font: var(--f-mini);
+  font-variant-numeric: tabular-nums;
+  color: var(--texte);
+}
+.nd-table > span { min-width: 0; overflow-wrap: anywhere; text-align: right; min-height: var(--t-ligne-table); display: flex; align-items: center; justify-content: flex-end; }
+.nd-table > span.entete-table { color: var(--secondaire); align-items: flex-end; }
+.nd-table > span small { color: var(--tertiaire); margin-left: var(--e-s); }
+.nd-table .nd-peu, .nd-table .nd-peu b { color: var(--secondaire); font-weight: 400; }
+.nd-table > span:nth-child(n) > span { text-align: right; }
+.nd-barre { position: relative; width: 100%; display: flex; justify-content: flex-end; align-items: center; min-height: var(--t-ligne-table); }
+.nd-barre i { position: absolute; left: 0; top: 20%; bottom: 20%; width: calc(var(--part) * 100%); background: var(--blanc-selection); border-radius: var(--r-barre); }
+.nd-barre b { position: relative; font-weight: 500; padding-right: var(--e-s); }
+.nd-case { display: block; width: 100%; text-align: center; border-radius: var(--r-barre); background: color-mix(in srgb, var(--accent) calc(var(--part) * 60%), transparent); }

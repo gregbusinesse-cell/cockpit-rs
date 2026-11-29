@@ -7,26 +7,53 @@ import * as F from "../format.js";
 import { etat } from "./app/etat.js";
 import { choixBoutique, piluleMenu, carteKpi, taux } from "./app/outils.js";
 import { arbre } from "./data/arbre.js";
+import { nouveau } from "./data/nouveau.js";
 
 let dernier = null;
+let onglet = "nouveau";
+const ONGLETS = [
+  { id: "nouveau", libelle: "New data" },
+  { id: "argent", libelle: "Argent" },
+  { id: "ancien", libelle: "Ancien suivi" },
+];
+
+function choisirOnglet(id) {
+  if (!dernier) return;
+  onglet = id;
+  rendu.calme = true;
+  rendre(dernier.racine, dernier.ctx);
+}
 
 async function rendre(racine, ctx) {
+  dernier = { racine, ctx };
+  const onglets = () => segmente(ONGLETS, onglet, choisirOnglet);
+  if (onglet === "nouveau") {
+    ctx.page.sousTitre("Ce que l'app mesure dans Supabase");
+    ctx.page.outils(onglets());
+    const contenu = await nouveau(ctx, () => rendre(racine, ctx));
+    if (onglet === "nouveau") racine.replaceChildren(...contenu);
+    return;
+  }
   const vue = await ctx.appeler("data", { business: ctx.business, periode: etat.periode, build: etat.build });
   dernier = { racine, ctx };
   // un build absent de ce business retombe sur la période
   etat.build = vue.build;
   ctx.page.sousTitre(vue.sousTitre);
   ctx.page.outils(
+    onglets(),
     choixBoutique(ctx, vue.boutique),
     choixBuild(vue),
     segmente(vue.periodes, vue.periode, (p) => choisir(p, null)),
   );
-  const a = await arbre(ctx, vue.arbre);
-  const arbreSection = [titreSection("Arbre des installs", vue.arbre.texte), a];
+  const ancien = onglet === "ancien";
+  const arbreSection = ancien || vue.build ? [titreSection("Arbre des installs", vue.arbre.texte), await arbre(ctx, vue.arbre)] : [];
+  const avertissement = h("div", { class: "nd-note" }, "Ancien suivi PostHog, gardé comme archive : les versions récentes de l'app ne l'alimentent presque plus, ces chiffres ne décrivent donc plus les nouveaux utilisateurs. Les mesures à jour sont dans New data.");
   racine.replaceChildren(
     ...(vue.build
       ? [conversion(vue.conversion), arbreSection, retention(vue.retention)]
-      : [argent(vue.argent), section(vue.acquisition), conversion(vue.conversion), arbreSection, retention(vue.retention), section(vue.usage)]
+      : ancien
+        ? [avertissement, conversion(vue.conversion), arbreSection, retention(vue.retention), section(vue.usage)]
+        : [argent(vue.argent), section(vue.acquisition)]
     )
       .flat(Infinity)
       .filter(Boolean),
@@ -55,8 +82,11 @@ function titreSection(titre, texte) {
 
 /** Le titre de la section et ses cartes. */
 function section(s) {
-  const grille = grilleKpi(...s.kpis.map((c, i) => carteKpi(c, `data.${s.titre}.${i}`)));
-  if (s.kpis.length === 3) grille.classList.add("trois");
+  // jamais de carte vide : sans valeur, elle disparaît, et la section avec elle s'il n'en reste aucune
+  const kpis = (s?.kpis ?? []).filter((c) => c.valeur != null);
+  if (!kpis.length) return [];
+  const grille = grilleKpi(...kpis.map((c) => carteKpi(c, `data.${s.titre}.${c.titre}`)));
+  if (kpis.length === 3) grille.classList.add("trois");
   return [titreSection(s.titre, s.texte), grille];
 }
 
@@ -84,7 +114,7 @@ function argent(a) {
 }
 
 function objectif(o) {
-  if (!o) return panneau({ titre: "Objectif" }, vide("RevenueCat n'a pas encore écrit le MRR du jour."));
+  if (!o) return null;
   return panneau(
     { titre: o.titre, accessoire: pastille(o.pourcent, { couleur: "var(--accent)" }), classe: "objectif" },
     h("div", { class: "objectif-ligne" }, h("span", { class: "objectif-mrr" }, o.mrr), h("span", { class: "objectif-de" }, "de MRR"), h("div", { class: "espace" }), h("span", { class: "objectif-reste" }, o.reste)),
@@ -94,7 +124,7 @@ function objectif(o) {
 }
 
 function conversion(c) {
-  return [section(c.section), c.portes && portes(c.portes)];
+  return [section(c.section), c.portes?.length ? portes(c.portes) : null];
 }
 
 function portes(lignes) {
@@ -114,7 +144,7 @@ function portes(lignes) {
 function retention(r) {
   return [
     section(r.section),
-    bloc(
+    r.cohortes.length > 0 && bloc(
       enTetePanneau("Cohortes", h("span", { class: "accessoire-texte" }, r.sousTitre)),
       r.cohortes.length
         ? h(

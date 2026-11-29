@@ -69,6 +69,7 @@ async fn collecte(b: &Business, ctx: &Contexte) -> Res<usize> {
     let mut l = LecturePostHog {
         series: decodage::series(&hogql(requete_jours(e, depuis, coupe)).await?, &hogql(requete_installs(e, depuis, coupe)).await?)?,
         actifs_heure: decodage::par_heure(&hogql(requete_heures(minuit(&jours_heures[0])?)).await?)?,
+        repris: b.config.supabase_url.is_some(),
         ..Default::default()
     };
     let veille = maintenant.timestamp() - 48 * 3600;

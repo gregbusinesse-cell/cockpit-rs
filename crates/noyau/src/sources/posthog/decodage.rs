@@ -1,4 +1,5 @@
 //! Le décodage des réponses HogQL et leur écriture dans la base.
+use crate::sources::supabase;
 use super::{nom, Lignes, RONDS_DEPUIS, SEGMENTS};
 use crate::dimension::Dimension;
 use crate::erreur::{format_err, Res};
@@ -21,6 +22,9 @@ pub struct LecturePostHog {
     pub fil: Vec<Evenement>,
     /// Nul quand le passage ne l'a pas recalculé (une fois par heure).
     pub horaire: Option<Horaire>,
+    /// Le business a ses mesures dans Supabase : PostHog n'écrit plus actifs, installs ni essais à partir de
+    /// `supabase::DEPUIS`.
+    pub repris: bool,
 }
 
 /// Les installs et les portes des jours à partir de `debut`.
@@ -244,6 +248,10 @@ fn entier(v: &Value) -> Res<i64> {
 pub fn ecrire(l: &LecturePostHog, business: &str, jours: &[String], jours_heures: &[String], maintenant: &Date, store: &Store) -> Res<usize> {
     let mut lignes = 0;
     let mut serie = |metrique: &str, j: &str, heure: i64, v: i64| -> Res<()> {
+        let base = metrique.split('.').next().unwrap_or(metrique);
+        if l.repris && j >= supabase::DEPUIS && (supabase::REPRISES.contains(&base) || heure >= 0) {
+            return Ok(());
+        }
         store.serie(business, metrique, j, heure, v as f64)?;
         lignes += 1;
         Ok(())
@@ -282,7 +290,7 @@ pub fn ecrire(l: &LecturePostHog, business: &str, jours: &[String], jours_heures
         Ok(())
     })?;
     store.lot(|| {
-        for e in &l.fil {
+        for e in l.fil.iter().filter(|_| !l.repris) {
             if store.fil(e)? {
                 lignes += 1;
             }

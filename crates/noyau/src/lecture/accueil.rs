@@ -61,7 +61,7 @@ impl Lectures<'_> {
         let vues = semaines(&self.jours(metrique::VUES_TIKTOK, 14, fin, false)?);
         let installs = semaines(&self.jours(metrique::INSTALLS, 14, fin, false)?);
         let essais = semaines(&self.jours(metrique::ESSAIS, 14, fin, false)?);
-        let revenu = semaines(&self.jours(metrique::REVENU, 14, fin, false)?);
+        let revenu = semaines(&self.jours(metrique::REVENU_EUR, 14, fin, false)?);
         let axe = |nom: &str, c: Option<f64>, a: Option<f64>| AxeScore { nom: nom.into(), note: Score::note(c, a) };
         Ok(Score {
             axes: vec![

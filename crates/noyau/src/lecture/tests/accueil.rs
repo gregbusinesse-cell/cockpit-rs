@@ -50,7 +50,7 @@ fn score_semaine_contre_semaine() {
     // semaine d'avant : 6 au 12 nov. moins 7 jours ; semaine courante : 6 au 12
     for j in 0..7 {
         let (avant, courant) = (jour::decale("2026-10-30", j), jour::decale("2026-11-06", j));
-        for (m, a, c) in [(metrique::INSTALLS, 10.0, 20.0), (metrique::ESSAIS, 2.0, 2.0), (metrique::REVENU, 100.0, 80.0)] {
+        for (m, a, c) in [(metrique::INSTALLS, 10.0, 20.0), (metrique::ESSAIS, 2.0, 2.0), (metrique::REVENU_EUR, 100.0, 80.0)] {
             s.serie("roleo", m, &avant, -1, a).unwrap();
             s.serie("roleo", m, &courant, -1, c).unwrap();
         }

@@ -20,6 +20,10 @@ pub const ESSAIS_ACTIFS: &str = "essais_actifs";
 pub const REVENU_28J: &str = "revenu_28j";
 pub const REVENU: &str = "revenu";
 pub const NOUVEAUX_CLIENTS: &str = "nouveaux_clients";
+/// Les mêmes montants convertis en euros par RevenueCat lui-même (`currency=EUR`).
+pub const MRR_EUR: &str = "mrr_eur";
+pub const REVENU_EUR: &str = "revenu_eur";
+pub const REVENU_28J_EUR: &str = "revenu_28j_eur";
 // App Store Connect et Play Console
 pub const TELECHARGEMENTS: &str = "telechargements";
 // Firebase
@@ -44,9 +48,9 @@ pub fn latence_ia(fournisseur: &str) -> String { format!("ms_ia.{fournisseur}") 
 
 /// Ce qui reste d'un revenu brut après TVA et commission des stores.
 pub const PART_NETTE: f64 = 0.72;
+/// Taux approché, pour les seuls coûts d'IA et de voix facturés en dollars. Les revenus ne passent jamais par lui :
+/// RevenueCat les donne en euros.
 pub const EUR_PAR_USD: f64 = 0.92;
-
-pub fn en_euros(usd: f64) -> f64 { usd * EUR_PAR_USD }
 
 /// Les métriques relevées par boutique s'écrivent `base.app_store` et `base.play_store`, la base est le total.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -70,9 +74,10 @@ impl Boutique {
         store.somme(business, TELECHARGEMENTS, &parts, jour)
     }
 
-    pub const SEPAREES: [&'static str; 18] = [
+    pub const SEPAREES: [&'static str; 21] = [
         ACTIFS, ACTIFS_J7, ACTIFS_HEURE, INSTALLS, INSTALLS_J7, ESSAIS, ESSAIS_J7, RONDS, RONDS_J7,
         ACHATS, MRR_BRUT, MRR_NET, ABONNES, ESSAIS_ACTIFS, REVENU_28J, REVENU, NOUVEAUX_CLIENTS, TELECHARGEMENTS,
+        MRR_EUR, REVENU_EUR, REVENU_28J_EUR,
     ];
 
     pub fn separee(m: &str) -> bool { Self::SEPAREES.contains(&m) }

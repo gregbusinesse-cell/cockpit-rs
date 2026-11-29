@@ -12,7 +12,8 @@ use noyau::lecture::decoupage::{self, ECRANS, RONDS_DEPUIS};
 use noyau::lecture::fenetre::{Chiffres, Cumul, Fenetre, Periode};
 use noyau::lecture::format::{self as fmt, VIDE};
 use noyau::lecture::Lectures;
-use noyau::metrique::{self as m, en_euros, EUR_PAR_USD};
+use noyau::metrique as m;
+use noyau::sources::{revenuecat, supabase};
 use noyau::modeles::{Cohorte, Evenement, TypeFil};
 use noyau::Res;
 use serde::Serialize;
@@ -207,6 +208,65 @@ fn carte(titre: &str, c: Chiffres, texte: fn(f64) -> String, delta: fn(Option<f6
     }
 }
 
+/// Ce que montre New data : les cumuls Supabase et les chiffres de RevenueCat.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct VueNouveau {
+    tableau: serde_json::Value,
+    revenuecat: serde_json::Value,
+    /// Euros par dollar, tel que RevenueCat convertit le MRR du jour.
+    taux_eur: Option<f64>,
+}
+
+/// Une lecture est gardée ce temps en mémoire : changer de section ou revenir sur un filtre ne relit rien.
+const GARDE_NOUVEAU: std::time::Duration = std::time::Duration::from_secs(300);
+static CACHE_NOUVEAU: std::sync::Mutex<Vec<(String, std::time::Instant, VueNouveau)>> = std::sync::Mutex::new(Vec::new());
+
+/// Seule commande de cet écran qui lit le réseau (docs/sources/supabase.md) : les filtres sont trop nombreux pour
+/// être tous rangés en base à l'avance.
+#[tauri::command]
+pub async fn new_data(etat: State<'_, Etat>, business: Option<String>, pays: Option<String>, plateforme: Option<String>,
+                      jours: i64) -> Rep<VueNouveau> {
+    let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    let b = l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned()
+        .ok_or("Ce business n'a pas d'adresse Supabase (Réglages, ou la graine : supabaseUrl).")?;
+    let cle = format!("{}|{pays:?}|{plateforme:?}|{jours}", b.id);
+    let garde = CACHE_NOUVEAU.lock().ok()
+        .and_then(|c| c.iter().find(|x| x.0 == cle && x.1.elapsed() < GARDE_NOUVEAU).map(|x| x.2.clone()));
+    let mut vue = match garde {
+        Some(v) => v,
+        None => {
+            let ctx = etat.collecteur.contexte().map_err(texte)?;
+            let tableau = supabase::tableau(&b, &ctx, pays.as_deref(), plateforme.as_deref(), jours).await.map_err(texte)?;
+            // sans RevenueCat, la page reste lisible : ses cartes sont simplement absentes
+            let revenuecat = revenuecat::indicateurs(&b, &ctx).await.unwrap_or_else(|e| {
+                eprintln!("New data, RevenueCat : {e}");
+                serde_json::json!({})
+            });
+            let v = VueNouveau { tableau, revenuecat, taux_eur: None };
+            if let Ok(mut c) = CACHE_NOUVEAU.lock() {
+                c.retain(|x| x.0 != cle && x.1.elapsed() < GARDE_NOUVEAU);
+                c.push((cle, std::time::Instant::now(), v.clone()));
+            }
+            v
+        }
+    };
+    // les chiffres du jour viennent de la base, toujours les derniers
+    let jour = jour::cle(&l.maintenant);
+    let lu = |m: &str| l.valeur(m, &jour, false).ok().flatten();
+    let (mrr, mrr_usd) = (lu(m::MRR_EUR), lu(m::MRR_BRUT));
+    vue.taux_eur = mrr.zip(mrr_usd).filter(|(_, usd)| *usd > 0.0).map(|(eur, usd)| eur / usd);
+    if let Some(o) = vue.revenuecat.as_object_mut() {
+        if let Some(v) = mrr {
+            o.insert("mrr".into(), v.into());
+        }
+        if let Some(v) = lu(m::ABONNES) {
+            o.insert("abonnes".into(), v.into());
+        }
+    }
+    Ok(vue)
+}
+
 #[tauri::command]
 pub async fn data(etat: State<'_, Etat>, business: Option<String>, periode: Periode, build: Option<String>)
     -> Rep<VueData> {
@@ -277,18 +337,27 @@ fn sous_titre_cohortes() -> String {
 
 // argent
 
+/// D'où viennent les euros, avec les montants en dollars du tableau de bord de RevenueCat pour comparer.
+fn texte_argent(l: &Lectures, jour: &str) -> Res<String> {
+    let base = "Le brut de RevenueCat (TVA et commissions des stores comprises), converti en euros par RevenueCat lui-même, relu toutes les 5 minutes.";
+    let (Some(mrr), Some(rev)) = (l.valeur(m::MRR_BRUT, jour, false)?, l.valeur(m::REVENU_28J, jour, false)?) else {
+        return Ok(base.into());
+    };
+    Ok(format!("{base} En dollars, comme sur son tableau de bord : MRR {} $, revenu 28 j {} $.", fmt::entier(mrr), fmt::entier(rev)))
+}
+
 fn argent(l: &Lectures, f: &Fenetre) -> Res<Argent> {
     let n = if f.jour() { 14 } else { f.n() };
     let pas = (n / 5).max(1) as usize;
     let fin = f.fin();
     let aujourdhui = jour::cle(&l.maintenant);
     let kpis = vec![
-        carte("MRR", f.mesure(l, m::MRR_BRUT, None, Cumul::Dernier)?.map(en_euros), fmt::euros, delta_euros, false),
-        carte("Revenu", f.mesure(l, m::REVENU, None, Cumul::Somme)?.map(en_euros), fmt::euros, fmt::evolution, false),
+        carte("MRR", f.mesure(l, m::MRR_EUR, None, Cumul::Dernier)?, fmt::euros, delta_euros, false),
+        carte("Revenu", f.mesure(l, m::REVENU_EUR, None, Cumul::Somme)?, fmt::euros, fmt::evolution, false),
         carte("Abonnés", f.mesure(l, m::ABONNES, None, Cumul::Dernier)?, entier, delta_unites, false),
         carte("Essais actifs", f.mesure(l, m::ESSAIS_ACTIFS, None, Cumul::Dernier)?, entier, delta_unites, false),
         carte("Achats", f.mesure(l, m::ACHATS, None, Cumul::Somme)?, entier, fmt::evolution, false),
-        carte("Revenu 28 j", f.mesure(l, m::REVENU_28J, None, Cumul::Dernier)?.map(en_euros), fmt::euros, fmt::evolution, false),
+        carte("Revenu 28 j", f.mesure(l, m::REVENU_28J_EUR, None, Cumul::Dernier)?, fmt::euros, fmt::evolution, false),
         carte("Coût IA", f.mesure(l, m::COUT_IA, None, Cumul::Somme)?, fmt::euros, fmt::evolution, true),
         carte("Coût voix", f.mesure(l, m::COUT_VOIX, None, Cumul::Somme)?, fmt::euros, fmt::evolution, true),
     ];
@@ -301,8 +370,7 @@ fn argent(l: &Lectures, f: &Fenetre) -> Res<Argent> {
     Ok(Argent {
         section: Section {
             titre: "Argent",
-            texte: format!("Le brut de RevenueCat, TVA et commission Apple comprises, en euros à {} € le dollar.",
-                           fmt::decimal(EUR_PAR_USD, 2)),
+            texte: texte_argent(l, &aujourdhui)?,
             kpis,
         },
         objectif: l.objectif(&aujourdhui)?.map(|o| Objectif {
@@ -320,7 +388,7 @@ fn argent(l: &Lectures, f: &Fenetre) -> Res<Argent> {
             }),
         }),
         mrr: Courbe {
-            valeurs: l.jours(m::MRR_BRUT, n, &fin, false)?.into_iter().map(|v| v.map(en_euros)).collect(),
+            valeurs: l.jours(m::MRR_EUR, n, &fin, false)?,
             etiquettes: etiquettes.clone(),
         },
         achats: BarresAchats {

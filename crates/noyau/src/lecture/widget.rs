@@ -42,7 +42,7 @@ impl Lectures<'_> {
         let f = Fenetre { periode: Periode::Jour, maintenant: self.maintenant };
         let fin = f.fin();
         let n = Periode::Mois.n();
-        let euros = |v: Option<f64>| v.map(|v| format::euros(metrique::en_euros(v)));
+        let euros = |v: Option<f64>| v.map(format::euros);
         let kpi = |libelle: &str, c: &super::fenetre::Chiffres, delta: Option<String>, note: Option<String>| Kpi {
             libelle: libelle.into(),
             valeur: c.valeur.map(format::entier).unwrap_or_else(|| format::VIDE.into()),
@@ -70,15 +70,15 @@ impl Lectures<'_> {
 
         Ok(ResumeWidget {
             maj,
-            revenu: euros(self.valeur(metrique::REVENU, &fin, false)?).unwrap_or_else(|| format::VIDE.into()),
-            hier: format!("hier {}", euros(self.valeur(metrique::REVENU, &jour::decale(&fin, -1), false)?)
+            revenu: euros(self.valeur(metrique::REVENU_EUR, &fin, false)?).unwrap_or_else(|| format::VIDE.into()),
+            hier: format!("hier {}", euros(self.valeur(metrique::REVENU_EUR, &jour::decale(&fin, -1), false)?)
                 .unwrap_or_else(|| format::VIDE.into())),
             detail: if detail.is_empty() { format::VIDE.into() } else { detail },
             cumul: self.revenu_cumule(n, &fin)?.into_iter().map(|c| c.euros).collect(),
             jours: n,
             kpis: vec![
                 kpi("Abonnés", &abonnes, format::unites(format::ecart(abonnes.valeur, abonnes.avant)),
-                    euros(self.valeur(metrique::MRR_BRUT, &fin, false)?).map(|e| format!("MRR {e}"))),
+                    euros(self.valeur(metrique::MRR_EUR, &fin, false)?).map(|e| format!("MRR {e}"))),
                 kpi("Essais", &essais, format::unites(format::ecart(essais.valeur, essais.avant)),
                     self.valeur(metrique::ESSAIS_ACTIFS, &fin, false)?.map(|v| format!("{} en cours", format::entier(v)))),
                 kpi("Installs", &installs, format::evolution(installs.valeur, installs.avant),

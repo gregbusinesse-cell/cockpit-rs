@@ -366,3 +366,7 @@ Clé, valeur texte (`Store::reglage`, `regler`, qui efface la clé pour `None`) 
 | `veille.videos` | vidéos gardées par mot-clé et par plateforme à chaque passage de la Veille, de 10 à 100 (`REGLAGE_VIDEOS`), absent = 40 ; la version Swift l'ignore |
 | `posthog.horaire.<business>` | instant ISO du dernier calcul de `install` et `porte`, refaits au plus une fois par heure |
 | `graine` | date ISO de modification de la graine déjà appliquée |
+
+## Métriques ajoutées (nov. 2026)
+
+`mrr_eur`, `revenu_eur`, `revenu_28j_eur` : source RevenueCat, montants convertis par RevenueCat. `actifs`, `installs`, `essais` (et `_j7`) à partir du 26 nov. 2026 : source Supabase ([`sources/supabase.md`](sources/supabase.md)).

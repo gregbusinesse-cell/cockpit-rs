@@ -30,7 +30,7 @@ fn periode_couverte_en_partie() {
     assert!(vues.valeur == Some(300.0) && vues.avant.is_none() && vues.couverture().as_deref() == Some("sur 3 j"));
     let mrr = f.mesure(&l, metrique::MRR_BRUT, None, Cumul::Dernier).unwrap();
     assert!(mrr.valeur == Some(500.0) && mrr.jours.is_none());
-    let euros = vues.map(metrique::en_euros);
+    let euros = vues.map(|v| v * 0.92);
     assert!(euros.valeur == Some(276.0) && euros.serie.last() == Some(&Some(92.0)) && euros.couverture().as_deref() == Some("sur 3 j"));
 }
 

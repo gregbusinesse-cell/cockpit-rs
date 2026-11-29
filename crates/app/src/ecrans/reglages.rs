@@ -8,7 +8,7 @@ use noyau::collecte::{lurkapi, tikhub};
 use noyau::lecture::format;
 use noyau::lecture::recherche::plier;
 use noyau::modeles::TypeFil;
-use noyau::sources::{app_store_connect, posthog, revenuecat};
+use noyau::sources::{app_store_connect, posthog, revenuecat, supabase};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
@@ -133,12 +133,13 @@ pub async fn supprimer_business(etat: State<'_, Etat>, id: String) -> Rep<()> {
 }
 
 /// Les clés rangées par business dans le trousseau, avec leur libellé.
-const CLES: [(&str, &str); 5] = [
+const CLES: [(&str, &str); 6] = [
     (lurkapi::CLE, "LurkAPI, clé API (veille, recommandé)"),
     (tikhub::CLE, "TikHub, clé API (veille, repli)"),
     (posthog::CLE_PROJET, "PostHog, id du projet"),
     (posthog::CLE_API, "PostHog, clé personnelle scopée au projet"),
     (revenuecat::NOM_CLE, "RevenueCat, clé secrète v2 en lecture"),
+    (supabase::NOM_CLE, "Supabase, clé service_role (écran New data)"),
 ];
 
 /// Le nom du trousseau du système, tel que l'onglet Clés l'écrit.

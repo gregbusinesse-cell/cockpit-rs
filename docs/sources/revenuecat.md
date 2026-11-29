@@ -101,3 +101,9 @@ Pour chaque business, à la suite : `projects`, `overview`, les 6 graphiques, pu
 - **Prix** : la version Swift passait par `formatted(.currency(code:).locale(fr_FR))`. Ici, une table de symboles en dur : une devise hors de la table s'affiche avec son code ISO (`CHF`, `INR`), et les décimales ne sont à 0 que pour `JPY` et `KRW`.
 - **Secrets** : une erreur de lecture de la clé autre que `NonConfigure` porte ici le nom du business ; la version Swift la remontait telle quelle.
 - Le reste suit la version Swift : mêmes appels, mêmes fenêtres, mêmes mesures, mêmes ids du fil.
+
+## Les euros
+
+Depuis le 29 nov. 2026, plus aucun revenu n'est converti à un taux fixe. Chaque passage (5 min) relit aussi l'overview et les graphiques `mrr` et `revenue` avec `currency=EUR` : RevenueCat convertit lui-même, et la source écrit `mrr_eur`, `revenu_eur`, `revenu_28j_eur` (total et par store). Les métriques en dollars restent telles quelles. `metrique::EUR_PAR_USD` ne sert plus qu'aux coûts d'IA. Avec une `supabaseUrl`, le fil Firestore est sauté.
+
+`indicateurs` (écran New data) lit `churn` (dernier mois complet), `ltv_per_paying_customer` (30 jours) et `refund_rate` (3 mois).

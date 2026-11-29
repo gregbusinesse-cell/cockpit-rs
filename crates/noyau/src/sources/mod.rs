@@ -10,6 +10,7 @@ pub mod pays_fr;
 pub mod play_console;
 pub mod posthog;
 pub mod revenuecat;
+pub mod supabase;
 pub mod tiktok;
 pub mod veille;
 pub mod youtube;
@@ -22,6 +23,7 @@ pub fn toutes() -> Vec<Arc<dyn Source>> {
     vec![
         Arc::new(posthog::PostHog),
         Arc::new(revenuecat::RevenueCat),
+        Arc::new(supabase::Supabase),
         Arc::new(app_store_connect::AppStoreConnect),
         Arc::new(play_console::PlayConsole),
         Arc::new(tiktok::TikTok),

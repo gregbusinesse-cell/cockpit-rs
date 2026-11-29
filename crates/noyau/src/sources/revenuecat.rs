@@ -44,7 +44,7 @@ pub type Jours = HashMap<String, HashMap<String, f64>>;
 impl Source for RevenueCat {
     fn id(&self) -> &'static str { "revenuecat" }
     fn nom(&self) -> &'static str { "RevenueCat" }
-    fn cadence(&self) -> i64 { 30 * 60 }
+    fn cadence(&self) -> i64 { 5 * 60 }
 
     async fn collecte(&self, ctx: &Contexte) -> Res<usize> {
         let dernier = ctx.store.dernier_succes(self.id())?;
@@ -72,10 +72,10 @@ async fn collecte(b: &Business, cle: &str, dernier: Option<Date>, ctx: &Contexte
         async move { ctx.http.donnees(&r).await }
     };
     let projet = projet(&lire("/projects".into()).await?, &b.nom)?;
-    let apercu = apercu(&lire(format!("/projects/{projet}/metrics/overview")).await?)?;
+    let apercu = self::apercu(&lire(format!("/projects/{projet}/metrics/overview")).await?)?;
     let aujourdhui = jour::aujourdhui();
     let mut complet = dernier.is_some();
-    for m in [metrique::REVENU_28J, metrique::REVENU, metrique::NOUVEAUX_CLIENTS] {
+    for m in [metrique::REVENU_28J, metrique::REVENU, metrique::NOUVEAUX_CLIENTS, metrique::REVENU_28J_EUR, metrique::REVENU_EUR] {
         let suivies = std::iter::once(m.to_string()).chain(Boutique::TOUTES.iter().map(|s| s.metrique(m)));
         for s in suivies {
             complet = complet && !ctx.store.historique_incomplet(&b.id, &s, HISTORIQUE, &aujourdhui)?;
@@ -93,16 +93,28 @@ async fn collecte(b: &Business, cle: &str, dernier: Option<Date>, ctx: &Contexte
         revenu: graphique("revenue", &jour::decale(&debut, 1 - FENETRE_REVENU), "store").await?,
         nouveaux: graphique("customers_new", &debut, "first_platform").await?,
     };
+    // Les montants en euros, convertis par RevenueCat : même overview, mêmes graphiques, `currency=EUR`.
+    let apercu_eur = self::apercu(&lire(format!("/projects/{projet}/metrics/overview?currency=EUR")).await?)?;
+    let g_eur = Graphiques {
+        mrr: graphique("mrr", &debut, "store&currency=EUR").await?,
+        revenu: graphique("revenue", &jour::decale(&debut, 1 - FENETRE_REVENU), "store&currency=EUR").await?,
+        abonnes: g.abonnes.clone(),
+        essais: g.essais.clone(),
+        achats: g.achats.clone(),
+        nouveaux: g.nouveaux.clone(),
+    };
     let mut points_lus = Vec::new();
     for boutique in [None, Some(Boutique::AppStore), Some(Boutique::PlayStore)] {
         points_lus.extend(points(&g, &apercu, boutique, &debut, &aujourdhui)?);
+        points_lus.extend(en_monnaie_euro(points(&g_eur, &apercu_eur, boutique, &debut, &aujourdhui)?));
     }
     ecrire(&points_lus, &b.id, &ctx.store)?;
     let mut lignes = points_lus.len();
 
     // Fil ACHAT : la v2 ne liste pas les transactions d'un projet. On part des comptes payants que la Function
     // de Roleo vient de relire (webhook RevenueCat) dans Firestore, puis on lit leurs abonnements récents.
-    if let Some(firebase) = &b.config.firebase_project {
+    // Avec Supabase, le fil vient des événements des stores (source Supabase), pas de Firestore.
+    if let Some(firebase) = b.config.firebase_project.as_ref().filter(|_| b.config.supabase_url.is_none()) {
         let depuis = dernier.map_or_else(|| jour::maintenant() - Duration::hours(PREMIERS_ACHATS), |d| d - Duration::hours(2));
         let url = format!("https://firestore.googleapis.com/v1/projects/{firebase}/databases/(default)/documents:runQuery");
         let r = Requete::new(url, "POST")
@@ -383,6 +395,71 @@ pub fn points_des_series(apercu: &Apercu, s: &Series, revenu28j: &Serie, aujourd
         point(metrique::REVENU_28J, aujourdhui, apercu.revenu28j),
     ]);
     p
+}
+
+/// Les indicateurs d'abonnement que RevenueCat calcule sur tout l'historique, pour l'écran New data : le churn du
+/// dernier mois complet, l'encaissé par client payant sur 30 jours et le taux de remboursement sur 90 jours.
+/// Un indicateur illisible est simplement absent.
+pub async fn indicateurs(b: &Business, ctx: &Contexte) -> Res<Value> {
+    let cle = ctx.secrets.valeur(NOM_CLE, b).await?;
+    let projets = ctx.http.donnees(&Requete::get(format!("{BASE}/projects")).jeton(&cle)).await?;
+    let projet = projet(&projets, &b.nom)?;
+    let aujourdhui = jour::aujourdhui();
+    let depuis = jour::decale(&aujourdhui, -89);
+    let mut r = serde_json::Map::new();
+    for nom in ["churn", "ltv_per_paying_customer", "refund_rate"] {
+        let url = format!(
+            "{BASE}/projects/{projet}/charts/{nom}?resolution=2&start_date={depuis}&end_date={aujourdhui}&currency=EUR");
+        let data = ctx.http.donnees(&Requete::get(url).jeton(&cle)).await?;
+        let j: Value = decoder(&data)?;
+        let total = |mesure: &str| j["summary"]["total"][mesure].as_f64().or_else(|| j["summary"]["average"][mesure].as_f64());
+        match nom {
+            "churn" => {
+                if let Some((mois, v)) = dernier_mois_complet(&j, "Churn Rate") {
+                    r.insert("churn".into(), json!(v));
+                    r.insert("churnMois".into(), json!(mois));
+                }
+            }
+            "ltv_per_paying_customer" => {
+                if let Some(v) = total("Realized LTV / Paying Customer (30 days)") {
+                    r.insert("ltv30".into(), json!(v));
+                }
+            }
+            _ => {
+                if let Some(v) = total("Refund Rate") {
+                    r.insert("remboursements".into(), json!(v));
+                }
+            }
+        }
+    }
+    Ok(Value::Object(r))
+}
+
+/// La valeur d'une mesure au dernier mois que RevenueCat dit complet, et ce mois en secondes Unix.
+pub fn dernier_mois_complet(j: &Value, mesure: &str) -> Option<(i64, f64)> {
+    let i = j["measures"].as_array()?.iter().position(|m| m["display_name"] == mesure)? as i64;
+    j["values"].as_array()?.iter()
+        .filter(|v| v["measure"].as_i64() == Some(i) && v["incomplete"] == false)
+        .filter_map(|v| Some((v["cohort"].as_f64()? as i64, v["value"].as_f64()?)))
+        .max_by_key(|x| x.0)
+}
+
+/// Des points calculés sur les réponses en euros, on ne garde que les montants, sous leur métrique en euros
+/// (le suffixe du store reste).
+pub fn en_monnaie_euro(points: Vec<Point>) -> Vec<Point> {
+    points.into_iter().filter_map(|p| {
+        let (base, suite) = match p.metrique.split_once('.') {
+            Some((b, s)) => (b.to_string(), format!(".{s}")),
+            None => (p.metrique.clone(), String::new()),
+        };
+        let euro = match base.as_str() {
+            metrique::MRR_BRUT => metrique::MRR_EUR,
+            metrique::REVENU => metrique::REVENU_EUR,
+            metrique::REVENU_28J => metrique::REVENU_28J_EUR,
+            _ => return None,
+        };
+        Some(Point { metrique: format!("{euro}{suite}"), ..p })
+    }).collect()
 }
 
 pub fn ecrire(points: &[Point], business: &str, store: &Store) -> Res<()> {

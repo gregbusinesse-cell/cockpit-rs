@@ -103,5 +103,6 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         accueil::ouvrir_notes,
         data::data,
         data::arbre,
+        data::new_data,
     ]
 }

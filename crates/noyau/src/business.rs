@@ -36,6 +36,9 @@ pub struct Config {
     pub play_bucket: Option<String>,
     #[serde(rename = "firebaseProject", skip_serializing_if = "Option::is_none")]
     pub firebase_project: Option<String>,
+    /// L'adresse du projet Supabase de l'app (cumuls de l'écran New data, docs/sources/supabase.md).
+    #[serde(rename = "supabaseUrl", skip_serializing_if = "Option::is_none")]
+    pub supabase_url: Option<String>,
     #[serde(rename = "posthogHost", skip_serializing_if = "Option::is_none")]
     pub posthog_host: Option<String>,
     #[serde(rename = "contenuDir", skip_serializing_if = "Option::is_none")]
@@ -52,7 +55,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             app_store_id: None, asc_issuer: None, asc_vendor: None, play_package: None, play_bucket: None,
-            firebase_project: None, posthog_host: None, contenu_dir: None,
+            firebase_project: None, supabase_url: None, posthog_host: None, contenu_dir: None,
             pays: vec![], genre: 6017, objectif_mensuel_eur: 10_000.0, evenements: Evenements::default(),
             claude: "ANTHROPIC_API_KEY".into(),
         }

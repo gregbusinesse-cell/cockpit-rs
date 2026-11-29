@@ -77,6 +77,7 @@ fn lecture() -> LecturePostHog {
             installs: decodage::installs(&l(&format!("[{}]", installs.join(", ")))).unwrap(),
             portes: decodage::portes(&l(r#"[["2026-11-12", "onboarding", 8, 2, 1], ["2026-11-12", "round_locked", 12, 1, 0]]"#)).unwrap(),
         }),
+        repris: false,
     }
 }
 

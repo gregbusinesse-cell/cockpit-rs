@@ -7,7 +7,7 @@ use crate::modeles::Cohorte;
 use chrono::Duration;
 use serde::Serialize;
 
-/// Le MRR brut de RevenueCat face à l'objectif mensuel, en euros au taux `metrique::EUR_PAR_USD`.
+/// Le MRR brut de RevenueCat face à l'objectif mensuel, en euros convertis par RevenueCat.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Objectif {
@@ -89,20 +89,20 @@ pub struct CumulJour {
 
 impl Lectures<'_> {
     pub fn objectif(&self, jour: &str) -> Res<Option<Objectif>> {
-        let Some(mrr) = self.valeur(metrique::MRR_BRUT, jour, false)? else { return Ok(None) };
-        let avant = self.valeur(metrique::MRR_BRUT, &jour::decale(jour, -30), false)?;
+        let Some(mrr) = self.valeur(metrique::MRR_EUR, jour, false)? else { return Ok(None) };
+        let avant = self.valeur(metrique::MRR_EUR, &jour::decale(jour, -30), false)?;
         Ok(Some(Objectif {
             cible_eur: self.businesses.iter().map(|b| b.config.objectif_mensuel_eur).sum(),
-            mrr_eur: metrique::en_euros(mrr),
-            rythme_par_jour_eur: avant.map(|a| metrique::en_euros(mrr - a) / 30.0),
+            mrr_eur: mrr,
+            rythme_par_jour_eur: avant.map(|a| (mrr - a) / 30.0),
         }))
     }
 
     /// Le revenu brut en euros cumulé jour par jour sur les `n` jours jusqu'à `fin`, les jours sans relevé sautés.
     pub fn revenu_cumule(&self, n: i64, fin: &str) -> Res<Vec<CumulJour>> {
         let mut total = 0.0;
-        Ok(jour::derniers(n, fin).into_iter().zip(self.jours(metrique::REVENU, n, fin, false)?).filter_map(|(cle, v)| {
-            total += metrique::en_euros(v?);
+        Ok(jour::derniers(n, fin).into_iter().zip(self.jours(metrique::REVENU_EUR, n, fin, false)?).filter_map(|(cle, v)| {
+            total += v?;
             Some(CumulJour { jour: cle, euros: total })
         }).collect())
     }

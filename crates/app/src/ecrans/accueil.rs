@@ -8,7 +8,7 @@ use noyau::lecture::accueil::{self, VIDEOS_PAR_JOUR};
 use noyau::lecture::fenetre::{Chiffres, Cumul, Fenetre, Periode};
 use noyau::lecture::format::{self as fmt, VIDE};
 use noyau::lecture::{Lectures, SEUIL_VIDEO};
-use noyau::metrique::{self as m, en_euros};
+use noyau::metrique as m;
 use noyau::modeles::{Evenement, LignePlan, Ton};
 use noyau::sources::classements::nom_genre;
 use serde::Serialize;
@@ -258,10 +258,10 @@ pub async fn accueil(etat: State<'_, Etat>, business: Option<String>, periode: P
 
 /// Le revenu brut de la période en euros ; la courbe le cumule jour par jour, sur 30 jours pour aujourd'hui.
 fn heros(l: &Lectures, f: &Fenetre) -> noyau::Res<Heros> {
-    let revenu = f.mesure(l, m::REVENU, None, Cumul::Somme)?.map(en_euros);
+    let revenu = f.mesure(l, m::REVENU_EUR, None, Cumul::Somme)?;
     let (delta, ton) = if f.jour() {
-        let hier = l.valeur(m::REVENU, &jour::decale(&f.fin(), -1), false)?;
-        (hier.map(|v| format!("hier {}", fmt::euros(en_euros(v)))), "neutre")
+        let hier = l.valeur(m::REVENU_EUR, &jour::decale(&f.fin(), -1), false)?;
+        (hier.map(|v| format!("hier {}", fmt::euros(v))), "neutre")
     } else {
         (revenu.couverture().or_else(|| fmt::evolution(revenu.valeur, revenu.avant)), ton(fmt::ecart(revenu.valeur, revenu.avant), false))
     };
@@ -290,9 +290,9 @@ fn six(l: &Lectures, f: &Fenetre) -> noyau::Res<Vec<Carte>> {
     let mut cartes = Vec::new();
     let abonnes = f.mesure(l, m::ABONNES, None, Cumul::Dernier)?;
     let ecart = fmt::ecart(abonnes.valeur, abonnes.avant);
-    let mrr = f.mesure(l, m::MRR_BRUT, None, Cumul::Dernier)?.valeur;
+    let mrr = f.mesure(l, m::MRR_EUR, None, Cumul::Dernier)?.valeur;
     cartes.push(carte("Abonnés", &abonnes, entier(abonnes.valeur), fmt::unites(ecart), ton(ecart, false),
-                      Some(format!("MRR {}", euros(mrr.map(en_euros)))), abonnes.serie.clone(), false));
+                      Some(format!("MRR {}", euros(mrr))), abonnes.serie.clone(), false));
 
     let essais = f.mesure(l, m::ESSAIS, Some(m::ESSAIS_J7), Cumul::Somme)?;
     let ecart = fmt::ecart(essais.valeur, essais.avant);
@@ -355,7 +355,7 @@ fn semaine(l: &Lectures, aujourdhui: &str) -> noyau::Res<Semaine> {
     let courante = jours.iter().position(|j| j == aujourdhui).unwrap_or(jours.len().saturating_sub(1));
     let dimanche = jours.last().cloned().unwrap_or_else(|| aujourdhui.to_string());
     let revenu = |fin: &str| -> noyau::Res<Vec<Option<f64>>> {
-        Ok(l.jours(m::REVENU, 7, fin, false)?.into_iter().map(|v| v.map(en_euros)).collect())
+        l.jours(m::REVENU_EUR, 7, fin, false)
     };
     let depuis_lundi = |v: &[Option<f64>]| Cumul::Somme.de(&v[..(courante + 1).min(v.len())]);
     let a = revenu(&dimanche)?;

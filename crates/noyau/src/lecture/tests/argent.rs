@@ -12,8 +12,8 @@ fn cohorte(jour: &str, installs: i64, j1: Option<i64>) -> Cohorte {
 #[test]
 fn objectif_en_euros_et_arrivee() {
     let s = store();
-    s.serie("roleo", metrique::MRR_BRUT, "2026-10-14", -1, 250.0).unwrap();
-    s.serie("roleo", metrique::MRR_BRUT, "2026-11-13", -1, 700.0).unwrap();
+    s.serie("roleo", metrique::MRR_EUR, "2026-10-14", -1, 230.0).unwrap();
+    s.serie("roleo", metrique::MRR_EUR, "2026-11-13", -1, 644.0).unwrap();
     let o = lectures(&s).objectif("2026-11-13").unwrap().unwrap();
     assert_eq!(o.cible_eur, 10_000.0);
     assert!((o.mrr_eur - 644.0).abs() < 1e-9);
@@ -28,7 +28,7 @@ fn objectif_en_euros_et_arrivee() {
 #[test]
 fn pas_d_arrivee_sans_hausse_ni_trop_loin() {
     let s = store();
-    s.serie("roleo", metrique::MRR_BRUT, "2026-11-13", -1, 700.0).unwrap();
+    s.serie("roleo", metrique::MRR_EUR, "2026-11-13", -1, 644.0).unwrap();
     let l = lectures(&s);
     assert_eq!(l.objectif("2026-11-13").unwrap().unwrap().arrivee(&maintenant()), None);
     let lente = Objectif { cible_eur: 10_000.0, mrr_eur: 600.0, rythme_par_jour_eur: Some(1.0) };

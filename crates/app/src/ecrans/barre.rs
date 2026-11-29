@@ -125,7 +125,7 @@ pub async fn barre(etat: State<'_, Etat>) -> Rep<Barre> {
         Ok(l.valeur(m, &jour, false).map_err(texte)?.map_or_else(|| format::VIDE.to_string(), f))
     };
     let chiffres = vec![
-        Chiffre { libelle: "MRR", valeur: valeur(metrique::MRR_BRUT, |v| format::euros(metrique::en_euros(v)))? },
+        Chiffre { libelle: "MRR", valeur: valeur(metrique::MRR_EUR, format::euros)? },
         Chiffre { libelle: "Actifs", valeur: valeur(metrique::ACTIFS, format::entier)? },
         Chiffre { libelle: "Installs", valeur: valeur(metrique::INSTALLS, format::entier)? },
         Chiffre { libelle: "Essais", valeur: valeur(metrique::ESSAIS, format::entier)? },

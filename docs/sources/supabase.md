@@ -32,3 +32,9 @@ Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 5 min. Clé : `SUPAB
 ## Écran New data
 
 La commande `new_data` lit `tableau` à la demande (gardé 5 min en mémoire), avec les graphiques `churn`, `ltv_per_paying_customer` et `refund_rate` de RevenueCat. C'est une exception à la règle « les écrans ne parlent jamais au réseau » : pays × plateforme × période font trop de combinaisons pour les ranger d'avance.
+
+## Alertes (30 nov.)
+
+`outils/supabase/cockpit_stats_v2.sql` (remboursements, mails a l equipe, faits de sante, environ 240 ms) et `cockpit_stats_v3.sql` (source d acquisition, courbes, pays des stores). La source relit les faits toutes les 15 min ; `noyau::alertes` les compare aux seuils (reglage `alertes.seuils`, panneau Alertes de Santé), garde la liste (`alertes.etat`) et notifie les nouvelles. Non lisibles : egress, credits Serper, plafond Gemini, quotas des fonctions, journaux des fonctions.
+
+Ordre d application : cockpit_stats.sql, cron, v2, v3 (le retour arriere supprime le tout).

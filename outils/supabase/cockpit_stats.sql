@@ -330,6 +330,13 @@ begin
     union all select device_id, 'chemin:' || coalesce(chemin, 'avant_choix') from pg_temp.c
     union all select device_id, 'version:' || coalesce(version, '?') || ' (' || coalesce(build::text, '?') || ')' from pg_temp.c
     union all select device_id, 'restriction:' || r from pg_temp.c, unnest(coalesce(restrictions, array['aucune'])) r;
+  -- croisements (cockpit_stats_v3.sql ajoute les colonnes de profil)
+  insert into pg_temp.seg
+    select device_id, 'plateforme:' || pf from pg_temp.c
+    union all select device_id, 'source:' || coalesce(source, 'non répondu') from pg_temp.c
+    union all select device_id, 'lien:' || lien from pg_temp.c where lien is not null
+    union all select device_id, 'pourqui:' || coalesce(pour_qui, 'non répondu') from pg_temp.c
+    union all select device_id, 'croise:' || coalesce(variante, 'inconnue') || '|' || pf from pg_temp.c;
   create index on pg_temp.seg (device_id);
 
   delete from cockpit_stats.cumul_cohorte where cohorte >= v_depuis;
@@ -425,6 +432,7 @@ begin
     return jsonb_build_object('deja_en_cours', true);
   end if;
   v_n := cockpit_stats.integrer(12);
+  perform cockpit_stats.completer_profil();
   for v_j in select cle, substr(cle, 6)::date j from cockpit_stats.etat where cle like 'jour:%' order by cle desc limit 6 loop
     perform cockpit_stats.cumuler_jour(v_j.j);
     delete from cockpit_stats.etat where cle = v_j.cle;

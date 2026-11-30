@@ -58,6 +58,16 @@ pub struct Ligne {
 }
 
 impl Ligne {
+    /// La colonne telle qu'en base, en JSON ; absente ou illisible, nul.
+    pub fn json(&self, c: &str) -> serde_json::Value {
+        match self.colonnes.get(c) {
+            Some(Valeur::Int(v)) => (*v).into(),
+            Some(Valeur::Reel(v)) => (*v).into(),
+            Some(Valeur::Texte(v)) => v.clone().into(),
+            _ => serde_json::Value::Null,
+        }
+    }
+
     pub fn texte(&self, c: &str) -> Option<String> {
         match self.colonnes.get(c)? {
             Valeur::Texte(s) => Some(s.clone()),

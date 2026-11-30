@@ -5,6 +5,7 @@ pub mod chemins;
 pub mod collecte;
 pub mod db;
 pub mod dimension;
+pub mod equipe;
 pub mod erreur;
 #[cfg(test)]
 pub mod essai;

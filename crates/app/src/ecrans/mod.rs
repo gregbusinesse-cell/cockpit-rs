@@ -4,6 +4,7 @@ pub mod accueil;
 pub mod apps;
 pub mod barre;
 pub mod data;
+pub mod equipe;
 pub mod palette;
 pub mod reglages;
 pub mod sante;
@@ -45,8 +46,15 @@ pub fn resume_tray(store: &Store) -> ResumeTray {
     }
 }
 
+/// Les seules commandes d'un invité : des lectures, et les réglages de sa propre base. Tout le reste, qui écrit vers
+/// une source, lit une clé ou montre un écran non partagé, est refusé ici.
+const INVITE: [&str; 18] = [
+    "etat", "reglage", "regler", "ecrire_reglage", "relancer", "lien", "accueil", "data", "arbre", "new_data", "sante",
+    "barre", "barre_ouvrir", "barre_cacher", "barre_taille", "quitter", "equipe_etat", "equipe_quitter",
+];
+
 pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
+    let toutes: Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
         commandes::etat,
         commandes::reglage,
         commandes::regler,
@@ -104,5 +112,18 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         data::data,
         data::arbre,
         data::new_data,
-    ]
+        equipe::equipe_etat,
+        equipe::equipe_demander_code,
+        equipe::equipe_verifier_code,
+        equipe::equipe_quitter,
+    ]);
+    move |appel| {
+        use tauri::Manager;
+        let invite = appel.message.webview_ref().try_state::<crate::Etat>().is_none_or(|e| e.invite);
+        if invite && !INVITE.contains(&appel.message.command()) {
+            appel.resolver.reject("Non disponible en mode invité : lecture seule.");
+            return true;
+        }
+        toutes(appel)
+    }
 }

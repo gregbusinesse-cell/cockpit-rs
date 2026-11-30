@@ -152,6 +152,7 @@ export function couleurPlateforme(p) {
 // icônes, dessinées en traits sur une grille de 24
 
 const ICONES = {
+  equipe: ["circle cx=9 cy=8 r=4", "path d=M2,21a7,7,0,0,1,14,0", "path d=M17,5a4,4,0,0,1,0,8M22,21a7,7,0,0,0-4-6"],
   loupe: ["circle cx=11 cy=11 r=7", "path d=M16.5,16.5L21,21"],
   reglages: [
     "circle cx=12 cy=12 r=3",

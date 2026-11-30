@@ -2,6 +2,10 @@
 
 Chaque écran est un module de `crates/app/ui/js/ecrans/<id>.js` qui appelle une commande Rust de `crates/app/src/ecrans/<id>.rs` : la commande lit la base par `Lectures` (`noyau::lecture`) et rend tout formaté, l'écran ne fait qu'afficher. Le business affiché (Tous ou un seul) restreint toutes les lectures ; un passage du collecteur ou une écriture fait relire l'écran (`ctx.abonner`).
 
+## Mode invité et écran Équipe
+
+Un invité ([`sources/equipe.md`](sources/equipe.md)) ne voit que Accueil (sans le panneau Plan et À traiter), Data, Santé (alertes et sources, sans seuils, pause, relances, IA ni journal) et Équipe. La barre du haut dit « Mis à jour il y a X » ; ↻ relit les chiffres partagés. L'écran Équipe (aussi un onglet des Réglages) s'ouvre au premier lancement sur un PC qui n'est pas celui du propriétaire.
+
 ## Accueil
 
 Écran `app` : `js/ecrans/app.js` (et ses morceaux dans `js/ecrans/app/` : `heros.js`, `radar.js`, `lateraux.js`, `outils.js`, `etat.js`), lecture par la commande `accueil(business, periode)` de `crates/app/src/ecrans/accueil.rs`, qui rend `VueAccueil` toute écrite (textes, écarts, tons, séries). Le JS n'affiche que.

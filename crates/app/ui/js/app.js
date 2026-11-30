@@ -26,7 +26,7 @@ import { h, remplacer, icone, marque, avatar, point, surtitre, segmente, glisseu
 import * as F from "./format.js";
 import { ouvrirPalette } from "./palette.js";
 
-const ECRANS = [
+let ECRANS = [
   { id: "app", titre: "Accueil" },
   { id: "data", titre: "Data" },
   { id: "videos", titre: "Vidéos" },
@@ -35,9 +35,13 @@ const ECRANS = [
   { id: "aTraiter", titre: "SAV" },
   { id: "apps", titre: "Apps de potes" },
   { id: "reglages", titre: "Réglages" },
+  { id: "equipe", titre: "Équipe" },
 ];
-const NAVIGATION = 7;
-const GAUCHE = 5;
+// un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
+const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
+let invite = false;
+let NAVIGATION = 7;
+let GAUCHE = 5;
 const HORLOGE = 30_000;
 
 const etat = { ecran: "app", business: null, fenetre: null, version: -1, choix: null };
@@ -83,6 +87,7 @@ function construireBarre() {
   const gauche = h("div", { class: "groupe gauche verre capsule" }, barre.items.slice(0, GAUCHE));
   const droite = h("div", { class: "groupe droite verre capsule" }, barre.items.slice(GAUCHE));
   barre.pilules = [glisseur(gauche), glisseur(droite)];
+  if (NAVIGATION === GAUCHE) droite.style.visibility = "hidden";
   barre.navigation = h(
     "nav",
     { class: "navigation", "data-tauri-drag-region": true },
@@ -100,6 +105,8 @@ function construireBarre() {
     barre.actualiser,
     h("button", { class: "bouton-capsule verre capsule rond", title: `Réglages (${raccourci(",")})`, onclick: () => aller("reglages") }, icone("reglages")),
   ];
+  // le dernier bouton d'un invité mène à l'Équipe : il n'a rien d'autre à régler
+  if (invite) outils[outils.length - 1] = h("button", { class: "bouton-capsule verre capsule", onclick: () => aller("equipe") }, h("span", { class: "tag" }, "Équipe"));
   if (!mac) outils.push(boutonsFenetre());
   return h(
     "header",
@@ -136,7 +143,7 @@ function majBarre() {
   barre.pilules[0].aller(r < GAUCHE ? barre.items[r] : null);
   barre.pilules[1].aller(r >= GAUCHE && r < NAVIGATION ? barre.items[r] : null);
   barre.compteur.textContent = F.entier(f.aTraiter);
-  if (f.aTraiter > 0) barre.items[5].append(barre.compteur);
+  if (f.aTraiter > 0 && !invite) barre.items[rang("aTraiter")].append(barre.compteur);
   else barre.compteur.remove();
 
   const enCours = new Set(f.enCours);
@@ -145,11 +152,16 @@ function majBarre() {
   const derniere = fins.length ? Math.max(...fins) : null;
   barre.points.replaceChildren(...f.sources.map((s) => point(etatSource(s, enCours).couleur, { mini: true, enCours: enCours.has(s.id) })));
   barre.texteSources.textContent = derniere ? "Collecte " + F.ilYa(derniere, maintenant) : "Aucune collecte";
+  if (invite) {
+    const publie = f.invite.publie ? "Mis à jour " + F.ilYa(Date.parse(f.invite.publie), maintenant) : "Pas encore de chiffres";
+    barre.texteSources.textContent = f.invite.erreur ? publie + ", lecture en échec" : publie;
+  }
   barre.sources.setAttribute("aria-label", "Santé des sources, " + barre.texteSources.textContent);
   remplacer(
     barre.bulle,
     surtitre("Sources"),
     f.sources.length === 0 && h("div", { class: "derniere" }, "Aucune source branchée."),
+    invite && f.invite.erreur && h("div", { class: "erreur" }, f.invite.erreur),
     f.sources.map((s) => {
       const e = etatSource(s, enCours);
       return [
@@ -197,7 +209,7 @@ function menuBusiness() {
     item(null, "Tous les business", () => choisirBusiness(null)),
     etat.fenetre.businesses.map((b) => item(b, b.nom, () => choisirBusiness(b.id))),
     h("hr"),
-    item(undefined, "Réglages…", () => aller("reglages")),
+    !invite && item(undefined, "Réglages…", () => aller("reglages")),
   );
   document.body.append(menu);
   document.addEventListener("mousedown", dehors, true);
@@ -221,6 +233,7 @@ function contexte(rafraichi) {
     fichier,
     aller,
     montrer: (genre, id) => montrerTrouve({ genre, id }),
+    invite,
     business: etat.business,
     businesses: f.businesses,
     sources: f.sources,
@@ -374,6 +387,7 @@ function montrerTrouve(t) {
 }
 
 function chercher(texte) {
+  if (invite) return Promise.resolve([]);
   return appeler("chercher", { business: etat.business, requete: texte }).then((trouves) =>
     trouves.map((t) => ({ icone: TROUVES[t.genre], titre: t.titre, detail: t.detail, faire: () => montrerTrouve(t) })),
   );
@@ -387,10 +401,10 @@ function palette() {
     resultats: () => [
       ...ECRANS.map((e, i) => ({ icone: e.id, titre: e.titre, detail: i < NAVIGATION ? raccourci(i + 1) : raccourci(","), faire: () => aller(e.id) })),
       { icone: "relancer", titre: "Tout relancer", detail: raccourci("R"), faire: () => relancer() },
-      ...f.sources.map((s) => ({ icone: "relancer", titre: "Relancer " + s.nom, detail: "Source", faire: () => relancer(s.id) })),
-      f.pause
+      ...(invite ? [] : f.sources).map((s) => ({ icone: "relancer", titre: "Relancer " + s.nom, detail: "Source", faire: () => relancer(s.id) })),
+      ...(invite ? [] : [f.pause
         ? { icone: "lecture", titre: "Reprendre la collecte", detail: "Collecte", faire: () => mettreEnPause(false) }
-        : { icone: "pause", titre: "Mettre la collecte en pause", detail: "Collecte", faire: () => mettreEnPause(true) },
+        : { icone: "pause", titre: "Mettre la collecte en pause", detail: "Collecte", faire: () => mettreEnPause(true) }]),
       ...(f.businesses.length > 1 ? [{ avatar: null, titre: "Afficher tous les business", detail: "Business", faire: () => choisirBusiness(null) }] : []),
       ...f.businesses.map((b) => ({ avatar: b, titre: "Afficher " + b.nom, detail: "Business", faire: () => choisirBusiness(b.id) })),
     ],
@@ -409,10 +423,10 @@ function clavier(e) {
   if (!(mac ? e.metaKey : e.ctrlKey) || e.altKey) return;
   const chiffre = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
   const touche = e.key.toLowerCase();
-  if (chiffre) aller(ECRANS[+chiffre[1] - 1].id);
+  if (chiffre && +chiffre[1] <= NAVIGATION) aller(ECRANS[+chiffre[1] - 1].id);
   else if (touche === "k") palette();
   else if (touche === "r") relancer();
-  else if (touche === ",") aller("reglages");
+  else if (touche === ",") aller(invite ? "equipe" : "reglages");
   else return;
   e.preventDefault();
 }
@@ -421,6 +435,12 @@ async function demarrer() {
   await lireEtat();
   etat.version = etat.fenetre.version;
   mac = etat.fenetre.plateforme === "macos";
+  invite = !!etat.fenetre.invite;
+  if (invite) {
+    ECRANS = ECRANS_INVITE.map((id) => ECRANS.find((e) => e.id === id));
+    NAVIGATION = 3;
+    GAUCHE = 3;
+  }
   document.documentElement.classList.add(mac ? "mac" : "pc");
   const r = etat.fenetre.reglages;
   etat.business = etat.fenetre.businesses.some((b) => b.id === r.business) ? r.business : null;
@@ -428,6 +448,8 @@ async function demarrer() {
   document.body.append(h("div", { class: "lueur" }), h("div", { class: "racine" }, construireBarre(), h("main", { class: "zone" })));
   document.addEventListener("keydown", clavier);
   await aller(ecran);
+  // premier lancement sur un PC qui n'est pas celui du propriétaire : proposer de rejoindre une équipe
+  if (!invite && !r.ecran && !(await appeler("equipe_etat")).proprietaire) await aller("equipe");
   await ecouter("cockpit", () => rafraichir(false));
   await ecouter("ecran", (id) => aller(id));
   setInterval(() => rafraichir(true), HORLOGE);

@@ -52,7 +52,8 @@ function lateraux(racine, ctx, vue) {
   let gauche = reseau();
   let droite = plan();
   page.before(gauche);
-  page.after(droite);
+  // le plan et « À traiter » sont les notes du propriétaire : pas de panneau pour un invité
+  if (!ctx.invite) page.after(droite);
 
   function basculer(champ, cle, el, construire) {
     vue[champ] = !vue[champ];

@@ -51,7 +51,7 @@ function alertes(d, ctx) {
       : vide("Aucune alerte."),
     d.reperes.length > 0 && h("div", { class: "nd-conseil" }, d.reperes.join("  ·  ")),
     h("div", { class: "nd-conseil" }, "Non lisibles d'ici, donc non surveillés : egress, crédits Serper, plafond Gemini (seul son refus 402 est vu), quotas des fonctions."),
-    h("details", { class: "nd-seuils" }, h("summary", null, "Régler les seuils (pris en compte au prochain relevé)"),
+    !ctx.invite && h("details", { class: "nd-seuils" }, h("summary", null, "Régler les seuils (pris en compte au prochain relevé)"),
       h("div", null, SEUILS.map(([cle, nom]) => h("label", null, nom, h("input", { class: "champ", type: "number", value: String(d.seuils[cle]), onchange: (e) => regler(cle, parseFloat(e.currentTarget.value)) }))))),
   );
 }
@@ -110,14 +110,14 @@ function panneauSources(d, ctx, redessiner) {
       s.duree,
       s.lignes,
       s.succes,
-      boutonRelancer(s.enCours, () => ctx.appeler("relancer", { source: s.id }).then(redessiner)),
+      ctx.invite ? "" : boutonRelancer(s.enCours, () => ctx.appeler("relancer", { source: s.id }).then(redessiner)),
     ],
     dessous: s.erreur && h("div", { class: "sous-ligne" }, erreur(s.erreur), s.conseil && h("div", { class: "nd-conseil" }, "Quoi faire : " + s.conseil)),
   }));
   return panneau(
     {
       titre: "Sources",
-      accessoire: bascule(d.pause, "Collecte en pause", (oui) => ctx.appeler("pause", { oui }).then(redessiner)),
+      accessoire: !ctx.invite && bascule(d.pause, "Collecte en pause", (oui) => ctx.appeler("pause", { oui }).then(redessiner)),
     },
     tableau("table-sources", ["Source", "Cadence", "Dernier passage", "Durée", "Lignes", "Dernier succès", ""], [0], lignes),
   );
@@ -233,8 +233,9 @@ async function dessiner(racine, ctx) {
     alertes(d, ctx),
     panneauSources(d, ctx, redessiner),
     // sans aucun appel IA ni coût relevé, ces deux panneaux ne s'affichent pas
-    ...(d.ia.length || d.cout.jours.some((j) => j.valeur != null) ? [rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)])] : []),
-    panneauJournal(d, ctx),
+    // le journal des passages et le détail IA restent chez le propriétaire : jamais un panneau vide chez un invité
+    ...(!ctx.invite && (d.ia.length || d.cout.jours.some((j) => j.valeur != null)) ? [rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)])] : []),
+    ...(ctx.invite ? [] : [panneauJournal(d, ctx)]),
   );
 }
 

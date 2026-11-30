@@ -113,6 +113,7 @@ pub struct Barre {
     chiffres: Vec<Chiffre>,
     a_traiter: i64,
     fil: Vec<Evenement>,
+    invite: bool,
 }
 
 /// La lecture de la fenêtre, pour le business choisi dans la fenêtre principale.
@@ -136,6 +137,7 @@ pub async fn barre(etat: State<'_, Etat>) -> Rep<Barre> {
         chiffres,
         a_traiter: l.nb_a_traiter().map_err(texte)?,
         fil: l.fil(None, None, 5).map_err(texte)?,
+        invite: etat.invite,
     })
 }
 

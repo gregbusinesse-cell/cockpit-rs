@@ -22,7 +22,7 @@ uuid.workspace = true
 regex.workspace = true
 futures.workspace = true
 flate2.workspace = true
+ring.workspace = true
 
 [dev-dependencies]
-ring.workspace = true
 rsa.workspace = true

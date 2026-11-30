@@ -20,14 +20,25 @@ use tauri::{Emitter, Manager, WindowEvent};
 pub struct Etat {
     pub store: Arc<Store>,
     pub collecteur: Arc<Collecteur>,
+    /// Une session d'équipe est ouverte : base à part, aucune collecte, lecture seule.
+    pub invite: bool,
 }
 
 /// L'événement envoyé à l'interface quand la base change ou qu'une source démarre ou finit.
 const EVENEMENT: &str = "cockpit";
+const ENTRE_DEUX_PARTAGES: u64 = 5 * 60;
 
 fn main() {
     maj::graine_par_defaut();
-    let store = match Store::ouvrir() {
+    let invite = match noyau::equipe::session() {
+        Ok(s) => s.is_some(),
+        Err(e) => {
+            eprintln!("session d'équipe : {e}");
+            false
+        }
+    };
+    let ouverture = if invite { Store::ouvrir_a(&noyau::equipe::base_invite(), None) } else { Store::ouvrir() };
+    let store = match ouverture {
         Ok(s) => Arc::new(s),
         Err(e) => {
             eprintln!("Cockpit ne démarre pas : {e}");
@@ -53,14 +64,22 @@ fn main() {
         .setup(move |app| {
             let hote = Arc::new(hote::HoteApp { app: app.handle().clone(), pages });
             let collecteur = Collecteur::new(store.clone(), noyau::sources::toutes(), hote);
-            app.manage(Etat { store: store.clone(), collecteur: collecteur.clone() });
+            if invite {
+                collecteur.couper();
+            }
+            app.manage(Etat { store: store.clone(), collecteur: collecteur.clone(), invite });
             app.manage(ecrans::barre::EtatBarre::default());
             app.asset_protocol_scope().allow_directory(noyau::chemins::cache(), true)?;
             tray::creer(app.handle())?;
             maj::surveiller(app.handle().clone());
             let poignee = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                collecteur.demarrer();
+                if invite {
+                    tauri::async_runtime::spawn(lire_l_equipe(store.clone(), collecteur.clone()));
+                } else {
+                    collecteur.demarrer();
+                    tauri::async_runtime::spawn(publier_pour_l_equipe(store.clone(), collecteur.clone()));
+                }
                 surveiller(poignee, store, collecteur).await;
             });
             Ok(())
@@ -124,6 +143,34 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
         &P::close_window(app, Some("Fermer la fenêtre"))?,
     ])?;
     Menu::with_items(app, &[&cockpit, &edition, &fenetre])
+}
+
+/// Un invité relit les chiffres partagés à l'ouverture puis toutes les cinq minutes.
+async fn lire_l_equipe(store: Arc<Store>, collecteur: Arc<Collecteur>) {
+    loop {
+        if let Err(e) = noyau::equipe::synchroniser(&collecteur.http, &store).await {
+            eprintln!("équipe : {e}");
+        }
+        tokio::time::sleep(Duration::from_secs(ENTRE_DEUX_PARTAGES)).await;
+    }
+}
+
+/// Le propriétaire publie après ses collectes : au plus toutes les cinq minutes, et seulement si la base a changé.
+async fn publier_pour_l_equipe(store: Arc<Store>, collecteur: Arc<Collecteur>) {
+    // le temps des premières collectes
+    tokio::time::sleep(Duration::from_secs(90)).await;
+    let mut publiee = u64::MAX;
+    loop {
+        if store.version() != publiee && collecteur.en_cours().is_empty() {
+            match noyau::equipe::publier(&collecteur).await {
+                Ok(_) => publiee = store.version(),
+                Err(e) => eprintln!("publication pour l'équipe : {e}"),
+            }
+            tokio::time::sleep(Duration::from_secs(ENTRE_DEUX_PARTAGES)).await;
+        } else {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+        }
+    }
 }
 
 /// Prévient l'interface à chaque écriture de la base et à chaque source qui démarre ou finit ; met le tray à jour.

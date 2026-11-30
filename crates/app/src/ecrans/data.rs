@@ -13,6 +13,7 @@ use noyau::lecture::fenetre::{Chiffres, Cumul, Fenetre, Periode};
 use noyau::lecture::format::{self as fmt, VIDE};
 use noyau::lecture::Lectures;
 use noyau::metrique as m;
+use noyau::equipe;
 use noyau::sources::{revenuecat, supabase};
 use noyau::modeles::{Cohorte, Evenement, TypeFil};
 use noyau::Res;
@@ -235,6 +236,15 @@ pub async fn new_data(etat: State<'_, Etat>, business: Option<String>, pays: Opt
         .and_then(|c| c.iter().find(|x| x.0 == cle && x.1.elapsed() < GARDE_NOUVEAU).map(|x| x.2.clone()));
     let mut vue = match garde {
         Some(v) => v,
+        None if etat.invite => {
+            let tableau = equipe::tableau(&etat.collecteur.http, pays.as_deref(), plateforme.as_deref(), jours).await.map_err(texte)?;
+            let v = VueNouveau { tableau, revenuecat: equipe::indicateurs(&etat.store), taux_eur: None };
+            if let Ok(mut c) = CACHE_NOUVEAU.lock() {
+                c.retain(|x| x.0 != cle && x.1.elapsed() < GARDE_NOUVEAU);
+                c.push((cle, std::time::Instant::now(), v.clone()));
+            }
+            v
+        }
         None => {
             let ctx = etat.collecteur.contexte().map_err(texte)?;
             let tableau = supabase::tableau(&b, &ctx, pays.as_deref(), plateforme.as_deref(), jours).await.map_err(texte)?;

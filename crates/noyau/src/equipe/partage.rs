@@ -149,13 +149,13 @@ pub fn construire(store: &Store, business: &str) -> Res<Vec<Part>> {
 
     part(&mut parts, "compte", "compte", lignes(db, "compte",
         &format!("select {} from compte where business = ? order by id", choisir("compte")), p![business])?)?;
-    // un relevé par jour ; les trois derniers jours en gardent un par heure
+    // les comptes gardent un relevé par heure : ils sont peu nombreux et la courbe compte les jours de Paris
     let fins = jour::decale(&auj, -3);
     let comptes = lignes(db, "compte_releve",
         "select r.compte, max(r.at) as at, r.abonnes, r.videos, r.likes from compte_releve r
          join compte c on c.id = r.compte where c.business = ? and r.at >= ?
-         group by r.compte, substr(r.at, 1, case when r.at >= ? then 13 else 10 end) order by 1, 2",
-        p![business, jour::decale(&auj, -120), &fins])?;
+         group by r.compte, substr(r.at, 1, 13) order by 1, 2",
+        p![business, jour::decale(&auj, -120)])?;
     par_mois(&mut parts, "compte_releve", "at", &recent, comptes)?;
 
     let mut videos = lignes(db, "video",
@@ -168,11 +168,12 @@ pub fn construire(store: &Store, business: &str) -> Res<Vec<Part>> {
         }
     }
     part(&mut parts, "video", "video", videos)?;
+    // les vidéos, un relevé par jour (découpé à l'heure de Paris d'hiver), un par heure sur les trois derniers jours
     let releves = lignes(db, "video_releve",
         "select r.video, max(r.at) as at, r.vues, r.likes, r.commentaires, r.partages, r.enregistrements,
                 r.watch_moyen_s, r.completion, r.abonnes
          from video_releve r join video v on v.id = r.video where v.business = ? and r.at >= ?
-         group by r.video, substr(r.at, 1, case when r.at >= ? then 13 else 10 end) order by 1, 2",
+         group by r.video, case when r.at >= ? then substr(r.at, 1, 13) else date(r.at, '+1 hour') end order by 1, 2",
         p![business, jour::decale(&auj, -90), &fins])?;
     par_mois(&mut parts, "video_releve", "at", &recent, releves)?;
 
@@ -183,7 +184,7 @@ pub fn construire(store: &Store, business: &str) -> Res<Vec<Part>> {
     let rangs = lignes(db, "rang",
         "select app, pays, genre, liste, at, position from rang
          where at >= ? and app in (select id from app where business = ? or business is null)
-           and (at in (select max(at) from rang group by substr(at, 1, 10))
+           and (at in (select max(at) from rang group by date(at, '+1 hour'))
                 or at in (select distinct at from rang order by at desc limit 2))
          order by at, app, pays, genre, liste",
         p![jour::decale(&auj, -35), business])?;

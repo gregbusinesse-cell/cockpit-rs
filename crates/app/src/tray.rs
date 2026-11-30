@@ -35,7 +35,7 @@ pub fn creer(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {
             "ouvrir" => montrer(app),
-            "sav" => {
+            "sav" if !app.state::<Etat>().invite => {
                 montrer(app);
                 if let Err(e) = app.emit("ecran", "aTraiter") {
                     eprintln!("tray : {e}");

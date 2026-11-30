@@ -32,6 +32,8 @@ pub struct Collecteur {
     /// Ids des sources en train de tourner, pour les indicateurs de la barre du haut.
     en_cours: Mutex<HashSet<String>>,
     boucle: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// Mode invité : aucune source ne tourne, quel que soit le chemin qui la demande.
+    lecture_seule: std::sync::atomic::AtomicBool,
 }
 
 impl Collecteur {
@@ -39,8 +41,11 @@ impl Collecteur {
         let http = Http::new();
         let gcloud = Arc::new(GCloud::new(http.clone()));
         let secrets = Arc::new(Secrets::new(gcloud.clone(), http.clone()));
-        Arc::new(Collecteur { sources, store, secrets, http, gcloud, hote, en_cours: Mutex::new(HashSet::new()), boucle: Mutex::new(None) })
+        Arc::new(Collecteur { sources, store, secrets, http, gcloud, hote, en_cours: Mutex::new(HashSet::new()), boucle: Mutex::new(None), lecture_seule: Default::default() })
     }
+
+    /// Coupe la collecte pour toute la vie de ce collecteur.
+    pub fn couper(&self) { self.lecture_seule.store(true, std::sync::atomic::Ordering::SeqCst); }
 
     pub fn en_cours(&self) -> HashSet<String> { self.en_cours.lock().clone() }
 
@@ -108,7 +113,7 @@ impl Collecteur {
 
     /// Marque `id` en cours jusqu'à ce que la réservation tombe ; None s'il l'est déjà.
     pub fn reserver(self: &Arc<Self>, id: &str) -> Option<Reservation> {
-        if !self.en_cours.lock().insert(id.to_string()) {
+        if self.lecture_seule.load(std::sync::atomic::Ordering::SeqCst) || !self.en_cours.lock().insert(id.to_string()) {
             return None;
         }
         self.store.a_change();

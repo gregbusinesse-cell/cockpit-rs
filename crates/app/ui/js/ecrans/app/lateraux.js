@@ -37,7 +37,7 @@ export function panneauReseau(ctx, reseau, ouvert, basculer) {
         h("div", { class: "jauge" }, h("i", { class: j.tenue ? "tenue" : null, style: { width: Math.min(Math.max(j.part, 0), 1) * 100 + "%" } })),
       ),
     reseau.comptes.length ? h("div", { class: "comptes" }, reseau.comptes.map((c) => ligneCompte(ctx, c))) : [vide("Aucun compte suivi."), h("div", { class: "espace" })],
-    h("div", { class: "marge-m" }, lienSecondaire("Gérer les comptes", () => ctx.aller("videos"))),
+    !ctx.invite && h("div", { class: "marge-m" }, lienSecondaire("Gérer les comptes", () => ctx.aller("videos"))),
   );
 }
 
@@ -63,8 +63,10 @@ function ligneCompte(ctx, c) {
         e.preventDefault();
         menu({ x: e.clientX, y: e.clientY }, [
           { libelle: "Ouvrir le profil", faire: ouvrir },
-          { libelle: "Relever maintenant", faire: () => ctx.appeler("relancer", { source: c.plateforme }) },
-          { libelle: c.actif ? "Mettre en pause" : "Reprendre", faire: () => ctx.appeler("activer_compte", { id: c.id, actif: !c.actif }) },
+          ...(ctx.invite ? [] : [
+            { libelle: "Relever maintenant", faire: () => ctx.appeler("relancer", { source: c.plateforme }) },
+            { libelle: c.actif ? "Mettre en pause" : "Reprendre", faire: () => ctx.appeler("activer_compte", { id: c.id, actif: !c.actif }) },
+          ]),
         ]);
       },
     },

@@ -2,6 +2,7 @@
 use crate::hote::{Pages, AGENT};
 use crate::Etat;
 use noyau::collecte::collecteur::REGLAGE_PAUSE;
+use noyau::equipe;
 use noyau::modeles::Passage;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -29,6 +30,15 @@ pub struct EtatFenetre {
     a_traiter: usize,
     /// Le dossier des images du cache : l'interface y lit `<clé>` avec `:` et `/` changés en `_`.
     miniatures: String,
+    invite: Option<Invite>,
+}
+
+/// L'état d'un invité : de quand datent les chiffres, et la dernière erreur de lecture.
+#[derive(Serialize)]
+pub struct Invite {
+    publie: Option<String>,
+    lu: Option<String>,
+    erreur: Option<String>,
 }
 
 /// Un business tel que la barre du haut le montre.
@@ -81,6 +91,12 @@ pub async fn etat(etat: State<'_, Etat>) -> Rep<EtatFenetre> {
         sources,
         a_traiter: crate::ecrans::resume_tray(&etat.store).a_traiter,
         miniatures: noyau::collecte::miniatures::dossier().to_string_lossy().into_owned(),
+        invite: if etat.invite {
+            let lu = |cle: &str| etat.store.reglage(cle).map_err(texte);
+            Some(Invite { publie: lu(equipe::REGLAGE_PUBLIE)?, lu: lu(equipe::REGLAGE_LU)?, erreur: lu(equipe::REGLAGE_ERREUR)? })
+        } else {
+            None
+        },
     })
 }
 
@@ -111,6 +127,14 @@ pub async fn pause(etat: State<'_, Etat>, oui: bool) -> Rep<()> {
 /// Relance une source, ou toutes.
 #[tauri::command]
 pub async fn relancer(app: AppHandle, etat: State<'_, Etat>, source: Option<String>) -> Rep<()> {
+    if etat.invite {
+        crate::maj::verifier(app);
+        // l'erreur reste affichée par la barre : rien à remonter ici
+        if let Err(e) = equipe::synchroniser(&etat.collecteur.http, &etat.store).await {
+            eprintln!("équipe : {e}");
+        }
+        return Ok(());
+    }
     etat.collecteur.relancer(source.as_deref());
     if source.is_none() {
         crate::maj::verifier(app);

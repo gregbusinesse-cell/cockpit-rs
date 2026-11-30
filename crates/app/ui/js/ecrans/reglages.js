@@ -2,6 +2,7 @@
 // Un onglet à la fois, en formulaire groupé ; Business et Clés gardent leur saisie quand la base change.
 
 import { h, segmente, surtitre, entree, teintes, interrupteur } from "../composants.js";
+import { blocsEquipe } from "./equipe.js";
 
 const ONGLETS = [
   { id: "business", libelle: "Business" },
@@ -9,6 +10,7 @@ const ONGLETS = [
   { id: "notifs", libelle: "Notifications" },
   { id: "collecte", libelle: "Collecte" },
   { id: "sessions", libelle: "Sessions" },
+  { id: "equipe", libelle: "Équipe" },
 ];
 // les onglets qui se relisent quand la base change ; les autres gardent la saisie en cours
 const VIVANTS = new Set(["notifs", "collecte", "sessions"]);
@@ -261,7 +263,9 @@ async function sessions(ctx) {
   ];
 }
 
-const RENDUS = { business, cles, notifs, collecte, sessions };
+const equipe = (ctx) => blocsEquipe(ctx, () => afficher(ctx));
+
+const RENDUS = { business, cles, notifs, collecte, sessions, equipe };
 
 // rendu
 

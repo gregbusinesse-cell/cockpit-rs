@@ -466,7 +466,7 @@ language sql immutable set search_path = '' as $f$
 $f$;
 
 create or replace function cockpit_stats.exporter(p_pays text, p_plateforme text, p_depuis date, p_jusqua date)
-returns jsonb language sql stable security definer set search_path = '' set statement_timeout = '15s' as $f$
+returns jsonb language sql stable security definer set search_path = '' set statement_timeout = '15s' set enable_nestloop = off as $f$
 with
 cj as (
   select * from cockpit_stats.cumul_jour
@@ -483,8 +483,9 @@ jours as (
 seg as (
   select cle, sous, sum(n)::bigint n, round(sum(somme), 2) somme from cc where mesure = 'seg' group by 1, 2),
 seg_ok as (
-  select s.* from seg s where s.cle not like 'restriction:%'
-    or ((select t.n from seg t where t.cle = s.cle and t.sous = 'installs') >= 5 and (s.n >= 5 or s.n = 0))),
+  select cle, sous, n, somme from (
+    select s.*, max(n) filter (where sous = 'installs') over (partition by cle) base from seg s) s
+  where cle not like 'restriction:%' or (base >= 5 and (n >= 5 or n = 0))),
 -- base d'un jour de retour : les installs des cohortes pour qui ce jour est passé
 base_i as (
   select cle, cohorte, pays, plateforme, n from cc where mesure = 'seg' and sous = 'installs'),

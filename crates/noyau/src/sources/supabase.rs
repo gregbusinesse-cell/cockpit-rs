@@ -1,6 +1,7 @@
 //! Les chiffres de l'app lus dans les cumuls Supabase (schéma `cockpit_stats`, outils/supabase/) : actifs, installs
 //! et essais du jour, le fil des achats, et le tableau de l'écran New data. Une seule porte, la fonction
 //! `cockpit_stats_lire`, réservée à la clé service_role du trousseau. Voir docs/sources/supabase.md.
+use crate::alertes;
 use crate::business::Business;
 use crate::collecte::{Contexte, Requete, Source};
 use crate::erreur::{format_err, Erreur, Res};
@@ -68,6 +69,10 @@ impl Source for Supabase {
                 Ok(())
             })?;
             lignes += points.len();
+            // sans ses alertes, le passage reste bon : l'échec est dit dans la liste elle-même
+            if let Err(e) = veiller(b, &cle, ctx).await {
+                eprintln!("alertes : {e}");
+            }
             for a in &lu.achats {
                 if ctx.store.fil(&evenement(a, &b.id)?)? {
                     lignes += 1;
@@ -87,6 +92,34 @@ pub fn effacer_semaine_davant(store: &Store, business: &str) -> Res<()> {
     store.db.execute(
         "delete from serie where business = ? and jour >= ? and jour < ? and instr(metrique, '_j7') > 0          and (metrique like 'actifs%' or metrique like 'installs%' or metrique like 'essais%')",
         crate::p![business, DEPUIS, jour::decale(DEPUIS, 7)])?;
+    Ok(())
+}
+
+/// Les alertes sont relues au plus toutes les quinze minutes.
+const ENTRE_DEUX_VEILLES: i64 = 15 * 60;
+
+/// Lit les faits, les compare aux seuils, garde la liste et notifie ce qui est nouveau.
+async fn veiller(b: &Business, cle: &str, ctx: &Contexte) -> Res<()> {
+    let avant: alertes::Etat = ctx.store.reglage(alertes::REGLAGE_ETAT)?
+        .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let maintenant = jour::maintenant();
+    if jour::depuis_iso(&avant.lu).is_some_and(|d| (maintenant - d).num_seconds() < ENTRE_DEUX_VEILLES) {
+        return Ok(());
+    }
+    let seuils = ctx.store.reglage(alertes::REGLAGE_SEUILS)?
+        .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let data = ctx.http.donnees(&requete(b, cle, &json!({"quoi": "sante"}))?).await?;
+    let faits: Value = crate::collecte::http::decoder(&data)?;
+    let (liste, reperes) = alertes::evaluer(&faits, &seuils);
+    let (liste, nouvelles) = alertes::suivre(&avant, liste, &jour::iso(&maintenant));
+    let etat = alertes::Etat { lu: jour::iso(&maintenant), alertes: liste, reperes };
+    ctx.store.regler(alertes::REGLAGE_ETAT, serde_json::to_string(&etat).ok().as_deref())?;
+    for a in nouvelles.iter().take(3) {
+        ctx.hote.notifier(&format!("Cockpit · {}", a.titre), &a.message, &format!("alerte:{}", a.cle));
+    }
+    if nouvelles.len() > 3 {
+        ctx.hote.notifier("Cockpit", &format!("{} autres alertes, dans Santé", nouvelles.len() - 3), "alertes:suite");
+    }
     Ok(())
 }
 

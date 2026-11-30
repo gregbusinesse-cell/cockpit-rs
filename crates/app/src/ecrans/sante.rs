@@ -2,6 +2,7 @@
 //! coûte la journée. Les couleurs partent en nom de variable de theme.css (`succes`), l'interface écrit `var(--succes)`.
 use crate::commandes::{texte, Rep};
 use crate::Etat;
+use noyau::alertes;
 use noyau::collecte::collecteur::REGLAGE_PAUSE;
 use noyau::jour;
 use noyau::lecture::format as F;
@@ -29,6 +30,20 @@ pub struct Sante {
     journal: Vec<LigneJournal>,
     /// Le menu du journal : chaque source, dans l'ordre du collecteur.
     choix: Vec<Choix>,
+    alertes: Vec<LigneAlerte>,
+    /// Les contrôles passés et leur heure de relevé.
+    reperes: Vec<String>,
+    alertes_lues: Option<String>,
+    seuils: alertes::Seuils,
+}
+
+#[derive(Serialize)]
+pub struct LigneAlerte {
+    grave: bool,
+    titre: String,
+    message: String,
+    quand: String,
+    conseil: Option<&'static str>,
 }
 
 /// Une carte KPI ; `format` dit comment l'interface écrit la valeur (`entier`, `euros`).
@@ -64,6 +79,8 @@ pub struct LigneSource {
     succes: String,
     /// L'erreur d'un passage raté, sur une ligne, et en entier pour la bulle.
     erreur: Option<Erreur>,
+    /// Pour une source qui ne répond pas : la cause et la marche à suivre.
+    conseil: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -166,6 +183,7 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
             lignes: p.map(|p| F::entier(p.lignes as f64)).unwrap_or_else(|| F::VIDE.into()),
             succes: succes.get(s.id()).map(|d| F::il_ya(d, &maintenant)).unwrap_or_else(|| "jamais".into()),
             erreur: p.filter(|p| p.etat != EtatPassage::Ok).and_then(erreur),
+            conseil: p.filter(|p| p.etat != EtatPassage::Ok).and_then(|_| conseil(s.id())),
         }
     }).collect();
 
@@ -179,7 +197,40 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
         erreur: erreur(p),
     }).collect();
 
+    // les alertes : d'abord les sources en panne (depuis quand), puis celles lues dans Supabase
+    let mut liste = Vec::new();
+    for s in sources.iter() {
+        let Some(p) = passages.get(s.id()).filter(|p| p.etat == EtatPassage::Erreur) else { continue };
+        let depuis = etat.store.db.query(
+            "select min(debut) as d from collecte where source = ? and etat = 'erreur' and debut > coalesce((select max(debut) from collecte where source = ? and etat = 'ok'), '')",
+            noyau::p![s.id(), s.id()]).map_err(texte)?.first().and_then(|l| l.texte("d")).and_then(|d| jour::depuis_iso(&d));
+        let ok = succes.get(s.id()).map(|d| format!(", dernier succès {}", F::jour_heure(d))).unwrap_or_else(|| ", n'a jamais réussi".into());
+        liste.push(LigneAlerte {
+            grave: true,
+            titre: format!("Source en panne : {}", s.nom()),
+            message: p.erreur.as_deref().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").chars().take(260).collect(),
+            quand: format!("{}{ok}", depuis.map(|d| format!("depuis {}", F::jour_heure(&d))).unwrap_or_default()),
+            conseil: conseil(s.id()),
+        });
+    }
+    let vues: alertes::Etat = etat.store.reglage(alertes::REGLAGE_ETAT).map_err(texte)?
+        .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let quand = |d: &Option<String>| d.as_deref().and_then(jour::depuis_iso).map(|d| F::jour_heure(&d));
+    liste.extend(vues.alertes.iter().map(|a| LigneAlerte {
+        grave: a.grave,
+        titre: a.titre.clone(),
+        message: a.message.clone(),
+        quand: [quand(&a.depuis).map(|d| format!("depuis {d}")), quand(&a.dernier).map(|d| format!("dernière fois {d}"))]
+            .into_iter().flatten().collect::<Vec<_>>().join(", "),
+        conseil: a.titre.contains("402").then_some("Recharger le crédit de la clé Gemini (Google AI Studio, facturation) : la même clé sert à la prod et aux scripts."),
+    }));
+    let seuils = etat.store.reglage(alertes::REGLAGE_SEUILS).map_err(texte)?
+        .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     Ok(Sante {
+        alertes: liste,
+        reperes: vues.reperes,
+        alertes_lues: jour::depuis_iso(&vues.lu).map(|d| F::il_ya(&d, &maintenant)),
+        seuils,
         sous_titre,
         kpis: kpis(&l, &jour, &pannes, ok)?,
         pause,
@@ -188,6 +239,26 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
         cout: cout(&l, &jour)?,
         journal,
         choix: noms,
+    })
+}
+
+/// La cause la plus probable d'une source muette sur ce PC, et l'étape à faire.
+fn conseil(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "asc" => "La clé App Store Connect est reconnue mais n'a pas le droit de lire ces rapports. App Store Connect, Utilisateurs et accès, Intégrations : créer une clé au rôle Admin ou Finances, poser son fichier AuthKey_<id>.p8 dans .appstoreconnect\\private_keys de ton dossier personnel, et vérifier l'Issuer ID dans Réglages, Business.",
+        "playconsole" => "Le compte de service n'a pas accès aux rapports. Play Console, Utilisateurs et autorisations : ajouter cockpit@zest-restaurant-map-greg.iam.gserviceaccount.com avec le droit de voir les informations de l'application et de télécharger les rapports groupés (compte entier). Compter jusqu'à 24 h.",
+        "firebase" => "L'API Cloud Firestore est désactivée sur le projet Firebase indiqué, et Zest ne s'en sert pas. Pour éteindre cette panne : vider « Projet Firebase » dans Réglages, Business (vérifier ensuite que Play Console reste identique).",
+        "tiktok" => "Les vidéos publiques sont relevées. Les vues détaillées demandent une session dans CETTE app : une connexion dans Chrome, ou un compte suivi dans Vidéos, ne compte pas. Réglages, Sessions, TikTok, Se connecter, avec un compte suivi, puis Relancer.",
+        "instagram" => "Aucun cookie de session Instagram dans cette app (une connexion dans Chrome, ou un compte suivi, ne compte pas). Réglages, Sessions, Instagram, Se connecter, puis Relancer.",
+        "facebook" => "Aucune Page Facebook suivie : facultatif, à ajouter dans Vidéos.",
+        "youtube" => "Aucune chaîne YouTube suivie : facultatif, à ajouter dans Vidéos.",
+        "veille" => "Aucun mot-clé : facultatif, à ajouter dans l'écran Veille.",
+        "contenu" => "Aucun dossier de fiches : facultatif, dans Réglages.",
+        "notes" => "Réservé au Mac : rien à faire sous Windows.",
+        "posthog" => "Clés PostHog à vérifier dans Réglages, Clés. Les versions récentes de l'app n'y envoient presque plus rien : Supabase a pris le relais.",
+        "revenuecat" => "Vérifier la clé secrète v2 dans Réglages, Clés.",
+        "supabase" => "Vérifier la clé service_role dans Réglages, Clés, et l'adresse supabaseUrl du business.",
+        _ => return None,
     })
 }
 

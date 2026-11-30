@@ -1,4 +1,5 @@
 //! Le cœur du Cockpit : la base, la collecte, les sources et les lectures. L'app et la CLI n'en sont que des vues.
+pub mod alertes;
 pub mod business;
 pub mod chemins;
 pub mod collecte;

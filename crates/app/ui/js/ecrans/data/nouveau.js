@@ -1,16 +1,16 @@
-// « New data » : ce que l'app mesure dans Supabase, lu dans les cumuls (commande `new_data`). Cinq sections, un
-// filtre pays, période et plateforme. Jamais de bloc vide : ce qui n'a pas de chiffre n'est pas affiché.
+// « New data » : ce que l'app mesure dans Supabase, lu dans les cumuls (commande `new_data`). Une vue par pays
+// (Global, France, États-Unis...), sept sections, des croisements, un filtre période et plateforme. Jamais de bloc vide : ce qui n'a pas de chiffre n'est pas affiché.
 
-import { h, kpi, grilleKpi, bloc, enTetePanneau, segmente, vide, rendu } from "../../composants.js";
+import { h, kpi, grilleKpi, bloc, enTetePanneau, segmente, courbe, legende, rendu } from "../../composants.js";
 
 // en dessous, un taux est grisé et marqué « peu de données »
 const MINIMUM = 30;
-const choix = { pays: null, plateforme: null, jours: 28, section: "onboarding" };
+const choix = { pays: null, plateforme: null, jours: 28, section: "onboarding", croisement: "source" };
 
-const PAYS = [[null, "Général"], ["FR", "France"], ["US", "États-Unis"], ["CH", "Suisse"], ["BE", "Belgique"], ["autres", "Autres"]];
+const PAYS = [[null, "Global"], ["FR", "France"], ["US", "États-Unis"], ["CH", "Suisse"], ["BE", "Belgique"], ["autres", "Autres"]];
 const PERIODES = [[1, "Aujourd'hui"], [7, "7 j"], [28, "28 j"], [90, "90 j"]];
 const PLATEFORMES = [[null, "Toutes"], ["ios", "iOS"], ["android", "Android"]];
-const SECTIONS = [["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "Dans l'app"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"]];
+const SECTIONS = [["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "App"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"], ["remboursements", "Remboursements"], ["courrier", "Mails à l'équipe"]];
 
 // ───────── formats ─────────
 const nb = (v) => Math.round(v ?? 0).toLocaleString("fr-FR");
@@ -78,9 +78,15 @@ function grouper(lignes, par = (l) => l.cle) {
 
 const VARIANTES = { freemium: "Freemium", hard: "Paywall bloquant", inconnue: "Variante inconnue" };
 const CHEMINS = { general: "Chemin général", grossesse: "Chemin grossesse", avant_choix: "Arrêté avant le choix du chemin" };
+const lisibleLibre = (v) => v.charAt(0).toUpperCase() + v.slice(1);
 const nomSegment = (k) => {
   const [g, ...r] = k.split(":");
   const v = r.join(":");
+  if (g === "source") return v === "skipped" ? "Question passée" : lisibleLibre(v);
+  if (g === "lien") return v;
+  if (g === "plateforme") return v === "ios" ? "iOS" : v === "android" ? "Android" : v;
+  if (g === "pourqui") return { me: "Pour soi", family: "Pour la famille", child: "Pour un enfant", relative: "Pour un proche" }[v] ?? v;
+  if (g === "croise") { const [a, b] = v.split("|"); return `${VARIANTES[a] ?? a} · ${b === "ios" ? "iOS" : "Android"}`; }
   return g === "variante" ? VARIANTES[v] ?? v : g === "chemin" ? CHEMINS[v] ?? v : g === "version" ? "Version " + v : lisible(v);
 };
 
@@ -99,6 +105,150 @@ function palmares(d, groupe) {
   if (l.length < 2) return null;
   const dit = (x) => `${nomSegment(x.k)} (${dec(100 * x.t)} % d'essais sur ${nb(d.v(x.k, "installs"))} installs)`;
   return [["Convertit le mieux", dit(l[0])], ["Convertit le moins", dit(l[l.length - 1])]];
+}
+
+// ───────── graphiques ─────────
+const part = (n, base) => (base ? dec((100 * n) / base) + " %" : "");
+
+/** Des barres horizontales : [nom, part de 0 à 1, valeur écrite, détail, trop peu]. Null sans barre. */
+function barresH(titre, lignes, note_) {
+  if (!lignes.length) return null;
+  const max = Math.max(...lignes.map((l) => l[1]), 1e-9);
+  return bloc(
+    enTetePanneau(titre, note_ && h("span", { class: "accessoire-texte" }, note_)),
+    h("div", { class: "nd-graphe" }, lignes.map(([nom, v, valeur, detail, peu]) => [
+      h("span", { class: "nd-nom", title: nom }, nom),
+      h("span", { class: peu ? "nd-piste peu" : "nd-piste" }, h("i", { style: { "--part": v / max } })),
+      h("span", { class: peu ? "nd-valeur peu" : "nd-valeur" }, h("b", null, valeur), h("small", null, detail + (peu ? " · trop peu de données" : ""))),
+    ])),
+  );
+}
+
+/** Des courbes jour par jour tirées des cumuls ; series : [[clé, nom, couleur]]. */
+function courbes(titre, t, series) {
+  const jours = [...new Set(t.courbes.map((c) => c[0]))].sort();
+  const lues = series.map(([cle, nom, couleur]) => ({ nom, couleur, valeurs: jours.map((j) => t.courbes.find((c) => c[0] === j && c[1] === cle)?.[2] ?? 0) }))
+    .filter((x) => x.valeurs.some((v) => v > 0));
+  if (jours.length < 2 || !lues.length) return null;
+  const etiquettes = jours.map((j) => new Date(j + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }));
+  return bloc(
+    enTetePanneau(titre, legende(lues.map((x) => ({ nom: x.nom, couleur: x.couleur })))),
+    courbe({ series: lues, etiquettes, format: nb, hauteur: "var(--t-graphique-haut)" }),
+    h("div", { class: "nd-axe" }, h("span", null, etiquettes[0]), h("span", null, "le dernier jour est en cours"), h("span", null, etiquettes[etiquettes.length - 1])),
+  );
+}
+
+const CROISEMENTS = [["source", "Source"], ["restriction", "Restriction"], ["chemin", "Chemin"], ["variante", "Variante de paywall"], ["plateforme", "Plateforme"], ["version", "Version"], ["pourqui", "Pour qui"], ["lien", "Lien suivi"], ["croise", "Variante × plateforme"]];
+const MESURES = { onboarding: ["onboarding_fini", "Onboarding fini"], paywall: ["achat_lance", "Achat lancé"] };
+
+/** Un même croisement en graphique et en tableau : qui convertit le mieux, en pourcentages et en nombres. */
+function croisement(d, relire) {
+  const choisir = segmente(CROISEMENTS.map(([id, libelle]) => ({ id, libelle })), choix.croisement, (v) => { choix.croisement = v; rendu.calme = true; relire(); });
+  const cles = d.groupe(choix.croisement).slice(0, 30);
+  const nom = CROISEMENTS.find((c) => c[0] === choix.croisement)[1].toLowerCase();
+  const graphe = (indicateur, titre) => barresH(`${titre} par ${nom}`, cles
+    .map((k) => ({ k, i: d.v(k, "installs"), n: d.v(k, indicateur) })).filter((x) => x.i)
+    .sort((a, b) => (b.i >= MINIMUM) - (a.i >= MINIMUM) || b.n / b.i - a.n / a.i).slice(0, 14)
+    .map((x) => [nomSegment(x.k), x.n / x.i, part(x.n, x.i), `${nb(x.n)} sur ${nb(x.i)}`, x.i < MINIMUM]), "en % des installs du groupe");
+  const tout = table(`Tout le détail par ${nom}`, ["", "Installs", "Onboarding fini", "Paywall vu", "Achat lancé", "Achat annulé", "Essai", "A payé"],
+    cles.map((k) => {
+      const i = d.v(k, "installs");
+      return [nomSegment(k), nb(i), ...["onboarding_fini", "paywall_vu", "achat_lance", "achat_annule", "essai", "payant"].map((m) => taux(d.v(k, m), i))];
+    }));
+  return [
+    h("div", { class: "nd-titre" }, h("b", null, "Croiser par"), choisir),
+    cles.length ? [graphe("essai", "Essais"), graphe(MESURES[choix.section]?.[0] ?? "achat_lance", MESURES[choix.section]?.[1] ?? "Achat lancé"), tout]
+      : tropPeu(`Aucune install avec ce critère sur la période (${nom}).`),
+    choix.croisement === "restriction" && cles.length ? note("Restrictions : totaux seulement, toute case de moins de 5 personnes est masquée (données de santé). Une personne compte dans chacune de ses restrictions.") : null,
+  ];
+}
+
+const tropPeu = (texte) => h("div", { class: "nd-peu-bloc" }, h("b", null, "Trop peu de données"), h("span", null, texte));
+
+// ───────── pays réel des stores ─────────
+const NOMS_PAYS = { FR: "France", US: "États-Unis", BE: "Belgique", CH: "Suisse", CA: "Canada", GB: "Royaume-Uni", ES: "Espagne", RE: "La Réunion", SN: "Sénégal", TR: "Turquie", QA: "Qatar", "??": "Pays non transmis" };
+const dansVue = (p) => !choix.pays || (choix.pays === "autres" ? !["FR", "US", "CH", "BE"].includes(p) : p === choix.pays);
+
+/** Ce que les stores savent du pays choisi (ou de tous les pays) : le seul pays sûr aujourd'hui. */
+function parPaysStores(t, vue) {
+  const lignes = (t.stores ?? []).filter((x) => dansVue(x.pays));
+  const total = lignes.reduce((a, x) => { for (const k of ["essais", "essais_resilies", "paiements", "usd", "remboursements"]) a[k] += +x[k] || 0; return a; }, { essais: 0, essais_resilies: 0, paiements: 0, usd: 0, remboursements: 0 });
+  const tout = (t.stores ?? []).reduce((a, x) => a + (+x.usd || 0), 0);
+  const eur = (u) => (vue.tauxEur ? euros(u * vue.tauxEur) : nb(u) + " $");
+  const nomVue = PAYS.find((p) => p[0] === choix.pays)?.[1] ?? "Global";
+  if (!total.essais && !total.paiements) return [tropPeu(`Aucun essai ni paiement vu par les stores pour « ${nomVue} » sur la période (stores gardés depuis le 25/11).`)];
+  return [
+    h("div", { class: "nd-titre" }, h("b", null, `${nomVue} · pays réel, d'après les stores`)),
+    cartes(
+      ["Essais démarrés", nb(total.essais), "comptes des stores"],
+      total.essais && ["Essais résiliés", part(total.essais_resilies, total.essais), `${nb(total.essais_resilies)} sur ${nb(total.essais)}`],
+      ["Paiements", nb(total.paiements), "hors essais gratuits"],
+      ["Encaissé", eur(total.usd), tout ? part(total.usd, tout) + " du total encaissé" : null],
+      total.paiements && ["Remboursés", part(total.remboursements, total.paiements), `${nb(total.remboursements)} sur ${nb(total.paiements)} paiements`],
+    ),
+    lignes.length > 1 ? table("Par pays réel", ["Pays", "Essais", "Essais résiliés", "Paiements", "Encaissé", "Part de l'encaissé", "Remboursés"],
+      lignes.map((x) => [NOMS_PAYS[x.pays] ?? x.pays, nb(x.essais), x.essais ? taux(x.essais_resilies, x.essais) : "", nb(x.paiements), eur(+x.usd), tout ? part(+x.usd, tout) : "", nb(x.remboursements)])) : null,
+  ];
+}
+
+// ───────── remboursements et courrier ─────────
+const DELAIS_R = ["Moins d'1 h", "1 h à 24 h", "2e jour", "3e jour", "4e au 7e jour", "Après 7 jours"];
+const RAISONS_R = { UNSUBSCRIBE: "Désabonnement volontaire", BILLING_ERROR: "Paiement refusé", CUSTOMER_SUPPORT: "Remboursé par le support", NON_PRECISEE: "Raison non précisée", PRICE_INCREASE: "Hausse de prix", DEVELOPER_INITIATED: "À notre initiative" };
+const CATS = [["remboursement", "Remboursements"], ["resiliation", "Résiliations"], ["expiration", "Expirations"], ["paiement_refuse", "Paiements refusés"]];
+const NOM_DIM = { store: (v) => (v === "APP_STORE" ? "App Store" : v === "PLAY_STORE" ? "Play Store" : v), pays: (v) => NOMS_PAYS[v] ?? v, offre: (v) => v, raison: (v) => RAISONS_R[v] ?? v, periode: (v) => (v === "essai" ? "Pendant l'essai" : "Abonnement payant"), delai: (v) => DELAIS_R[+v] };
+
+function remboursements(t, d, vue) {
+  const r = t.remboursements;
+  if (!r) return [tropPeu("Les remboursements ne sont pas encore calculés.")];
+  const eur = (u) => (vue.tauxEur ? euros(u * vue.tauxEur, 2) : dec(u, 2) + " $");
+  const de = (cat, dim, cle) => r.lignes.find((l) => l[0] === cat && l[1] === dim && l[2] === cle);
+  const n = (cat) => de(cat, "tous", "tous")?.[3] ?? 0;
+  const montant = de("remboursement", "tous", "tous")?.[4] ?? 0;
+  const parDim = (titre, dim) => {
+    const cles = [...new Set(r.lignes.filter((l) => l[1] === dim).map((l) => l[2]))];
+    cles.sort((a, b) => (dim === "delai" ? +a - +b : CATS.reduce((s2, c) => s2 + (de(c[0], dim, b)?.[3] ?? 0) - (de(c[0], dim, a)?.[3] ?? 0), 0)));
+    return table(titre, ["", ...CATS.map((c) => c[1]), "Montant remboursé"], cles.map((k) => [NOM_DIM[dim](k),
+      ...CATS.map(([c]) => { const x = de(c, dim, k)?.[3] ?? 0; return x ? taux(x, n(c)) : "0"; }),
+      de("remboursement", dim, k) ? eur(+de("remboursement", dim, k)[4]) : ""]), "% de chaque colonne, puis nombres");
+  };
+  return [
+    cartes(
+      ["Remboursements", nb(n("remboursement")), r.paiements ? `${part(n("remboursement"), r.paiements)} des ${nb(r.paiements)} paiements` : "aucun paiement sur la période"],
+      ["Montant remboursé", eur(+montant), +r.encaisse_usd ? `${part(+montant, +r.encaisse_usd)} de l'encaissé de la période` : null],
+      vue.revenuecat?.remboursements != null && ["Taux RevenueCat", dec(vue.revenuecat.remboursements) + " %", "3 derniers mois, tous pays"],
+      ["Résiliations", nb(n("resiliation")), r.abonnements ? `${nb(r.abonnements)} abonnements commencés sur la période` : null],
+      ["Expirations", nb(n("expiration")), "accès terminés"],
+      ["Paiements refusés", nb(n("paiement_refuse")), "problème de carte ou de store"],
+    ),
+    CATS.map(([c, nom]) => barresH(`${nom} : délai après ${c === "remboursement" ? "l'achat" : "le début de l'abonnement"}`,
+      DELAIS_R.map((libelle, i) => ({ libelle, x: de(c, "delai", String(i))?.[3] ?? 0 })).filter((x) => x.x)
+        .map((x) => [x.libelle, x.x / n(c), part(x.x, n(c)), nb(x.x), n(c) < MINIMUM]))),
+    parDim("Par raison", "raison"), parDim("Par store", "store"), parDim("Par pays réel", "pays"), parDim("Par offre", "offre"), parDim("Essai ou payant", "periode"),
+    note(`Source : événements des stores reçus par RevenueCat, gardés depuis le ${new Date(r.depuis).toLocaleDateString("fr-FR")} ; les remboursements d'avant n'y sont pas. ` +
+      (r.demandes_apple ? `${nb(r.demandes_apple)} demandes de remboursement Apple reçues.` : "Les demandes de remboursement en cours chez Apple (CONSUMPTION_REQUEST) ne sont lisibles nulle part aujourd'hui : aucune n'est enregistrée. Il faudrait recevoir les notifications serveur d'Apple (App Store Server Notifications V2).")),
+  ];
+}
+
+const SOURCES_MAIL = { reports: "Signalements", product_submissions: "Produits soumis", recipe_reports: "Signalements de recettes", health_pro_requests: "Demandes de pros de santé", engagement_prize_claims: "Réclamations de gains", restaurant_photo_submissions: "Photos de restaurants", recipe_share_submissions: "Recettes proposées" };
+
+function courrier(t) {
+  const c = t.courrier;
+  if (!c?.jours?.length) return [tropPeu("Aucune demande de l'app envoyée à l'équipe sur la période.")];
+  const jours = [];
+  for (let x = new Date(c.jours[0][0] + "T12:00"); x <= new Date(); x.setDate(x.getDate() + 1)) jours.push(x.toISOString().slice(0, 10));
+  const duJour = (j, source) => c.jours.filter((l) => l[0] === j && (!source || l[1] === source)).reduce((a, l) => a + l[2], 0);
+  const total = c.jours.reduce((a, l) => a + l[2], 0);
+  const etiquettes = jours.map((j) => new Date(j + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }));
+  const sources = [...new Set(c.jours.map((l) => l[1]))].map((k) => ({ k, n: c.jours.filter((l) => l[1] === k).reduce((a, l) => a + l[2], 0) })).sort((a, b) => b.n - a.n);
+  const dernier = jours.slice(-7).reduce((a, j) => a + duJour(j), 0);
+  return [
+    cartes(["Aujourd'hui", nb(duJour(jours[jours.length - 1])), "journée en cours"], ["7 derniers jours", nb(dernier), dec(dernier / Math.min(7, jours.length)) + " par jour"], ["Sur la période", nb(total), dec(total / jours.length) + " par jour"]),
+    bloc(enTetePanneau("Mails envoyés à l'équipe par jour", legende([{ nom: "Tous", couleur: "var(--accent)" }, { nom: "Signalements", couleur: "var(--ambre)" }])),
+      courbe({ series: [{ nom: "Tous", couleur: "var(--accent)", valeurs: jours.map((j) => duJour(j)) }, { nom: "Signalements", couleur: "var(--ambre)", valeurs: jours.map((j) => duJour(j, "reports")) }], etiquettes, format: nb, hauteur: "var(--t-graphique-haut)" }),
+      h("div", { class: "nd-axe" }, h("span", null, etiquettes[0]), h("span", null, etiquettes[etiquettes.length - 1]))),
+    table("Par type", ["Type", "Mails", "Part"], sources.map((x) => [SOURCES_MAIL[x.k] ?? x.k, nb(x.n), taux(x.n, total)])),
+    note("Ce qui est compté : un mail part à l'équipe pour chaque demande faite dans l'app (le filtre pays et plateforme ne s'applique pas ici ; aucun contenu ni adresse n'est lu). Les mails que des personnes écrivent directement à la boîte d'assistance ne sont enregistrés nulle part côté serveur : les compter demanderait de brancher la boîte elle-même."),
+  ];
 }
 
 // ───────── les sections ─────────
@@ -142,13 +292,15 @@ function onboarding(t, d) {
   const pal = ["restriction", "variante", "chemin"].flatMap((g) => (palmares(d, g) ?? []).map(([a, b]) => [`${a} · ${g}`, b]));
   return [
     cartes(...marches.map(([titre, k], x) => i && [titre, nb(d.v("tous", k)), x ? dec((100 * d.v("tous", k)) / i) + " % des installs" : "première session vue"])),
+    i ? barresH("De l'install au paiement", marches.map(([titre, k], x) => {
+      const n = d.v("tous", k), avant = x ? d.v("tous", marches[x - 1][1]) : 0;
+      return [titre, n / i, part(n, i), nb(n) + (x && avant ? ` · ${part(n, avant)} de la marche d'avant` : ""), i < MINIMUM];
+    })) : null,
+    courbes("Installs et actifs par jour", t, [["installs", "Installs", "var(--accent)"], ["actifs", "Actifs", "var(--bleu)"]]),
     table("Ce qui convertit le mieux et le moins bien", ["Critère", "Résultat"], pal, `groupes d'au moins ${MINIMUM} installs`),
     entonnoir(null),
     chemins.map(entonnoir),
-    tableSegments(d, "Par chemin", "chemin"),
-    tableSegments(d, "Par variante de paywall", "variante"),
-    tableSegments(d, "Par restriction choisie", "restriction", 40),
-    d.groupe("restriction").length ? note("Restrictions : totaux seulement, toute case de moins de 5 personnes est masquée (données de santé). Une personne compte dans chacune de ses restrictions.") : null,
+    i ? croisement(d, relireCourant) : null,
   ];
 }
 
@@ -172,6 +324,8 @@ function paywall(t, d) {
   const a = t.abonnements;
   return [
     parEntonnoir("Entonnoir du paywall", "tous"),
+    courbes("Paywall et achats par jour (appareils)", t, [["paywall_shown", "Paywall vu", "var(--accent)"], ["purchase_started", "Achat lancé", "var(--ambre)"], ["purchase_completed", "Achat réussi", "var(--succes)"]]),
+    d.v("tous", "installs") ? croisement(d, relireCourant) : null,
     parEntonnoir("Par variante", "variante"),
     parEntonnoir("Par version de l'app", "version"),
     table("Par source d'ouverture", ["Source", "Ouvertures", "Appareils (par jour)"], vues.map((v) => [SOURCES_PAYWALL[v.cle] ?? v.cle, nb(v.n), nb(v.appareils)])),
@@ -217,6 +371,8 @@ function dansLapp(t, d) {
       actifs && total && ["Temps par actif et par jour", duree(total / actifs.appareils), "temps d'écran"],
       nScans && ["Scans", nb(nScans), actifs ? dec(nScans / actifs.appareils) + " par actif et par jour" : null],
     ),
+    courbes("Usage par jour (appareils)", t, [["actifs", "Actifs", "var(--accent)"], ["scan_completed", "Ont scanné", "var(--bleu)"], ["recipe_opened", "Ont ouvert une recette", "var(--violet)"]]),
+    barresH("Où ils passent leur temps", sections.slice().sort((a, b) => b.somme - a.somme).slice(0, 10).map((x) => [SECTIONS_APP[x.cle] ?? x.cle, x.somme / (total || 1), part(x.somme, total), duree(x.somme), false]), "part du temps d'écran"),
     table("Qui va où", ["Section", "Écrans vus", "Temps total", "Temps par écran", "Sorties rapides"],
       sections.map((s) => [SECTIONS_APP[s.cle] ?? s.cle, barre(s.n, max), duree(s.somme), duree(s.somme / s.n), taux(sorties.get(s.cle) ?? 0, s.n)]), "sortie rapide : écran quitté presque aussitôt, un signe qu'il ne plaît pas"),
     table("Écran par écran", ["Écran", "Vues", "Temps moyen", "Appareils (par jour)"],
@@ -284,8 +440,8 @@ function abonnements(t, d, vue) {
   const segments = [...new Set(t.retour.map((r) => r[0]))];
   const de = (k, j) => t.retour.find((r) => r[0] === k && +r[1] === j);
   const courbe = t.retour.filter((r) => r[0] === "tous" && +r[1] > 0 && r[3] > 0).sort((x, y) => x[1].localeCompare(y[1]));
-  const lignesRetour = ["tous", "variante", "chemin", "restriction"].flatMap((g) => segments.filter((k) => k === g || k.startsWith(g + ":")))
-    .slice(0, 40).map((k) => [k === "tous" ? "Tous" : nomSegment(k), ...[1, 2, 3, 7, 14, 30].map((j) => { const r = de(k, j); return r && r[3] ? taux(r[2], r[3]) : ""; })]);
+  const lignesRetour = ["tous", "plateforme", "source", "variante", "chemin", "pourqui", "lien", "restriction"].flatMap((g) => segments.filter((k) => k === g || k.startsWith(g + ":")))
+    .slice(0, 60).map((k) => [k === "tous" ? "Tous" : nomSegment(k), ...[1, 2, 3, 7, 14, 30].map((j) => { const r = de(k, j); return r && r[3] ? taux(r[2], r[3]) : ""; })]);
   const colonnesVides = [1, 2, 3, 7, 14, 30].map((_, i) => lignesRetour.every((l) => l[i + 1] === ""));
   const garde = (l) => l.filter((_, i) => i === 0 || !colonnesVides[i - 1]);
   const parCohorte = new Map();
@@ -314,8 +470,8 @@ function abonnements(t, d, vue) {
     colonnes.length ? table("Cohortes d'installation", ["Jour d'install", ...colonnes.map((j) => "J" + j)],
       [...parCohorte.entries()].filter(([, v]) => colonnes.some((j) => v[j])).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 31)
         .map(([c, v]) => [new Date(c + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), ...colonnes.map((j) => (v[j] && v[j][1] ? h("span", { class: "nd-case", style: { "--part": v[j][0] / v[j][1] }, title: `${v[j][0]} sur ${v[j][1]}` }, dec((100 * v[j][0]) / v[j][1]) + " %") : ""))])) : null,
-    table("De l'install au paiement, par variante", ["Variante", "Installs", "Essai", "Essai terminé puis payé", "A payé", "Encaissé", "Par install"],
-      ["tous", ...d.groupe("variante")].filter((k) => d.v(k, "installs")).map((k) => {
+    table("De l'install au paiement, par variante et par source", ["Groupe", "Installs", "Essai", "Essai terminé puis payé", "A payé", "Encaissé", "Par install"],
+      ["tous", ...d.groupe("variante"), ...d.groupe("source")].filter((k) => d.v(k, "installs")).map((k) => {
         const u = d.seg.get(k)?.revenu_usd?.somme ?? 0;
         return [k === "tous" ? "Tous" : nomSegment(k), nb(d.v(k, "installs")), taux(d.v(k, "essai"), d.v(k, "installs")), d.v(k, "essai_arrive_a_terme") ? taux(d.v(k, "payant_apres_essai_termine"), d.v(k, "essai_arrive_a_terme")) : "essais en cours", taux(d.v(k, "payant"), d.v(k, "installs")), eur(u), eur(u / d.v(k, "installs"), 2)];
       })),
@@ -337,23 +493,34 @@ function abonnements(t, d, vue) {
       const total = Object.values(a.resiliation_heures ?? {}).reduce((s, x) => s + x, 0);
       return Object.entries(a.resiliation_heures ?? {}).sort().map(([k, n]) => [DELAIS[+k], nb(n), taux(n, total)]);
     })(), "compté depuis le début de l'abonnement"),
-    note("La performance par source d'acquisition ou par créateur n'est pas encore mesurable : trop peu d'installs portent un lien d'attribution."),
+    note("La source est la réponse à « comment tu as connu Zest ». Les liens suivis par créateur apparaissent sous « Lien suivi » quand une install en porte un."),
   ];
 }
 
-const RENDUS = { onboarding, paywall, app: dansLapp, notifs: notifications, abos: abonnements };
+let relireCourant = () => {};
+const RENDUS = { remboursements, courrier, onboarding, paywall, app: dansLapp, notifs: notifications, abos: abonnements };
 
 /** La page New data. `relire` la redessine après un changement de filtre. */
 export async function nouveau(ctx, relire) {
   const vue = await ctx.appeler("new_data", { business: ctx.business, pays: choix.pays, plateforme: choix.plateforme, jours: choix.jours });
+  relireCourant = relire;
   const regler = (cle) => (valeur) => { choix[cle] = valeur; rendu.calme = true; relire(); };
   const filtre = (liste, cle) => segmente(liste.map(([id, libelle]) => ({ id, libelle })), choix[cle], regler(cle));
-  const barreFiltres = h("div", { class: "nd-filtres" }, filtre(SECTIONS, "section"), h("div", { class: "nd-filtres-ligne" }, filtre(PAYS, "pays"), filtre(PERIODES, "jours"), filtre(PLATEFORMES, "plateforme")));
+  const vuePays = filtre(PAYS, "pays");
+  vuePays.classList.add("nd-vues");
+  const barreFiltres = h("div", { class: "nd-filtres" }, vuePays, filtre(SECTIONS, "section"), h("div", { class: "nd-filtres-ligne" }, filtre(PERIODES, "jours"), filtre(PLATEFORMES, "plateforme")));
   const t = vue.tableau;
   const heure = (v) => new Date(v).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (usage toutes les 20 minutes, entonnoirs et retour toutes les 3 heures). Une période plus longue ne remonte pas avant.`);
-  const installs = Object.values(t.pays ?? {}).reduce((s, x) => s + x, 0);
-  const contenu = (RENDUS[choix.section](t, lire(t), vue) ?? []).flat(Infinity).filter(Boolean);
-  const rien = !t.jours.length && !installs;
-  return [barreFiltres, entete, ...(rien ? [vide("Pas encore de données pour ce pays, cette période et cette plateforme.")] : contenu)];
+  const installs = Object.values(t.pays ?? {}).reduce((x, y) => x + y, 0);
+  const section = choix.section;
+  const paysUtile = !["courrier", "remboursements"].includes(section);
+  const limite = choix.pays && paysUtile ? h("div", { class: "nd-limite" }, h("b", null, "Pays de l'app pas encore fiable. "),
+    "L'app envoie presque toujours « FR », même pour des comptes d'autres pays : les mesures d'usage d'une vue pays sont donc à prendre avec réserve jusqu'à la prochaine version. Le pays des stores (essais, paiements, remboursements) est le vrai.") : null;
+  const stores = paysUtile && (choix.pays || ["paywall", "abos"].includes(section)) ? parPaysStores(t, vue) : null;
+  const sansApp = paysUtile && !t.jours.length && !installs;
+  const contenu = sansApp ? [tropPeu("L'app n'a envoyé aucune mesure avec ce pays, cette période et cette plateforme.")]
+    : RENDUS[section](t, lire(t), vue) ?? [];
+  const tete = paysUtile && installs > 0 && installs < MINIMUM ? tropPeu(`${nb(installs)} installs seulement dans cette vue : les taux ci-dessous ne permettent pas de conclure.`) : null;
+  return [barreFiltres, entete, limite, stores, tete, contenu].flat(Infinity).filter(Boolean);
 }

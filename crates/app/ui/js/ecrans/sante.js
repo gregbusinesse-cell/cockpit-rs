@@ -33,6 +33,29 @@ function erreur(e) {
   return e && h("div", { class: "erreur-passage", style: { color: v(e.couleur) }, title: e.entiere }, e.ligne);
 }
 
+// alertes
+
+const SEUILS = [["quotaPct", "Quota base et stockage (%)"], ["baseGo", "Base incluse (Go)"], ["stockageGo", "Stockage inclus (Go)"], ["croissanceMo", "Croissance de la base par jour (Mo)"], ["connexionsPct", "Connexions (%)"], ["cacheMinPct", "Lectures en mémoire, minimum (%)"], ["iaPct", "Plafond IA consommé (%)"], ["erreurs", "Erreurs d'une fonction (nombre)"], ["erreursPct", "Erreurs d'une fonction (% des appels)"], ["reseauAppHeure", "Erreurs réseau de l'app par heure"]];
+
+/** La liste des alertes, les contrôles passés et les seuils réglables. */
+function alertes(d, ctx) {
+  const regler = (cle, valeur) => {
+    if (!Number.isFinite(valeur)) return;
+    ctx.appeler("ecrire_reglage", { cle: "alertes.seuils", valeur: JSON.stringify({ ...d.seuils, [cle]: valeur }) });
+  };
+  return panneau(
+    { titre: `Alertes (${d.alertes.length})`, accessoire: d.alertesLues && h("span", { class: "accessoire-texte" }, "Supabase relu " + d.alertesLues + ", toutes les 15 minutes") },
+    d.alertes.length
+      ? h("div", { class: "nd-alertes" }, d.alertes.map((a) => h("div", { class: a.grave ? "nd-alerte grave" : "nd-alerte" },
+          h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message), a.conseil && h("span", { class: "nd-conseil" }, "Quoi faire : " + a.conseil))))
+      : vide("Aucune alerte."),
+    d.reperes.length > 0 && h("div", { class: "nd-conseil" }, d.reperes.join("  ·  ")),
+    h("div", { class: "nd-conseil" }, "Non lisibles d'ici, donc non surveillés : egress, crédits Serper, plafond Gemini (seul son refus 402 est vu), quotas des fonctions."),
+    h("details", { class: "nd-seuils" }, h("summary", null, "Régler les seuils (pris en compte au prochain relevé)"),
+      h("div", null, SEUILS.map(([cle, nom]) => h("label", null, nom, h("input", { class: "champ", type: "number", value: String(d.seuils[cle]), onchange: (e) => regler(cle, parseFloat(e.currentTarget.value)) }))))),
+  );
+}
+
 // graphiques
 
 /** Un axe aux pas ronds (1, 2, 2,5 ou 5 × 10ⁿ), environ trois repères : le haut du domaine et les repères. */
@@ -89,7 +112,7 @@ function panneauSources(d, ctx, redessiner) {
       s.succes,
       boutonRelancer(s.enCours, () => ctx.appeler("relancer", { source: s.id }).then(redessiner)),
     ],
-    dessous: s.erreur && h("div", { class: "sous-ligne" }, erreur(s.erreur)),
+    dessous: s.erreur && h("div", { class: "sous-ligne" }, erreur(s.erreur), s.conseil && h("div", { class: "nd-conseil" }, "Quoi faire : " + s.conseil)),
   }));
   return panneau(
     {
@@ -203,12 +226,14 @@ async function dessiner(racine, ctx) {
   ctx.page.sousTitre(d.sousTitre);
   racine.replaceChildren(
     grilleKpi(
-      ...d.kpis.map((k) =>
+      ...d.kpis.filter((k) => k.valeur != null).map((k) =>
         kpi({ titre: k.titre, valeur: k.valeur, format: FORMATS[k.format], delta: k.delta, ton: k.ton, serie: k.serie, cle: "sante." + k.titre }),
       ),
     ),
+    alertes(d, ctx),
     panneauSources(d, ctx, redessiner),
-    rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)]),
+    // sans aucun appel IA ni coût relevé, ces deux panneaux ne s'affichent pas
+    ...(d.ia.length || d.cout.jours.some((j) => j.valeur != null) ? [rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)])] : []),
     panneauJournal(d, ctx),
   );
 }

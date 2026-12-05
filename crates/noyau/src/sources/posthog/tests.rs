@@ -205,3 +205,23 @@ fn installs_decodes() {
     assert_eq!(i[4].client, None);
     assert_eq!(i[4].valeurs, [(Dimension::Loin, vec!["0".to_string()])].into_iter().collect());
 }
+
+#[test]
+fn business_repris_installs_figes_avant_supabase() {
+    let s = essai::store();
+    let compte = |sql: &str| s.db.query(sql, p![]).unwrap().first().and_then(|x| x.nombre("n"));
+    let mut l = lecture();
+    l.repris = true;
+    let h = l.horaire.as_mut().unwrap();
+    let mut apres = h.installs[0].clone();
+    apres.jour = "2026-11-27".into();
+    h.installs.push(apres);
+    // base vide : PostHog donne l'historique, jamais un jour que Supabase tient
+    ecrire_l(&s, &l);
+    assert_eq!(compte("select count(*) as n from install"), Some(5.0));
+    // l'historique est là : un recalcul appauvri ne l'efface pas
+    l.horaire.as_mut().unwrap().installs.clear();
+    ecrire_l(&s, &l);
+    assert_eq!(compte("select count(*) as n from install"), Some(5.0));
+    assert_eq!(compte("select count(*) as n from porte"), Some(2.0));
+}

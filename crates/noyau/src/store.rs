@@ -13,6 +13,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// Borne de fin d'un remplacement qui va jusqu'au bout.
+const SANS_FIN: &str = "9999-12-31";
+
 pub struct Store {
     pub db: Database,
     /// Incrémenté après chaque collecte : les écrans qui le lisent se redessinent.
@@ -427,17 +430,24 @@ impl Store {
 
     /// Remplace les installs d'un business à partir de `debut` : un jour recalculé perd ses anciennes lignes.
     pub fn installs(&self, business: &str, debut: &str, lignes: &[Install]) -> Res<()> {
+        self.installs_avant(business, debut, SANS_FIN, lignes).map(|_| ())
+    }
+
+    /// Comme `installs`, mais de `debut` inclus à `fin` exclu : le reste n'est ni effacé ni écrit. Rend le nombre écrit.
+    pub fn installs_avant(&self, business: &str, debut: &str, fin: &str, lignes: &[Install]) -> Res<usize> {
         self.lot(|| {
-            self.db.execute("delete from install where business = ? and jour >= ?", p![business, debut])?;
-            for i in lignes {
+            self.db.execute("delete from install where business = ? and jour >= ? and jour < ?", p![business, debut, fin])?;
+            let mut ecrites = 0;
+            for i in lignes.iter().filter(|i| i.jour.as_str() < fin) {
                 let valeurs: BTreeMap<&str, &Vec<String>> = i.valeurs.iter().map(|(d, v)| (d.brut(), v)).collect();
                 self.db.execute("
                     insert into install (business, jour, loin, paywall, essai, direct, rond, j1, j7, j14, j30, client, valeurs)
                     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     p![business, &i.jour, i.loin, i.paywall, i.essai, i.direct, i.rond, i.j1, i.j7, i.j14, i.j30, &i.client,
                        serde_json::to_string(&valeurs)?])?;
+                ecrites += 1;
             }
-            Ok(())
+            Ok(ecrites)
         })
     }
 
@@ -463,14 +473,30 @@ impl Store {
 
     /// Remplace les portes du paywall d'un business à partir de `debut`.
     pub fn portes(&self, business: &str, debut: &str, lignes: &[Porte]) -> Res<()> {
+        self.portes_avant(business, debut, SANS_FIN, lignes).map(|_| ())
+    }
+
+    /// Comme `portes`, mais de `debut` inclus à `fin` exclu. Rend le nombre écrit.
+    pub fn portes_avant(&self, business: &str, debut: &str, fin: &str, lignes: &[Porte]) -> Res<usize> {
         self.lot(|| {
-            self.db.execute("delete from porte where business = ? and jour >= ?", p![business, debut])?;
-            for x in lignes {
+            self.db.execute("delete from porte where business = ? and jour >= ? and jour < ?", p![business, debut, fin])?;
+            let mut ecrites = 0;
+            for x in lignes.iter().filter(|x| x.jour.as_str() < fin) {
                 self.db.execute("insert into porte (business, jour, porte, vues, essais, directs) values (?, ?, ?, ?, ?, ?)",
                     p![business, &x.jour, &x.porte, x.vues, x.essais, x.directs])?;
+                ecrites += 1;
             }
-            Ok(())
+            Ok(ecrites)
         })
+    }
+
+    /// Vrai si la table `install` ou `porte` a déjà des jours d'avant `jour` pour ce business.
+    pub fn a_des_lignes_avant(&self, table: &str, business: &str, jour: &str) -> Res<bool> {
+        let sql = match table {
+            "install" => "select 1 as x from install where business = ? and jour < ? limit 1",
+            _ => "select 1 as x from porte where business = ? and jour < ? limit 1",
+        };
+        Ok(!self.db.query(sql, p![business, jour])?.is_empty())
     }
 
     // plan

@@ -220,10 +220,23 @@ pub struct VueNouveau {
 }
 
 /// Une lecture est gardée ce temps en mémoire : changer de section ou revenir sur un filtre ne relit rien.
-const GARDE_NOUVEAU: std::time::Duration = std::time::Duration::from_secs(300);
+const GARDE_NOUVEAU: std::time::Duration = std::time::Duration::from_secs(60);
 static CACHE_NOUVEAU: std::sync::Mutex<Vec<(String, std::time::Instant, VueNouveau)>> = std::sync::Mutex::new(Vec::new());
 
-/// Seule commande de cet écran qui lit le réseau (docs/sources/supabase.md) : les filtres sont trop nombreux pour
+/// « En direct » : ce qui se passe maintenant dans l'app. Rien n'est gardé ici, le serveur partage déjà le calcul.
+#[tauri::command]
+pub async fn direct(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde_json::Value> {
+    if etat.invite {
+        return equipe::direct(&etat.collecteur.http).await.map_err(texte);
+    }
+    let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    let b = l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned()
+        .ok_or("Ce business n'a pas d'adresse Supabase (Réglages, ou la graine : supabaseUrl).")?;
+    let ctx = etat.collecteur.contexte().map_err(texte)?;
+    supabase::direct(&b, &ctx).await.map_err(texte)
+}
+
+/// Commande de cet écran qui lit le réseau (docs/sources/supabase.md) : les filtres sont trop nombreux pour
 /// être tous rangés en base à l'avance.
 #[tauri::command]
 pub async fn new_data(etat: State<'_, Etat>, business: Option<String>, pays: Option<String>, plateforme: Option<String>,

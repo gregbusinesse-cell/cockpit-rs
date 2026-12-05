@@ -143,4 +143,4 @@ Choisir un résultat ouvre son écran (Vidéos, Apps de potes, SAV) avec `ctx.ch
 
 ## Data, sous-onglets (nov. 2026)
 
-« New data » (par défaut, `ui/js/ecrans/data/nouveau.js`, commande `new_data`) : cinq sections, filtres pays, période, plateforme. « Argent » : l'argent et l'acquisition. « Ancien suivi » : conversion, arbre, rétention et usage PostHog, gardés en archive. Une carte sans valeur ou un bloc sans ligne ne s'affiche pas.
+« New data » (par défaut, `ui/js/ecrans/data/nouveau.js`, commande `new_data`) : huit sections, filtres pays, période, plateforme. « Bugs et frictions » (5 déc.) : pannes par jour, par cause et par version, tapotements de rage, abandons et refus, réponses oui ou non (`tableau.frictions`, `outils/supabase/cockpit_stats_v5.sql`). « Argent » : l'argent et l'acquisition. « Ancien suivi » : conversion, arbre, rétention et usage PostHog, gardés en archive. Une carte sans valeur ou un bloc sans ligne ne s'affiche pas.

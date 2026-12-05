@@ -1601,6 +1601,8 @@ button.etape:hover { background: var(--blanc-survol); }
 /* New data */
 .nd-filtres { display: flex; flex-direction: column; gap: var(--e-m); align-items: flex-start; }
 .nd-filtres-ligne { display: flex; flex-wrap: wrap; gap: var(--e-m); }
+.nd-direct { display: flex; flex-direction: column; gap: var(--e-xl); }
+.nd-direct:empty { display: none; }
 .nd-note { font: var(--f-petit); color: var(--secondaire); max-width: 100ch; }
 .nd-table {
   display: grid;

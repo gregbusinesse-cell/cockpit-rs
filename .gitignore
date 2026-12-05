@@ -2,3 +2,6 @@ target/
 .DS_Store
 graine.json
 .cache/
+*.key
+*.key.pub
+motdepasse.txt

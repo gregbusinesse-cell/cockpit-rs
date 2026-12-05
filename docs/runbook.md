@@ -99,3 +99,9 @@ Changer d'écran sans clavier : le réglage `ecran` puis une relance, `sqlite3 <
 **yt-dlp introuvable** : Santé le dit pour TikTok et YouTube. L'app télécharge un nightly dans `<données>/bin` à chaque passage de la Veille ou de TikTok ; si le téléchargement échoue (GitHub injoignable), l'installer (§ Prérequis) ; s'il est ailleurs, l'ajouter au PATH du système, pas seulement à celui du terminal.
 
 **Notifications muettes** : Mac, Réglages Système, Notifications, Cockpit ; Windows, Paramètres, Système, Notifications, Cockpit. En debug sous Windows, les notifications portent le nom de PowerShell : c'est l'app installée qui a son nom.
+
+## Publier une version (Windows)
+
+`powershell -ExecutionPolicy Bypass -File publier.ps1` monte la version, compile, signe, commit et crée la release GitHub (`--meme-version` pour ne pas la monter). Le script fait `git add -A` : relire `git status` avant (dépôt public).
+
+Clé de signature des mises à jour : dossier `.cockpit-cles\updater\` du profil Windows (`cockpit.key`, `motdepasse.txt`), hors dépôt, à garder en copie en lieu sûr. La clé publique est dans `crates/app/tauri.conf.json`. Paire refaite le 5 déc. 2026, l'ancienne étant introuvable : un Cockpit installé avant (0.1.1) refusera la mise à jour, il faut lancer une fois le nouvel installeur sur chaque PC. Les données restent en place.

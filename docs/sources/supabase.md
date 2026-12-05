@@ -4,7 +4,7 @@ Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 5 min. Clé : `SUPAB
 
 ## La porte
 
-`POST {supabaseUrl}/rest/v1/rpc/cockpit_stats_lire` avec `quoi` = `series` ou `tableau`. La fonction est exécutable par `service_role` seulement ; `anon` et `authenticated` n'ont aucun accès au schéma `cockpit_stats`.
+`POST {supabaseUrl}/rest/v1/rpc/cockpit_stats_lire` avec `quoi` = `series`, `tableau` ou `sante`, et `POST …/rpc/cockpit_stats_detail` (`p_depuis`, `p_installs_depuis`) pour les ronds, les installs détaillés et les portes. Les deux fonctions sont exécutables par `service_role` seulement ; `anon` et `authenticated` n'ont aucun accès au schéma `cockpit_stats`.
 
 ## Côté base (`outils/supabase/`)
 
@@ -25,7 +25,9 @@ Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 5 min. Clé : `SUPAB
 
 ## Ce que la source écrit
 
-- `serie` : `actifs`, `installs`, `essais`, leurs `_j7`, au total et par store, à partir du 26 nov. 2026 (`DEPUIS`). À partir de ce jour, la source PostHog n'écrit plus ces métriques, ni les actifs par heure, ni son fil d'essais, pour un business qui a une `supabaseUrl`.
+- `serie` : `actifs`, `installs`, `essais`, `ronds` (événements `scan_completed`), leurs `_j7`, au total et par store, à partir du 26 nov. 2026 (`DEPUIS`). À partir de ce jour, la source PostHog n'écrit plus ces métriques, ni les actifs par heure, ni son fil d'essais, pour un business qui a une `supabaseUrl`.
+- `install` et `porte`, à partir de `DEPUIS` et sur 80 jours au plus : iPhone seulement, paywall vu, achat sans essai, scan fait, retours J1 à J30, pays, version, build ; portes = `paywall_shown` et `purchase_completed` par `source`. Les lignes d'avant `DEPUIS` déjà données par PostHog sont figées.
+- Les ronds sont relus au plus tous les quarts d'heure, installs et portes au plus toutes les heures (réglages `supabase.detail.<business>` et `supabase.installs.<business>`). Un échec est écrit sur la sortie d'erreur et n'arrête pas le passage.
 - La première semaine (26 nov. au 2 déc.), les `_j7` laissés par PostHog sont retirés : pas d'écart plutôt qu'un écart faux.
 - `fil` : essais, achats et renouvellements des 3 derniers jours (formule, prix, pays, aucune identité).
 
@@ -37,4 +39,4 @@ La commande `new_data` lit `tableau` à la demande (gardé 5 min en mémoire), a
 
 `outils/supabase/cockpit_stats_v2.sql` (remboursements, mails a l equipe, faits de sante, environ 240 ms) et `cockpit_stats_v3.sql` (source d acquisition, courbes, pays des stores). La source relit les faits toutes les 15 min ; `noyau::alertes` les compare aux seuils (reglage `alertes.seuils`, panneau Alertes de Santé), garde la liste (`alertes.etat`) et notifie les nouvelles. Non lisibles : egress, credits Serper, plafond Gemini, quotas des fonctions, journaux des fonctions.
 
-Ordre d application : cockpit_stats.sql, cron, v2, v3 (le retour arriere supprime le tout).
+Ordre d application : cockpit_stats.sql, cron, v2, v3, v4, v5 (v5 : bugs et frictions, s appuie sur analytics.team_devices et analytics.rage_taps du depot de l app ; le retour arriere supprime le tout).

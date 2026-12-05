@@ -22,8 +22,8 @@ pub struct LecturePostHog {
     pub fil: Vec<Evenement>,
     /// Nul quand le passage ne l'a pas recalculé (une fois par heure).
     pub horaire: Option<Horaire>,
-    /// Le business a ses mesures dans Supabase : PostHog n'écrit plus actifs, installs ni essais à partir de
-    /// `supabase::DEPUIS`.
+    /// Le business a ses mesures dans Supabase : à partir de `supabase::DEPUIS`, PostHog n'écrit plus les métriques de
+    /// `supabase::REPRISES`, les installs détaillés ni les portes.
     pub repris: bool,
 }
 
@@ -296,9 +296,20 @@ pub fn ecrire(l: &LecturePostHog, business: &str, jours: &[String], jours_heures
             }
         }
         if let Some(h) = &l.horaire {
-            store.installs(business, &h.debut, &h.installs)?;
-            store.portes(business, &h.debut, &h.portes)?;
-            lignes += h.installs.len() + h.portes.len();
+            if l.repris {
+                // À partir de `DEPUIS`, installs et portes viennent de Supabase. Avant, ce que PostHog a déjà donné est
+                // figé : les nouvelles versions ne lui envoient plus scans ni paywalls, un recalcul effacerait des retours.
+                if !store.a_des_lignes_avant("install", business, supabase::DEPUIS)? {
+                    lignes += store.installs_avant(business, &h.debut, supabase::DEPUIS, &h.installs)?;
+                }
+                if !store.a_des_lignes_avant("porte", business, supabase::DEPUIS)? {
+                    lignes += store.portes_avant(business, &h.debut, supabase::DEPUIS, &h.portes)?;
+                }
+            } else {
+                store.installs(business, &h.debut, &h.installs)?;
+                store.portes(business, &h.debut, &h.portes)?;
+                lignes += h.installs.len() + h.portes.len();
+            }
         }
         Ok(lignes)
     })

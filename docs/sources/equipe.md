@@ -12,7 +12,7 @@ Ce n'est pas une source de collecte. Code : `crates/noyau/src/equipe/` (`mod.rs`
 | Clés | les siennes | aucune ; seule la clé publique anon (`equipe/cle_publique.txt`) |
 | Écrans | tous | Accueil, Data, Santé, Équipe. Les autres commandes sont refusées (`ecrans::INVITE`) |
 
-Connexion : Réglages, onglet Équipe (proposé au premier lancement), e-mail puis code à usage unique (Supabase Auth, `/auth/v1/otp` puis `/auth/v1/verify`). La connexion et la déconnexion redémarrent l'app. L'invité relit à l'ouverture, toutes les 5 minutes et sur ↻ ; la barre du haut dit « Mis à jour il y a X » (l'âge de la dernière publication).
+Connexion : Réglages, onglet Équipe (proposé au premier lancement), e-mail puis code à usage unique (Supabase Auth, `/auth/v1/otp` puis `/auth/v1/verify`). La connexion et la déconnexion redémarrent l'app. L'invité relit à l'ouverture, toutes les minutes et sur ↻ ; la barre du haut dit « Mis à jour il y a X » (l'âge de la dernière publication).
 
 ## Serveur
 
@@ -20,7 +20,7 @@ Objets nouveaux seulement : tables `cockpit_stats.membre`, `cockpit_stats.instan
 
 | Fonction | Qui | Rend |
 |---|---|---|
-| `public.cockpit_equipe_lire` | authenticated, membre | `manifeste`, `parts`, `tableau` (New data) ; sinon erreur 42501 |
+| `public.cockpit_equipe_lire` | authenticated, membre | `manifeste`, `parts`, `tableau` (New data), `direct` (En direct) ; sinon erreur 42501 |
 | `public.cockpit_equipe_publier` | service_role | écrit les morceaux changés, retire les disparus |
 
 Membre = compte non anonyme, non banni, adresse confirmée, présente et active dans `membre`, **et session ouverte par un code e-mail** (`amr` = `otp`). Ce dernier point compte : le projet confirme les inscriptions par mot de passe sans vérifier l'adresse.
@@ -36,7 +36,7 @@ Mesures du 30 nov. 2026 : manifeste 1 ms, tableau 28 jours environ 310 ms.
 
 ## Ce qui est publié (liste blanche)
 
-Après les collectes, au plus toutes les 5 minutes, seuls les morceaux dont l'empreinte change partent. Seuls les business reliés à ce projet Supabase, si la clé `SUPABASE_KEY` est dans le coffre.
+Après les collectes, au plus toutes les minutes, seuls les morceaux dont l'empreinte change partent. Seuls les business reliés à ce projet Supabase, si la clé `SUPABASE_KEY` est dans le coffre.
 
 | Table | Colonnes publiées | Filtre |
 |---|---|---|
@@ -58,3 +58,21 @@ Après les collectes, au plus toutes les 5 minutes, seuls les morceaux dont l'em
 Jamais publiés : clés, jetons, cookies, sessions, `sav_*`, `avis`, `a_traiter`, `plan`, `paiement` (hors son état dans les comptes d'installs), `veille_*`, `video_analyse`, les autres réglages. Les textes libres passent par `partage::nettoie` (e-mails, jetons, identifiants, chemins). New data garde le masquage des restrictions (données de santé) sous 5 personnes, appliqué en plus aux étapes pour un invité.
 
 Côté invité, seules ces tables et colonnes sont écrites : un morceau reçu ne choisit jamais le SQL. Les installs sont redéployés en lignes avec des clients inventés, pour que les écrans calculent les mêmes chiffres.
+
+## Temps réel (5 déc. 2026)
+
+| Quoi | Fraîcheur | Coût côté Supabase |
+|---|---|---|
+| En direct (haut de New data) : actifs 5 et 30 min, jour en cours, derniers gestes, stores | relu toutes les 5 s ; l'app envoie par paquets (30 s au plus) | calcul partagé (`cockpit_stats.direct_cache`) : « maintenant » au plus toutes les 5 s (11 ms), « aujourd'hui » toutes les 30 s (36 ms), quel que soit le nombre de postes |
+| New data (cumuls) | cron `cockpit-stats-horaire` toutes les 5 min (2 s en moyenne, 10 s au plus sur 3 jours) ; la page se redessine toutes les 3 min | une lecture de 2 à 3 s par poste qui regarde la page |
+| Autres écrans d'un invité | publication du propriétaire et relecture : toutes les minutes ; dépend du Cockpit du propriétaire allumé ; chaque source garde sa propre cadence de collecte | manifeste 1 ms |
+
+En direct et New data viennent de Supabase directement : ils marchent même quand le Cockpit du propriétaire est éteint.
+
+## Connecter une personne
+
+1. Le propriétaire ajoute son adresse dans `cockpit_stats.membre` (SQL ci-dessus).
+2. La personne installe Cockpit (lien de la dernière release GitHub), choisit Équipe, tape son adresse puis le code reçu par e-mail. Aucune clé à saisir, lecture seule.
+3. Chaque poste a sa propre session : plusieurs personnes et plusieurs PC en même temps.
+
+Mac : pas de version web ; il faut compiler sur un Mac (`cargo tauri build` dans `crates/app`), l'installeur publié est Windows seulement.

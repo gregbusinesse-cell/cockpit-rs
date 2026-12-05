@@ -1,5 +1,5 @@
 // « New data » : ce que l'app mesure dans Supabase, lu dans les cumuls (commande `new_data`). Une vue par pays
-// (Global, France, États-Unis...), sept sections, des croisements, un filtre période et plateforme. Jamais de bloc vide : ce qui n'a pas de chiffre n'est pas affiché.
+// (Global, France, États-Unis...), huit sections, des croisements, un filtre période et plateforme. Jamais de bloc vide : ce qui n'a pas de chiffre n'est pas affiché.
 
 import { h, kpi, grilleKpi, bloc, enTetePanneau, segmente, courbe, legende, rendu } from "../../composants.js";
 
@@ -10,7 +10,7 @@ const choix = { pays: null, plateforme: null, jours: 28, section: "onboarding", 
 const PAYS = [[null, "Global"], ["FR", "France"], ["US", "États-Unis"], ["CH", "Suisse"], ["BE", "Belgique"], ["autres", "Autres"]];
 const PERIODES = [[1, "Aujourd'hui"], [7, "7 j"], [28, "28 j"], [90, "90 j"]];
 const PLATEFORMES = [[null, "Toutes"], ["ios", "iOS"], ["android", "Android"]];
-const SECTIONS = [["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "App"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"], ["remboursements", "Remboursements"], ["courrier", "Mails à l'équipe"]];
+const SECTIONS = [["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "App"], ["bugs", "Bugs et frictions"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"], ["remboursements", "Remboursements"], ["courrier", "Mails à l'équipe"]];
 
 // ───────── formats ─────────
 const nb = (v) => Math.round(v ?? 0).toLocaleString("fr-FR");
@@ -248,6 +248,28 @@ function courrier(t) {
       h("div", { class: "nd-axe" }, h("span", null, etiquettes[0]), h("span", null, etiquettes[etiquettes.length - 1]))),
     table("Par type", ["Type", "Mails", "Part"], sources.map((x) => [SOURCES_MAIL[x.k] ?? x.k, nb(x.n), taux(x.n, total)])),
     note("Ce qui est compté : un mail part à l'équipe pour chaque demande faite dans l'app (le filtre pays et plateforme ne s'applique pas ici ; aucun contenu ni adresse n'est lu). Les mails que des personnes écrivent directement à la boîte d'assistance ne sont enregistrés nulle part côté serveur : les compter demanderait de brancher la boîte elle-même."),
+  ];
+}
+
+// ───────── bugs et frictions ─────────
+const PANNES = { "$exception": "Plantages et erreurs de l'app", network_error: "Erreurs réseau", scan_failed: "Scans ratés", scan_camera_start_failed: "Caméra qui ne démarre pas", purchase_failed: "Achats échoués", ingredients_read_failed: "Photo d'ingrédients non lue", menu_analysis_failed: "Analyse de menu échouée", recipe_analysis_failed: "Analyse de recette échouée", recipe_open_failed: "Recette impossible à ouvrir", meal_plan_recipe_swap_failed: "Échange de recette échoué", restaurant_ask_failed: "Question au restaurant échouée", engagement_join_failed: "Inscription au classement échouée", winback_db_error: "Offre de relance : erreur serveur", auth_zest_creation_failed: "Profil non créé après connexion", paywall_shown_to_subscriber: "Paywall montré à un abonné" };
+const FREINS = { paywall_continued_free: "Refusent de payer, restent gratuits", purchase_cancelled: "Annulent l'achat", coach_tour_skipped: "Passent la visite guidée", lookup_not_found: "Produit introuvable", scan_quota_exhausted: "Bloqués par la limite de scans", scan_camera_permission_blocked: "Refusent la caméra", menu_scan_blocked: "Bloqués au scan de menu", menu_photo_rejected: "Photo de menu refusée", flow_abandoned: "Abandonnent un parcours", winback_blocked: "Offre de relance bloquée", winback_dismissed: "Ferment l'offre de relance", plus_gate_later_tapped: "« Plus tard » devant Zest+", profile_creation_blocked: "Bloqués à la création d'un profil", scan_quota_banner_dismissed: "Ferment le bandeau de limite", restaurant_no_results_shown: "Aucun restaurant trouvé", delete_account_confirmed: "Suppriment leur compte", logout_tapped: "Se déconnectent", list_item_removed: "Retirent un produit d'une liste", product_submission_abandoned: "Abandonnent une fiche produit", restaurant_review_abandoned: "Abandonnent un avis restaurant", recipe_review_abandoned: "Abandonnent un avis recette", travel_card_create_abandoned: "Abandonnent une carte de voyage", meal_plan_wizard_exited: "Quittent l'assistant de plan repas", post_purchase_auth_abandoned: "Abandonnent le compte après achat", scan_report_submitted: "Signalent un résultat de scan" };
+const AVIS = { scan_feedback_answered: "Résultat de scan utile", meal_plan_feedback: "Plan repas utile", menu_analysis_feedback: "Analyse de menu utile", feedback_pop_answered: "Question rapide" };
+
+function bugs(t) {
+  const f = t.frictions;
+  if (!f) return [tropPeu("Les bugs et frictions ne sont pas encore calculés.")];
+  const total = f.pannes.reduce((a, x) => a + x[1], 0);
+  const max = Math.max(0, ...f.jours.map((x) => x[1]));
+  return [
+    f.jours.length ? barresH("Pannes par jour", f.jours.slice(-14).map(([j, n, a]) => [new Date(j + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), n / (max || 1), nb(n), `${nb(a)} appareils`, false]), "14 derniers jours de la période") : null,
+    table("Ce qui casse", ["Panne", "Fois", "Appareils", "Part"], f.pannes.map(([e, n, a]) => [PANNES[e] ?? lisible(e), nb(n), nb(a), taux(n, total)]), "regarder les appareils : quelques téléphones en boucle font de gros nombres"),
+    table("Pourquoi", ["Panne et cause", "Fois", "Appareils"], f.causes.map(([e, c, n, a]) => [`${PANNES[e] ?? lisible(e)} · ${c}`, nb(n), nb(a)])),
+    table("Sur quelle version", ["Version", "Système", "Pannes", "Appareils"], f.versions.map(([v, p, n, a]) => [v, p === "ios" ? "iOS" : p === "android" ? "Android" : p, nb(n), nb(a)])),
+    table("Là où ils s'énervent (3 appuis rapides au même endroit)", ["Écran et zone", "Fois", "Appareils"], f.rage.map(([e, l, n, a]) => [l ? `${e} · ${l}` : e, nb(n), nb(a)]), "14 jours au plus"),
+    table("Ce qui freine ou ne plaît pas", ["Geste", "Fois", "Appareils"], f.freins.map(([e, s, n, a]) => [s ? `${FREINS[e] ?? lisible(e)} · ${lisible(s)}` : FREINS[e] ?? lisible(e), nb(n), nb(a)])),
+    table("Ce qu'ils répondent", ["Question", "Oui", "Non"], f.avis.map(([e, q, oui, non]) => [q ? `${AVIS[e] ?? lisible(e)} · ${lisible(q)}` : AVIS[e] ?? lisible(e), taux(oui, oui + non), nb(non)])),
+    note("Les plantages natifs du téléphone et le détail des piles d'appels restent dans PostHog. Aucun texte saisi ni restriction n'est lu ici."),
   ];
 }
 
@@ -498,7 +520,96 @@ function abonnements(t, d, vue) {
 }
 
 let relireCourant = () => {};
-const RENDUS = { remboursements, courrier, onboarding, paywall, app: dansLapp, notifs: notifications, abos: abonnements };
+
+// ───────── en direct ─────────
+// Relu toutes les 5 s tant que le bandeau est à l'écran et la fenêtre visible ; le serveur partage le calcul entre les postes.
+const RYTHME_DIRECT = 5000;
+// La page entière (cumuls recalculés toutes les 5 minutes côté serveur) se redessine seule.
+const RYTHME_PAGE = 3 * 60 * 1000;
+let dernierDirect = null;
+let minuteriePage = null;
+
+const EVENEMENTS = { onboarding_completed: "Onboarding terminé", purchase_started: "Achat lancé", purchase_completed: "Achat réussi", purchase_failed: "Achat raté",
+  scan_completed: "Scan", scan_failed: "Scan raté", $exception: "Plantage" };
+const STORES = { INITIAL_PURCHASE: "Premier achat", RENEWAL: "Renouvellement", NON_RENEWING_PURCHASE: "Achat à vie", CANCELLATION: "Annulation",
+  UNCANCELLATION: "Annulation retirée", EXPIRATION: "Expiration", BILLING_ISSUE: "Paiement refusé", PRODUCT_CHANGE: "Changement d'offre", TRANSFER: "Transfert" };
+const secondes = (v) => new Date(v).toLocaleTimeString("fr-FR");
+
+function dessinerDirect(el, v, erreur) {
+  if (!v?.maintenant || !v?.jour) {
+    el.replaceChildren(...(erreur ? [note("En direct indisponible : " + erreur)] : []));
+    return;
+  }
+  const m = v.maintenant;
+  const j = v.jour;
+  const titre = h("div", { class: "nd-note" }, h("b", null, "En direct. "),
+    erreur ? `Connexion perdue, dernière lecture à ${secondes(m.calcule)} (${erreur}).`
+      : `Lu à ${secondes(m.calcule)}, relu toutes les 5 secondes. L'app envoie ses mesures par paquets, au plus 30 secondes après le geste.`);
+  const tuiles = [
+    ["Actifs sur 5 min", nb(m.actifs5), `${nb(m.actifs30)} sur 30 min`],
+    ["Actifs aujourd'hui", nb(j.actifs), null],
+    ["Onboarding aujourd'hui", nb(j.onboarding_fini), `terminé, ${nb(j.onboarding_debut)} commencé`],
+    ["Paywall aujourd'hui", nb(j.paywall), `${nb(j.achats_lances)} achats lancés, ${nb(j.achats_reussis)} réussis`],
+    ["Essais aujourd'hui", nb(j.essais), "d'après les stores"],
+    ["Ventes aujourd'hui", nb(j.ventes), `${dec(+j.ventes_usd, 2)} $`],
+    ["Scans aujourd'hui", nb(j.scans), `${nb(j.scans_rates)} ratés`],
+    ["Plantages aujourd'hui", nb(j.plantages), `${nb(j.achats_rates)} achats ratés`],
+  ];
+  const grille = grilleKpi(...tuiles.map(([t, valeur, n]) => kpi({ titre: t, valeur: 1, format: () => valeur, note: n, cle: "direct." + t })));
+  const flux = table("Derniers gestes", ["Geste", "Heure", "Appareil"],
+    (m.flux ?? []).map(([quand, ev, pf, version]) => [EVENEMENTS[ev] ?? lisible(ev), secondes(quand), `${pf ?? ""} ${version ?? ""}`]));
+  const ventes = table("Stores aujourd'hui", ["Fait", "Heure", "Pays"],
+    (j.stores ?? []).map(([quand, type, periode, , pays]) => [(STORES[type] ?? lisible(type)) + (periode === "TRIAL" ? " (essai)" : ""), secondes(quand), pays ?? ""]));
+  const ecrans = table("Écrans ouverts depuis 5 min", ["Écran", "Appareils"], (m.ecrans ?? []).map(([e, n]) => [e, nb(n)]));
+  el.replaceChildren(...[titre, grille, flux, ventes, ecrans].filter(Boolean));
+}
+
+function enDirect(ctx) {
+  const el = h("div", { class: "nd-direct" });
+  let vu = false;
+  let enCours = false;
+  // sans animation à chaque relecture, et sans changer le réglage du reste de la page
+  const redessiner = (erreur) => {
+    const avant = rendu.calme;
+    rendu.calme = true;
+    dessinerDirect(el, dernierDirect, erreur);
+    rendu.calme = avant;
+  };
+  const lireDirect = async () => {
+    if (enCours || document.hidden) return;
+    enCours = true;
+    try {
+      // sans passer par `appeler` : une coupure ne doit pas empiler un message toutes les 5 secondes
+      dernierDirect = await window.__TAURI__.core.invoke("direct", { business: ctx.business });
+      redessiner(null);
+    } catch (e) {
+      redessiner(String(e));
+    } finally {
+      enCours = false;
+    }
+  };
+  dessinerDirect(el, dernierDirect, null);
+  lireDirect();
+  const minuterie = setInterval(() => {
+    if (el.isConnected) vu = true;
+    else if (vu) return clearInterval(minuterie);
+    lireDirect();
+  }, RYTHME_DIRECT);
+  return el;
+}
+
+function rafraichirLaPage(ancre, relire) {
+  clearTimeout(minuteriePage);
+  minuteriePage = setTimeout(function tour() {
+    if (!ancre.isConnected) return;
+    if (document.hidden) minuteriePage = setTimeout(tour, 10000);
+    else {
+      rendu.calme = true;
+      relire();
+    }
+  }, RYTHME_PAGE);
+}
+const RENDUS = { remboursements, courrier, onboarding, paywall, app: dansLapp, bugs, notifs: notifications, abos: abonnements };
 
 /** La page New data. `relire` la redessine après un changement de filtre. */
 export async function nouveau(ctx, relire) {
@@ -522,5 +633,6 @@ export async function nouveau(ctx, relire) {
   const contenu = sansApp ? [tropPeu("L'app n'a envoyé aucune mesure avec ce pays, cette période et cette plateforme.")]
     : RENDUS[section](t, lire(t), vue) ?? [];
   const tete = paysUtile && installs > 0 && installs < MINIMUM ? tropPeu(`${nb(installs)} installs seulement dans cette vue : les taux ci-dessous ne permettent pas de conclure.`) : null;
-  return [barreFiltres, entete, limite, stores, tete, contenu].flat(Infinity).filter(Boolean);
+  rafraichirLaPage(barreFiltres, relire);
+  return [barreFiltres, enDirect(ctx), entete, limite, stores, tete, contenu].flat(Infinity).filter(Boolean);
 }

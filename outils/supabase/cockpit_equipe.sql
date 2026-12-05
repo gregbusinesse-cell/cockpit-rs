@@ -32,7 +32,7 @@ $f$;
 revoke all on function cockpit_stats.est_membre() from public, anon, authenticated;
 
 -- La seule porte des invités. quoi = 'manifeste' (les morceaux et leurs empreintes), 'parts' (leur contenu),
--- 'tableau' (New data). Un non-membre reçoit une erreur 42501, jamais une ligne.
+-- 'tableau' (New data), 'direct' (En direct). Un non-membre reçoit une erreur 42501, jamais une ligne.
 create or replace function public.cockpit_equipe_lire(
   quoi text, p_cles text[] default null, p_pays text default null, p_plateforme text default null,
   p_depuis date default current_date - 27, p_jusqua date default current_date + 1)
@@ -59,6 +59,9 @@ begin
     r := jsonb_set(r, '{etapes}', coalesce((
       select jsonb_agg(e) from jsonb_array_elements(r -> 'etapes') e
       where e ->> 0 not like 'restriction:%' or (e ->> 3)::numeric >= 5), '[]'));
+  elsif quoi = 'direct' then
+    -- « En direct » (cockpit_stats_v6_direct.sql) : des comptes, aucun identifiant
+    r := cockpit_stats.direct();
   else
     raise exception 'demande inconnue' using errcode = '22023';
   end if;

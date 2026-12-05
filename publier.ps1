@@ -4,7 +4,7 @@
 $ErrorActionPreference = "Stop"
 $racine = $PSScriptRoot
 $conf = Join-Path $racine "crates\app\tauri.conf.json"
-$cles = "C:\Users\gregd\DISQUE_DUR_A_TRANSFERER\archives\cockpit_donnees_19nov\dot_cockpit\updater"
+$cles = (Join-Path $env:USERPROFILE ".cockpit-cles\updater")
 
 $json = Get-Content $conf -Raw -Encoding UTF8 | ConvertFrom-Json
 $v = [version]$json.version

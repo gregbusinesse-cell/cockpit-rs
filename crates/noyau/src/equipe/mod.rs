@@ -240,6 +240,29 @@ pub async fn tableau(http: &Http, pays: Option<&str>, plateforme: Option<&str>, 
                                    "p_depuis": jour::decale(&auj, 1 - jours.clamp(1, 365)), "p_jusqua": auj})).await
 }
 
+/// « En direct » pour un invité.
+pub async fn direct(http: &Http) -> Res<Value> {
+    let jeton = acces(http).await?;
+    lire_avec(http, &jeton, &json!({"quoi": "direct"})).await
+}
+
+/// Les indicateurs RevenueCat se calculent sur des mois : relus au plus tous les quarts d'heure, même si la publication
+/// tourne chaque minute (leurs courbes sont limitées en débit).
+static INDICATEURS_LUS: Mutex<BTreeMap<String, (i64, Value)>> = Mutex::new(BTreeMap::new());
+const GARDE_INDICATEURS: i64 = 15 * 60;
+
+async fn indicateurs_gardes(b: &Business, ctx: &crate::collecte::Contexte) -> Res<Value> {
+    let maintenant = jour::maintenant().timestamp();
+    if let Some((quand, v)) = INDICATEURS_LUS.lock().get(&b.id).cloned() {
+        if maintenant - quand < GARDE_INDICATEURS {
+            return Ok(v);
+        }
+    }
+    let v = revenuecat::indicateurs(b, ctx).await?;
+    INDICATEURS_LUS.lock().insert(b.id.clone(), (maintenant, v.clone()));
+    Ok(v)
+}
+
 /// Côté propriétaire : publie ce qui a changé depuis la dernière fois, pour chaque business relié à ce projet
 /// Supabase et dont la clé est là. Rend le nombre de morceaux envoyés.
 pub async fn publier(collecteur: &Collecteur) -> Res<usize> {
@@ -253,7 +276,7 @@ pub async fn publier(collecteur: &Collecteur) -> Res<usize> {
         }
         let cle = ctx.secrets.valeur(supabase::NOM_CLE, b).await?;
         let mut parts = partage::construire(store, &b.id)?;
-        match revenuecat::indicateurs(b, &ctx).await {
+        match indicateurs_gardes(b, &ctx).await {
             Ok(v) => parts.push(Part { cle: INDICATEURS.into(), empreinte: partage::empreinte(v.to_string().as_bytes()), contenu: v }),
             Err(Erreur::NonConfigure(_)) => {}
             Err(e) => eprintln!("équipe, RevenueCat : {e}"),

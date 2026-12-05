@@ -4,6 +4,8 @@ Fichiers : `crates/noyau/src/sources/posthog.rs` (requêtes, passage) et `crates
 
 Actifs, installs, essais, ronds finis, actifs par heure, fil des essais, détail de chaque install (tunnel, réponses, conversion, retour) et portes du paywall, lus en HogQL.
 
+Un business qui a une `supabaseUrl` (Zest) n'attend plus rien de PostHog à partir de `supabase::DEPUIS` (26 nov. 2026) : séries, actifs par heure, fil, installs et portes viennent de Supabase ([`supabase.md`](supabase.md)). Ses installs et portes d'avant cette date ne sont écrits par PostHog que si la base n'en a aucun, puis ne sont plus recalculés : l'app n'envoie plus à PostHog que les enregistrements d'écran et quelques événements.
+
 Les noms d'événements sont ceux de `config.evenements` du business, avec les valeurs par défaut de `Evenements` (`crates/noyau/src/business.rs`), ceux de Roleo :
 
 | Champ | Par défaut | Rôle |

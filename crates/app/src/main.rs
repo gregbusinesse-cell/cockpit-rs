@@ -26,7 +26,7 @@ pub struct Etat {
 
 /// L'événement envoyé à l'interface quand la base change ou qu'une source démarre ou finit.
 const EVENEMENT: &str = "cockpit";
-const ENTRE_DEUX_PARTAGES: u64 = 5 * 60;
+const ENTRE_DEUX_PARTAGES: u64 = 60;
 
 fn main() {
     maj::graine_par_defaut();
@@ -145,7 +145,7 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
     Menu::with_items(app, &[&cockpit, &edition, &fenetre])
 }
 
-/// Un invité relit les chiffres partagés à l'ouverture puis toutes les cinq minutes.
+/// Un invité relit les chiffres partagés à l'ouverture puis toutes les minutes (seuls les morceaux changés sont rapatriés).
 async fn lire_l_equipe(store: Arc<Store>, collecteur: Arc<Collecteur>) {
     loop {
         if let Err(e) = noyau::equipe::synchroniser(&collecteur.http, &store).await {
@@ -155,7 +155,7 @@ async fn lire_l_equipe(store: Arc<Store>, collecteur: Arc<Collecteur>) {
     }
 }
 
-/// Le propriétaire publie après ses collectes : au plus toutes les cinq minutes, et seulement si la base a changé.
+/// Le propriétaire publie après ses collectes : au plus toutes les minutes, et seulement si la base a changé.
 async fn publier_pour_l_equipe(store: Arc<Store>, collecteur: Arc<Collecteur>) {
     // le temps des premières collectes
     tokio::time::sleep(Duration::from_secs(90)).await;

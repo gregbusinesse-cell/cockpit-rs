@@ -17,7 +17,7 @@ async function rendre(racine, ctx) {
   const vue = await ctx.appeler("accueil", { business: ctx.business, periode: etat.periode });
   dernier = { racine, ctx, vue };
   ctx.page.sousTitre(vue.sousTitre);
-  ctx.page.outils(choixPays(ctx, vue.pays), choixBoutique(ctx, vue.boutique));
+  ctx.page.outils(choixPays(ctx, vue.pays, vue.paysVus), choixBoutique(ctx, vue.boutique));
   lateraux(racine, ctx, vue);
   // un bloc sans chiffre calculable ne s'affiche pas
   const paire = (poids, blocs, options) => {

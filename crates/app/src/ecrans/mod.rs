@@ -32,7 +32,8 @@ pub fn lectures<'a>(store: &'a Store, business: Option<&str>) -> Rep<Lectures<'a
 
 /// Le pays du store choisi sur l'Accueil et Data (réglage `pays`) ; None = tous.
 pub fn pays_choisi(store: &Store) -> Rep<Option<String>> {
-    Ok(store.reglage("pays").map_err(texte)?.filter(|p| noyau::metrique::PAYS_STORE.contains(&p.as_str())))
+    Ok(store.reglage("pays").map_err(texte)?.filter(|p| noyau::metrique::PAYS_STORE.contains(&p.as_str())
+        || (p.len() == 2 && p.chars().all(|c| c.is_ascii_uppercase()))))
 }
 
 /// Ce que dit le sous-titre quand un pays est choisi.

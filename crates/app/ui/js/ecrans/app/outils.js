@@ -61,15 +61,11 @@ export function choixBoutique(ctx, boutique) {
 }
 
 /** Le pays du store, gardé dans le réglage `pays` : seuls le revenu, les achats et les essais l'ont. */
-export function choixPays(ctx, pays) {
-  const choix = [
-    { id: null, libelle: "Tous pays" },
-    { id: "FR", libelle: "France" },
-    { id: "US", libelle: "États-Unis" },
-    { id: "CH", libelle: "Suisse" },
-    { id: "BE", libelle: "Belgique" },
-    { id: "autres", libelle: "Autres" },
-  ];
+export function choixPays(ctx, pays, vus) {
+  // les pays réels viennent du serveur ([code, nom]) ; sans eux, les quatre suivis depuis toujours
+  const liste = vus?.length ? vus : [["US", "États-Unis"], ["FR", "France"], ["BE", "Belgique"], ["CH", "Suisse"]];
+  const choix = [{ id: null, libelle: "Tous pays" }, ...liste.map(([id, libelle]) => ({ id, libelle }))];
+  if (pays && !choix.some((c) => c.id === pays)) choix.push({ id: pays, libelle: pays === "autres" ? "Autres pays" : pays });
   return piluleMenu(choix.find((c) => c.id === (pays ?? null))?.libelle ?? "Tous pays", "Pays du store : revenu, achats et essais", () =>
     choix.map((c) => ({ libelle: c.libelle, actif: c.id === (pays ?? null), faire: () => ctx.appeler("ecrire_reglage", { cle: "pays", valeur: c.id }) })),
   );

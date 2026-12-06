@@ -37,7 +37,6 @@ fn nom_boutique(b: Boutique) -> &'static str {
 }
 
 /// Les pays du store suivis par Cockpit, nommés.
-const PAYS: [(&str, &str); 5] = [("FR", "France"), ("US", "États-Unis"), ("CH", "Suisse"), ("BE", "Belgique"), ("autres", "Autres pays")];
 
 fn cle(b: Option<Boutique>) -> String { b.map_or_else(|| TOTAL.to_string(), |b| format!("boutique|{}", nom_boutique(b))) }
 
@@ -123,11 +122,48 @@ fn estimee(nom: &str, (avant, brut): (f64, f64), part: f64) -> Ligne {
 /// Les pays du store sur la fenêtre ; rien si elle commence avant que le pays soit enregistré.
 fn par_pays(l: &Lectures, a: &Argent, f: &Fenetre) -> Vec<Ligne> {
     let Some(part) = part_nette(a, TOTAL) else { return Vec::new() };
-    let lignes: Vec<Ligne> = PAYS.iter().filter_map(|(code, nom)| {
-        let s = stores(l, None, Some(code), f)?;
-        (s.0.abs() > 0.004 || s.1.abs() > 0.004).then(|| estimee(nom, s, part))
+    // un pays réel par ligne (les États-Unis toujours, même à zéro), du plus gros au plus petit
+    let mut vus: Vec<(String, (f64, f64))> = codes_pays(l).into_iter().filter_map(|code| {
+        let s = stores(l, None, Some(&code), f)?;
+        (code == "US" || s.0.abs() > 0.004 || s.1.abs() > 0.004).then_some((code, s))
     }).collect();
+    vus.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0).then_with(|| a.0.cmp(&b.0)));
+    let lignes: Vec<Ligne> = vus.into_iter().map(|(code, s)| estimee(&nom_pays_store(&code), s, part)).collect();
     if lignes.is_empty() { lignes } else { std::iter::once(groupe("Par pays du compte de la boutique")).chain(lignes).collect() }
+}
+
+/// Les codes pays qui ont une série de ventes. Le regroupement « autres » ne sert que si le serveur ne donne pas encore les
+/// pays réels (avant cockpit_stats_v16).
+fn codes_pays(l: &Lectures) -> Vec<String> {
+    let prefixe = format!("{}@", m::VENTES_BRUT);
+    let lus = l.db.query("select distinct metrique from serie where metrique like ?", vec![format!("{prefixe}%").into()])
+        .unwrap_or_default();
+    let mut codes: Vec<String> = lus.iter().filter_map(|x| x.texte("metrique")?.strip_prefix(&prefixe).map(String::from)).collect();
+    if !codes.iter().any(|c| c == "US") {
+        codes.push("US".into());
+    }
+    let reels = codes.iter().any(|c| c != "autres" && !["FR", "US", "CH", "BE"].contains(&c.as_str()));
+    codes.retain(|c| !(reels && c == "autres"));
+    codes
+}
+
+/// Les choix du filtre pays (Accueil et Argent) : [code, nom], les États-Unis et la France d'abord puis par nom.
+pub(crate) fn choix_pays(l: &Lectures) -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = codes_pays(l).into_iter().map(|c| { let n = nom_pays_store(&c); (c, n) }).collect();
+    let rang = |c: &str| match c { "US" => 0, "FR" => 1, "autres" => 3, _ => 2 };
+    v.sort_by(|a, b| rang(&a.0).cmp(&rang(&b.0)).then_with(|| a.1.cmp(&b.1)));
+    v
+}
+
+/// « DE » devient « Allemagne » ; un code sans nom connu reste son code.
+fn nom_pays_store(code: &str) -> String {
+    const NOMS: [(&str, &str); 28] = [
+        ("FR", "France"), ("US", "États-Unis"), ("CH", "Suisse"), ("BE", "Belgique"), ("CA", "Canada"), ("DE", "Allemagne"), ("GB", "Royaume-Uni"),
+        ("ES", "Espagne"), ("IT", "Italie"), ("NL", "Pays-Bas"), ("PT", "Portugal"), ("LU", "Luxembourg"), ("AT", "Autriche"), ("IE", "Irlande"),
+        ("MA", "Maroc"), ("DZ", "Algérie"), ("TN", "Tunisie"), ("SN", "Sénégal"), ("CI", "Côte d'Ivoire"), ("BR", "Brésil"), ("MX", "Mexique"),
+        ("AU", "Australie"), ("PL", "Pologne"), ("SE", "Suède"), ("RE", "La Réunion"), ("GP", "Guadeloupe"), ("MQ", "Martinique"), ("autres", "Autres pays"),
+    ];
+    NOMS.iter().find(|(c, _)| *c == code).map_or_else(|| code.to_string(), |(_, n)| n.to_string())
 }
 
 const NOTE_PAYS: &str = "Par pays : ventes des stores, jours de Paris, selon le pays du compte de la boutique (enregistré depuis le 27 nov. à midi, jours entiers à partir du 28 ; aucune ligne pour une période qui commence avant). Net estimé avec la part nette globale.";

@@ -167,14 +167,21 @@ pub struct Vente {
 pub fn ecrire_ventes(store: &Store, business: &str, lues: &[Vente], aujourdhui: &str) -> Res<usize> {
     let debut = depuis_ventes(aujourdhui);
     let boutiques = [(None, None), (Some(Boutique::AppStore), Some("ios")), (Some(Boutique::PlayStore), Some("android"))];
-    let pays: Vec<Option<&str>> = std::iter::once(None).chain(metrique::PAYS_STORE.map(Some)).collect();
+    // les pays suivis à part (le filtre de l'en-tête), plus chaque pays réel que le serveur renvoie (cockpit_stats_v16)
+    let mut pays: Vec<Option<&str>> = std::iter::once(None).chain(metrique::PAYS_STORE.map(Some)).collect();
+    for v in lues {
+        if v.pays != "inconnu" && !pays.contains(&Some(v.pays.as_str())) {
+            pays.push(Some(v.pays.as_str()));
+        }
+    }
+    let suivis_a_part = ["FR", "US", "CH", "BE"];
     let mut n = 0;
     let mut j = debut;
     while j.as_str() <= aujourdhui {
         for (boutique, pf) in boutiques {
             for &p in &pays {
                 let mut t = [0.0; 4];
-                for v in lues.iter().filter(|v| v.jour == j && pf.is_none_or(|x| v.pf == x) && p.is_none_or(|x| v.pays == x)) {
+                for v in lues.iter().filter(|v| v.jour == j && pf.is_none_or(|x| v.pf == x) && p.is_none_or(|x| v.pays == x || (x == "autres" && v.pays != "inconnu" && !suivis_a_part.contains(&v.pays.as_str())))) {
                     for (t, x) in t.iter_mut().zip([v.brut, v.rembourse, v.ventes, v.essais]) {
                         *t += x;
                     }
@@ -551,6 +558,22 @@ mod tests {
         assert_eq!(l.valeur(metrique::INSTALLS, "2026-12-05", false).unwrap(), None);
         l.boutique = Some(Boutique::AppStore);
         assert_eq!(l.valeur(metrique::REVENU_EUR, "2026-12-05", false).unwrap(), Some(0.0));
+    }
+
+    #[test]
+    fn un_pays_reel_a_sa_serie_et_compte_aussi_dans_autres() {
+        let lues: Vec<Vente> = serde_json::from_str(r#"[
+            {"jour": "2026-12-05", "pf": "ios", "pays": "DE", "brut": 20, "rembourse": 0, "ventes": 1, "essais": 0},
+            {"jour": "2026-12-05", "pf": "ios", "pays": "FR", "brut": 5, "rembourse": 0, "ventes": 1, "essais": 0},
+            {"jour": "2026-12-05", "pf": "ios", "pays": "inconnu", "brut": 7, "rembourse": 0, "ventes": 1, "essais": 0}]"#).unwrap();
+        let s = crate::essai::store();
+        ecrire_ventes(&s, "roleo", &lues, "2026-12-05").unwrap();
+        let mut l = crate::lecture::Lectures::new(&s.db, s.businesses().unwrap());
+        l.maintenant = jour::depuis_iso("2026-12-05T20:00:00Z").unwrap();
+        for (pays, attendu) in [("DE", 20.0), ("autres", 20.0), ("US", 0.0)] {
+            l.pays = Some(pays.into());
+            assert_eq!(l.valeur(metrique::REVENU_EUR, "2026-12-05", false).unwrap(), Some(attendu), "{pays}");
+        }
     }
 
     #[test]

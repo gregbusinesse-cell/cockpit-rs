@@ -34,6 +34,8 @@ pub struct VueData {
     sous_titre: String,
     boutique: Option<String>,
     pays: Option<String>,
+    /// Les pays proposés par le filtre : [code, nom].
+    pays_vus: Vec<(String, String)>,
     periodes: Vec<Choix>,
     /// None quand un build remplace la période.
     periode: Option<Periode>,
@@ -381,6 +383,7 @@ pub async fn data(etat: State<'_, Etat>, business: Option<String>, periode: Peri
     l.pays = crate::ecrans::pays_choisi(&etat.store)?;
     let mut v = vue(&l, periode, build).map_err(texte)?;
     v.pays = l.pays.clone();
+    v.pays_vus = crate::ecrans::argent::choix_pays(&l);
     v.sous_titre = crate::ecrans::avec_pays(v.sous_titre, l.pays.as_deref());
     Ok(v)
 }
@@ -396,6 +399,7 @@ fn vue(l: &Lectures, periode: Periode, build: Option<String>) -> Res<VueData> {
         sous_titre: choisi.map(|b| sous_titre(b, avant)).unwrap_or_else(|| f.sous_titre()),
         boutique: l.boutique.map(|b| b.brut().to_string()),
         pays: None,
+        pays_vus: Vec::new(),
         periodes: Periode::TOUTES.iter().map(|&p| Choix { id: p, libelle: p.texte() }).collect(),
         periode: choisi.is_none().then_some(periode),
         builds: builds.iter().map(|b| ChoixBuild {

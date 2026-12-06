@@ -6,6 +6,7 @@ import { h, bloc, enTetePanneau, segmente, rendu } from "../../composants.js";
 import { piluleMenu } from "../app/outils.js";
 import { tableauArgent } from "./argent.js";
 import { lignesPays } from "./pays.js";
+import { parcoursDisponibles, ecransDuParcours, enBref, nomParcours } from "./parcours.js";
 import { nb, dec, euros, duree, lisible, table, barre, barresH, cartes, note, ECRANS_OB, MINIMUM } from "./nouveau.js";
 
 // assez d'installs pour classer des groupes entre eux
@@ -64,35 +65,58 @@ function pays(s) {
   ];
 }
 
-function choixGroupe(s, relire) {
-  const possibles = s.groupes.filter((x) => ["tous", "chemin", "restriction"].includes(x.type) && x.installs >= MINIMUM && s.etapes.some((e) => e.type === x.type && e.cle === x.cle));
-  if (!possibles.some((x) => `${x.type}|${x.cle}` === choix.groupe)) choix.groupe = "tous|";
+/** Les boutons de parcours : Général, Grossesse, puis une restriction par bouton (voir parcours.js). */
+function boutonsParcours(s, relire) {
+  const dispo = parcoursDisponibles(s.groupes, s.etapes, MINIMUM);
+  if (!dispo.some((x) => x.id === choix.groupe)) choix.groupe = dispo[0]?.id ?? "chemin|general";
+  const el = dispo.length
+    ? segmente(dispo.map((x) => ({ id: x.id, libelle: x.libelle })), choix.groupe, (v) => { choix.groupe = v; rendu.calme = true; relire(); })
+    : null;
   const [type, cle] = choix.groupe.split("|");
-  const libelle = (x) => `${nom(x.type, x.cle)} · ${nb(x.installs)} installs`;
-  const bouton = piluleMenu(nom(type, cle), "Voir le parcours d'un groupe", () =>
-    possibles.map((x) => ({ libelle: libelle(x), actif: `${x.type}|${x.cle}` === choix.groupe, faire: () => { choix.groupe = `${x.type}|${x.cle}`; rendu.calme = true; relire(); } })));
-  return { type, cle, el: h("div", { class: "nd-titre" }, h("b", null, "Parcours de"), bouton) };
+  return { type, cle, el: el && h("div", { class: "nd-filtres" }, el) };
+}
+
+const TON = { ok: "ton-ok", moyen: "ton-moyen", mauvais: "ton-mauvais", neutre: "" };
+
+/** L'entonnoir d'un parcours : une barre par écran, dans l'ordre ; le taux de passage depuis l'écran d'avant en gros, coloré. */
+function entonnoir(ecrans) {
+  if (!ecrans.length) return null;
+  return bloc(
+    enTetePanneau("Où les gens abandonnent", h("span", { class: "accessoire-texte" }, "chaque barre = les personnes qui voient l'écran ; le pourcentage = celles qui sont passées de l'écran d'avant à celui-ci")),
+    h("div", { class: "nd-graphe nd-gros" }, ecrans.map((e) => [
+      h("span", { class: "nd-nom", title: ECRANS_OB[e.etape] ?? lisible(e.etape) }, ECRANS_OB[e.etape] ?? lisible(e.etape)),
+      h("span", { class: `nd-piste ${TON[e.ton]}` }, h("i", { style: { "--part": e.part } })),
+      h("span", { class: `nd-valeur ${TON[e.ton]}` }, h("b", null, e.passage == null ? "départ" : dec(100 * e.passage, 0) + " %"), h("small", null, `${nb(e.vus)} personnes`)),
+    ])),
+  );
 }
 
 function onboarding(s, g, relire) {
-  const c = choixGroupe(s, relire);
+  const c = boutonsParcours(s, relire);
+  const ecrans = ecransDuParcours(s.etapes, c.type, c.cle);
+  const bref = enBref(ecrans);
   const a = g(c.type, c.cle);
   const etapes = s.etapes.filter((e) => e.type === c.type && e.cle === c.cle);
   const max = Math.max(0, ...etapes.map((e) => e.vus));
-  // un écran vu par presque personne du groupe vient d'un autre chemin
-  const gardees = etapes.filter((e) => e.vus >= max * 0.05);
-  const pire = gardees.filter((e) => e.arretes > 0 && e.vus >= MINIMUM).sort((x, y) => y.arretes / y.vus - x.arretes / x.vus).slice(0, 3);
+  const gardees = etapes.filter((e) => e.vus >= max * 0.05); // dans l'ordre du parcours, comme le serveur les donne
   const reponses = (pas) => {
     const l = s.reponses.filter((r) => r.type === c.type && r.cle === c.cle && r.pas === pas);
-    return l.map((r) => [pas === "g_whom" ? POUR_QUI[r.reponse] ?? r.reponse : r.reponse, nb(r.n), t(r.n, r.total)]);
+    return l.map((r) => [pas === "g_whom" ? POUR_QUI[r.reponse] ?? r.reponse : r.reponse, r.total ? r.n / r.total : 0, dec((100 * r.n) / (r.total || 1), 0) + " %", `${nb(r.n)} personnes`, r.total < MINIMUM]);
   };
   return [
     c.el,
-    a ? cartes(["Installs", nb(a.installs), null], a.ob_fini != null && ["Onboarding fini", dec((100 * a.ob_fini) / a.installs) + " %", nb(a.ob_fini)], pire[0] && ["Écran où le plus s'arrêtent", ECRANS_OB[pire[0].etape] ?? lisible(pire[0].etape), `${dec((100 * pire[0].arretes) / pire[0].vus)} % de ceux qui le voient`]) : null,
-    table("Écran par écran", ["Écran", "L'ont vu", "S'arrêtent là", "Temps médian", "Ont passé", "Revenus en arrière"],
+    note(ecrans.length ? `Parcours « ${nomParcours(c.type, c.cle)} » : ses écrans dans l'ordre où la personne les voit.` : "Pas encore d'écran vu pour ce parcours."),
+    // en bref : les 3 chiffres qui comptent
+    cartes(
+      ["Entrent dans ce parcours", nb(bref.entrent), a ? `${nb(a.installs)} installs dans le groupe` : null],
+      ["Arrivent au dernier écran", bref.entrent ? dec((100 * bref.finissent) / bref.entrent, 0) + " %" : "0 %", `${nb(bref.finissent)} personnes`],
+      ["Écran où le plus partent", bref.pire ? ECRANS_OB[bref.pire.etape] ?? lisible(bref.pire.etape) : "aucun", bref.pire ? `${dec(100 * bref.pire.chute, 0)} % ne passent pas` : "pas assez de données"],
+    ),
+    entonnoir(ecrans),
+    table("Écran par écran (détail)", ["Écran", "L'ont vu", "S'arrêtent là", "Temps médian", "Ont passé", "Revenus en arrière"],
       gardees.map((e) => [ECRANS_OB[e.etape] ?? lisible(e.etape), barre(e.vus, max), e.arretes === 0 ? "aucun" : t(e.arretes, e.vus), e.secondes == null ? "" : duree(+e.secondes), e.passes === 0 ? "" : compte(e.passes), e.retours === 0 ? "" : compte(e.retours)]),
       "« s'arrêtent là » : dernier écran vu par une install qui n'a pas fini"),
-    QUESTIONS.map(([pas, titre]) => table(titre, ["Réponse", "Personnes", "Part de ceux qui ont répondu"], reponses(pas), "huit réponses les plus données")),
+    QUESTIONS.map(([pas, titre]) => barresH(titre, reponses(pas), "les huit réponses les plus données")),
   ];
 }
 

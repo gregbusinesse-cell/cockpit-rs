@@ -162,6 +162,12 @@ Choisir un résultat ouvre son écran (Vidéos, Apps de potes, SAV) avec `ctx.ch
 
 **Actualiser** (bouton de la barre du haut, commande `mise_a_jour`, `maj.rs`) : cherche `latest.json` de la dernière release GitHub, télécharge, vérifie la signature, installe et relance ; sans nouvelle version, dit « À jour, version X ». Même mécanisme que la vérification automatique au démarrage et toutes les 30 minutes. Publier une version : `publier.ps1`.
 
+**Segments, onboarding par parcours** (`data/parcours.js`, `data/segments.js`, SQL v8) : des boutons Général, Grossesse, puis une restriction chacun (diabète, gluten, etc.), pas de mélange « tous ». Les parcours viennent du serveur : groupes `chemin|general`, `chemin|grossesse` (chemin choisi dans l'onboarding) et `restriction|<nom>` (restrictions déclarées), avec les écrans dans l'ordre du parcours (rang médian du `step_index`), jamais triés par « L'ont vu ». Chaque écran porte son taux de passage depuis l'écran précédent (vert 90 % et plus, orange 75 à 90, rouge en dessous, gris sous 30 personnes), trois chiffres « en bref » et les réponses en barres. **Pays** (`data/pays.js`, SQL v15) : une ligne par pays réel, du plus gros au plus petit, États-Unis toujours là même à zéro (le regroupement « autres » de la v8 est supprimé ; l'Argent par pays garde encore « Autres pays »). Tests : `node --test crates/app/ui/js/ecrans/data/*.test.mjs`.
+
+**Fenêtre et mises à jour** : « Agrandir » appelle la commande `agrandir` (maximise, ou restaure ; une restauration en petit carré est corrigée, `main.rs`). « Actualiser » installe la mise à jour puis rouvre l'app (sous Windows, `maj.rs` lance un relais PowerShell qui rouvre Cockpit après l'installeur s'il ne s'est pas rouvert) ; sans mise à jour, il relit seulement les données.
+
+**Apps de potes, courbe de rang** (`ecrans/courbe_rang.js`) : une ligne continue qui relie tous les jours, un jour hors top 200 posé sur la ligne « hors top 200 » en bas (point creux), rang actuel en gros, survol accroché au point le plus proche avec une bulle date + rang.
+
 ## Taille de la fenêtre
 
 La barre du haut a un bouton « Agrandir » (hors Mac) en plus de l'icône. Sur un écran de moins de 980 points de haut, la fenêtre s'ouvre agrandie (`tenir_dans_l_ecran`, `main.rs`) : à 920 points, son bas sortait d'un portable à 125 %. Sous 1300 points de large, la barre se resserre.

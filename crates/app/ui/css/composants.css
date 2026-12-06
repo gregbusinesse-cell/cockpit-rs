@@ -1641,6 +1641,18 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-piste.peu i { background: var(--blanc-repere); }
 .nd-valeur small { color: var(--tertiaire); margin-left: var(--e-m); }
 .nd-valeur.peu b { color: var(--secondaire); font-weight: 400; }
+/* lisible d'un coup d'œil : libellés blancs, chiffres en gros, couleur = ça marche ou non (vert bon, orange moyen, rouge mauvais ; usage interne) */
+.nd-gros { font: var(--f-corps, 15px/1.3 var(--police)); }
+.nd-gros .nd-nom { color: var(--texte); }
+.nd-gros .nd-piste { height: 22px; }
+.nd-gros .nd-valeur b { font: var(--f-titre-s, 600 22px/1.1 var(--police)); color: var(--texte); }
+.nd-gros .nd-valeur small { color: var(--secondaire); font-size: 13px; }
+.nd-piste.ton-ok i { background: var(--succes); }
+.nd-piste.ton-moyen i { background: var(--ambre); }
+.nd-piste.ton-mauvais i { background: var(--danger); }
+.nd-valeur.ton-ok b { color: var(--succes); }
+.nd-valeur.ton-moyen b { color: var(--ambre); }
+.nd-valeur.ton-mauvais b { color: var(--danger); }
 .nd-axe { display: flex; justify-content: space-between; font: var(--f-mini); color: var(--tertiaire); }
 .nd-limite { font: var(--f-petit); color: var(--ambre); border: var(--filet) solid var(--blanc-bord-fort); border-radius: var(--r-bloc); padding: var(--e-xl) var(--e-xxl); }
 .nd-peu-bloc { display: flex; flex-wrap: wrap; gap: var(--e-m); font: var(--f-petit); color: var(--secondaire); border: var(--filet) dashed var(--blanc-bord-fort); border-radius: var(--r-bloc); padding: var(--e-xl) var(--e-xxl); }

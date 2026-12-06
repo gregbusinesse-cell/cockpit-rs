@@ -2,7 +2,8 @@
 // Tout se lit par la commande `videos` (src/ecrans/videos.rs) ; ce module n'affiche que ce qu'elle rend.
 
 import { brefVideos } from "./en_bref.js";
-import { enBref } from "../composants.js";
+import { enBref, categories } from "../composants.js";
+import { avecGraphes, choisirMode } from "./data/tableau.js";
 import { barres, bloc, chiffre, couleurTon, courbe, enTetePanneau, h, logoPlateforme, miniature, pastille, rangee, rendu, segmente, sparkline, vide } from "../composants.js";
 import * as F from "../format.js";
 import { tableau_comptes } from "./data/comptes_bio.js";
@@ -18,7 +19,7 @@ const TRIS = [
 const COLONNES = ["#", "Titre", "Âge", "Vues", "24 h", "Part.", "Enreg.", "Seuil"];
 
 // l'état de l'écran ; la vidéo choisie survit à un changement d'écran, comme dans le Swift
-const etat = { tri: "recentes", grille: true, plateforme: null, compte: null, choisie: null };
+const etat = { tri: "recentes", vue: "grille", plateforme: null, compte: null, choisie: null };
 let dernier = null;
 
 const couleur = (cle) => cle && `var(--${cle})`;
@@ -130,6 +131,13 @@ function tableau(d) {
   );
 }
 
+/** Les mêmes vidéos en barres : vues, gain sur 24 h, partages, enregistrements. */
+function graphes(d) {
+  choisirMode("videos", "graphiques");
+  return avecGraphes("videos", ["Titre", "Vues", "Gagnées en 24 h", "Partages", "Enregistrements"],
+    d.videos.map((v, i) => [`${i + 1}. ${v.titre}`, v.vuesEntier, v.gain, v.partPartages, v.partEnreg]), tableau(d), { sansBouton: true });
+}
+
 function grille(d) {
   return h(
     "div",
@@ -164,16 +172,17 @@ function panneauVideos(d) {
       pastille(d.seuil, { couleur: "var(--secondaire)" }),
       segmente(
         [
-          { id: true, libelle: "Grille" },
-          { id: false, libelle: "Tableau" },
+          { id: "grille", libelle: "Grille" },
+          { id: "tableau", libelle: "Tableau" },
+          { id: "graphiques", libelle: "Graphiques" },
         ],
-        etat.grille,
-        (id) => maj({ grille: id }),
+        etat.vue,
+        (id) => maj({ vue: id }),
       ),
     ),
     d.videos.length === 0
       ? vide("Aucune vidéo relevée pour ce filtre.")
-      : h("div", { class: "defile", "data-defile": "videos" }, etat.grille ? grille(d) : tableau(d)),
+      : h("div", { class: "defile", "data-defile": "videos" }, etat.vue === "grille" ? grille(d) : etat.vue === "tableau" ? tableau(d) : graphes(d)),
   );
 }
 
@@ -290,7 +299,7 @@ const ecran = {
   titre: "Vidéos",
   sousTitre: "Aucun compte suivi",
   async rendre(racine, ctx) {
-    if (!ctx.rafraichi) Object.assign(etat, { tri: "recentes", grille: true, plateforme: null, compte: null });
+    if (!ctx.rafraichi) Object.assign(etat, { tri: "recentes", vue: "grille", plateforme: null, compte: null });
     // la vidéo choisie dans la palette, sans filtre qui la cacherait
     if (ctx.choix?.genre === "video") Object.assign(etat, { choisie: ctx.choix.id, plateforme: null, compte: null });
     dernier = { racine, ctx: { ...ctx, choix: null } };
@@ -299,7 +308,11 @@ const ecran = {
     ctx.page.sousTitre(d.sousTitre);
     // le tableau des comptes de bio (Clics, Installs, Essais, Convertis) ; sa panne ne doit jamais bloquer l'écran
     const bio = await tableau_comptes(ctx, () => ecran.rendre(racine, { ...dernier.ctx, rafraichi: true })).catch(() => []);
-    remplacer(racine, enBref(brefVideos(d)), rangeeComptes(d, ctx), h("div", { class: "comptes-bio" }, bio), rangee([2, 1], [panneauVideos(d), detail(d, ctx)], { meneur: 1 }));
+    const comptes = rangeeComptes(d, ctx);
+    const liens = h("div", { class: "comptes-bio" }, bio);
+    const liste = rangee([2, 1], [panneauVideos(d), detail(d, ctx)], { meneur: 1 });
+    const choix = categories("videos", [["Nos comptes", [comptes]], ["Liens de bio", bio.length ? [liens] : []], ["Nos vidéos", [liste]]]);
+    remplacer(racine, enBref(brefVideos(d)), choix, comptes, liens, liste);
   },
 };
 

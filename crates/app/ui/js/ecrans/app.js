@@ -1,11 +1,12 @@
 // Accueil : le revenu de la période en héros, six chiffres, la semaine, le score, les actifs, le fil et les vidéos ;
 // les réseaux à gauche et le plan de Notes à droite, repliables. Tout arrive écrit par la commande `accueil`.
 
-import { h, grilleKpi, rangee, bloc, enTetePanneau, legende, barres, surtitre, point, ligneFil, vide, pastille, chiffre, rendu } from "../composants.js";
+import { categories, h, grilleKpi, rangee, bloc, enTetePanneau, legende, barres, surtitre, point, ligneFil, vide, pastille, chiffre, rendu } from "../composants.js";
 import { etat } from "./app/etat.js";
 import { choixBoutique, choixPays, carteKpi } from "./app/outils.js";
 import { heros } from "./app/heros.js";
 import { radar } from "./app/radar.js";
+import { avecGraphes } from "./data/tableau.js";
 import { panneauReseau, panneauPlan } from "./app/lateraux.js";
 
 const LEGENDE = ["var(--blanc-barre)", "var(--blanc-repere)"];
@@ -24,15 +25,12 @@ async function rendre(racine, ctx) {
     const l = blocs.filter(Boolean);
     return l.length === 2 ? rangee(poids, l, options) : l;
   };
-  racine.replaceChildren(
-    ...[
-      heros(ctx, vue.heros, choisirPeriode),
-      vue.kpis.length ? kpis(vue.kpis) : null,
-      paire([1, 1], [vue.semaine.chiffres.length ? semaine(vue.semaine) : null, vue.score.global != null && vue.score.axes.length >= 3 ? score(vue.score) : null]),
-      paire([3, 2], [vue.actifs.valeurs.some((v) => v != null) ? actifs(vue.actifs) : null, vue.fil.length ? fil(vue.fil) : null], { meneur: 0 }),
-      vue.videos.lignes.length ? videos(ctx, vue.videos) : null,
-    ].flat().filter(Boolean),
-  );
+  const argent = [heros(ctx, vue.heros, choisirPeriode), vue.kpis.length ? kpis(vue.kpis) : null];
+  const semaineEtScore = paire([1, 1], [vue.semaine.chiffres.length ? semaine(vue.semaine) : null, vue.score.global != null && vue.score.axes.length >= 3 ? score(vue.score) : null]);
+  const activite = paire([3, 2], [vue.actifs.valeurs.some((v) => v != null) ? actifs(vue.actifs) : null, vue.fil.length ? fil(vue.fil) : null], { meneur: 0 });
+  const lesVideos = vue.videos.lignes.length ? videos(ctx, vue.videos) : null;
+  const choix = categories("accueil", [["Argent", argent], ["Semaine", [semaineEtScore]], ["Activité", [activite]], ["Vidéos", [lesVideos]]]);
+  racine.replaceChildren(...[choix, argent, semaineEtScore, activite, lesVideos].flat(Infinity).filter(Boolean));
 }
 
 function choisirPeriode(p) {
@@ -125,7 +123,7 @@ function videos(ctx, v) {
     { class: "panneau-top verre" },
     h("div", { class: "videos-tete" }, enTetePanneau(v.titre, pastille(v.seuil, { couleur: "var(--secondaire)" }))),
     v.lignes.length
-      ? h(
+      ? avecGraphes("accueil.videos", ["Titre", "Vues", "Gagnées en 24 h", "Partages", "Enregistrements"], v.lignes.map((l, i) => [`${i + 1}. ${l.titre}`, l.vues, l.gain, l.partages, l.enreg]), h(
           "div",
           { class: "table-videos" },
           h("div", { class: "rang tete" }, COLONNES.map((c) => h("span", { class: c === "Vues" ? "vues" : null }, c))),
@@ -143,7 +141,7 @@ function videos(ctx, v) {
               h("span", null, l.seuil == null ? "…" : l.seuil ? pastille("oui", { couleur: "var(--accent)" }) : pastille("non", { couleur: "var(--secondaire)" })),
             ),
           ),
-        )
+        ))
       : vide(v.vide),
   );
 }

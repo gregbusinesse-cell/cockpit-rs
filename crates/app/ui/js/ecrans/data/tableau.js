@@ -32,7 +32,7 @@ export function valeurTri(c) {
   }
   const texte = (c instanceof Node ? c.textContent : String(c)).replace(/[\s  ]/g, "");
   if (!texte || texte === "n.d.") return null;
-  let m = texte.match(/^(-?\d+(?:,\d+)?)(%|€|s|min|h|j)?$/);
+  let m = texte.match(/^([+-]?\d+(?:,\d+)?)(%|€|s|min|h|j)?$/);
   if (m) return parseFloat(m[1].replace(",", ".")) * UNITES[m[2] ?? ""];
   m = texte.match(/^(-?\d+(?:,\d+)?)%/);
   if (m) return parseFloat(m[1].replace(",", "."));
@@ -78,7 +78,8 @@ function construire(titre, colonnes, noeuds, grille, accessoires) {
     const enfants = n.enfants?.length ? trier(n.enfants, etat) : [];
     const ferme = enfants.length && !ouvert.has(chemin);
     const cases = n.cases.map((c, i) => {
-      if (i) return h("span", null, c ?? "");
+      // une phrase se lit alignée à gauche, un chiffre à droite
+      if (i) return h("span", { class: typeof c === "string" && c.length > 28 && valeurTri(c) === c ? "nd-phrase" : null }, c ?? "");
       const bascule = enfants.length
         ? h("button", { class: "bascule" + (ferme ? "" : " ouvert"), title: ferme ? "Déplier" : "Replier", "aria-expanded": String(!ferme), onclick: () => {
             const o = ouverts.get(titre) ?? new Set();
@@ -134,7 +135,12 @@ function dessinerBarres(titre, colonnes, noeuds, zone) {
 
 function fabrique(titre, colonnes, noeuds, note) {
   if (!noeuds.length) return null;
-  const grille = h("div", { class: "nd-table", style: { "--nd-colonnes": `minmax(0, 2fr) repeat(${colonnes.length - 1}, minmax(0, 1fr))` } });
+  // une colonne de longues phrases prend la place qu'il lui faut
+  const longue = colonnes.map((_, i) => i > 0 && noeuds.some((n) => typeof n.cases[i] === "string" && n.cases[i].length > 60));
+  const largeurs = colonnes.length === 2 && longue[1]
+    ? "minmax(0, 1fr) minmax(0, 2fr)"
+    : colonnes.map((_, i) => `minmax(0, ${longue[i] ? 3 : i ? 1 : 2}fr)`).join(" ");
+  const grille = h("div", { class: "nd-table", style: { "--nd-colonnes": largeurs } });
   const refaire = () => construire(titre, colonnes, noeuds, grille, accessoires);
   const regler = (tout) => {
     ouverts.set(titre, new Set(tout ? chemins(noeuds) : []));
@@ -175,4 +181,24 @@ export function table(titre, colonnes, lignes, note) {
 /** Un tableau à lignes dépliables. Chaque noeud : { cases, enfants? } ; les cases du parent sont ses totaux. */
 export function tableArbre(titre, colonnes, noeuds, note) {
   return fabrique(titre, colonnes, noeuds, note);
+}
+
+export const choisirMode = (titre, mode) => vues.set(titre, { ...vues.get(titre), mode });
+export const modeDe = (titre) => vues.get(titre)?.mode ?? "stats";
+
+/** Un tableau d'un autre écran (`stats`, déjà construit) avec son bouton « Stats | Graphiques ».
+ *  `lignes` = les mêmes valeurs en texte (le nom d'abord). Sans chiffre à dessiner, seul le tableau reste. */
+export function avecGraphes(titre, colonnes, lignes, stats, { sansBouton = false } = {}) {
+  const noeuds = lignes.map((cases) => ({ cases }));
+  if (!colonnesChiffrees(colonnes, lignesDe(noeuds)).length) return stats;
+  const zone = h("div", { class: "nd-zone" });
+  const corps = h("div", { class: "vue-corps" });
+  const montrer = (mode) => corps.replaceChildren(mode === "graphiques" && dessinerBarres(titre, colonnes, noeuds, zone) ? zone : stats);
+  montrer(modeDe(titre));
+  if (sansBouton) return corps;
+  const bascule = h("div", { class: "nd-vue" }, segmente([{ id: "stats", libelle: "Stats" }, { id: "graphiques", libelle: "Graphiques" }], modeDe(titre), (v) => {
+    choisirMode(titre, v);
+    montrer(v);
+  }));
+  return h("div", { class: "vue-graphes" }, bascule, corps);
 }

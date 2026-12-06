@@ -1716,3 +1716,22 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-bloc .entete-panneau { flex-wrap: wrap; row-gap: var(--e-s); }
 .nd-graphe { font: var(--f-corps); }
 .nd-note { font: var(--f-petit); }
+
+/* les comptes suivis passent à la ligne : la carte « Suivre un compte » reste visible */
+.rangee-comptes { flex-wrap: wrap; }
+
+/* catégories d'un écran, tableaux avec « Stats | Graphiques » */
+.cat-cachee { display: none !important; }
+.vue-graphes { display: flex; flex-direction: column; gap: var(--e-m); min-width: 0; }
+.vue-graphes > .nd-vue { align-self: flex-end; }
+.vue-corps { min-width: 0; }
+.nd-table .nd-ligne > span.nd-phrase { justify-content: flex-start; text-align: left; white-space: normal; }
+/* fenêtre étroite : les outils d'un écran passent à la ligne au lieu d'écraser son titre */
+.entete { flex-wrap: wrap; }
+.entete .titres { flex: 1 1 auto; min-width: min-content; }
+.entete .titre { white-space: nowrap; }
+.entete .sous-titre { contain: inline-size; white-space: normal; }
+.entete > .outils { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; max-width: 100%; }
+.entete .outils .outils { flex-wrap: wrap; justify-content: flex-end; }
+.entete > .outils, .entete > .outils > .outils { flex: 0 1 auto; min-width: 0; }
+.nd-filtres .segmente { flex-wrap: wrap; max-width: 100%; }

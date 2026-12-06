@@ -3,7 +3,8 @@
 
 import { h, panneau, rangee, segmente, grilleKpi, kpi, pastille, point, vide, legende, boutonRelancer } from "../composants.js";
 import * as F from "../format.js";
-import { enBref } from "../composants.js";
+import { enBref, categories } from "../composants.js";
+import { avecGraphes } from "./data/tableau.js";
 import { brefSante } from "./en_bref.js";
 
 const v = (nom) => `var(--${nom})`;
@@ -121,7 +122,8 @@ function panneauSources(d, ctx, redessiner) {
       titre: "Sources",
       accessoire: !ctx.invite && bascule(d.pause, "Collecte en pause", (oui) => ctx.appeler("pause", { oui }).then(redessiner)),
     },
-    tableau("table-sources", ["Source", "Cadence", "Dernier passage", "Durée", "Lignes", "Dernier succès", ""], [0], lignes),
+    avecGraphes("sante.sources", ["Source", "Lignes lues"], d.sources.map((s) => [s.nom, s.lignes]),
+      tableau("table-sources", ["Source", "Cadence", "Dernier passage", "Durée", "Lignes", "Dernier succès", ""], [0], lignes)),
   );
 }
 
@@ -131,14 +133,14 @@ function contenuIA(ia) {
   if (!ia.length) return vide("Aucun appel IA relevé ce jour-là : la source Firebase doit tourner.");
   const taux = (t) => h("span", { title: t.aide, style: { color: t.alerte ? v("ambre") : null } }, t.texte);
   return [
-    tableau(
+    avecGraphes("sante.ia", ["Fournisseur", "Requêtes", "Part", "429", "Erreurs"], ia.map((f) => [f.nom, f.requetes, f.part, f.q429.texte, f.erreurs.texte]), tableau(
       "table-ia",
       ["Fournisseur", "Requêtes", "Part", "429", "Erreurs", "Latence"],
       [0],
       ia.map((f) => ({
         cellules: [h("span", { class: "nom" }, f.nom), h("span", { class: "fort" }, f.requetes), f.part, taux(f.q429), taux(f.erreurs), f.latence],
       })),
-    ),
+    )),
     legende(ia.map((f) => ({ nom: f.nom, couleur: v(f.couleur) }))),
     barresHeures(ia),
   ];
@@ -189,7 +191,7 @@ function panneauCout(cout) {
 
 function contenuJournal(journal) {
   if (!journal.length) return vide("Aucun passage : la collecte n'a pas encore tourné.");
-  return tableau(
+  return avecGraphes("sante.journal", ["Passage", "Lignes lues"], journal.map((p) => [`${p.source} · ${p.debut}`, p.lignes]), tableau(
     "table-journal",
     ["Début", "Source", "Durée", "Lignes", "Erreur"],
     [0, 1, 4],
@@ -202,7 +204,7 @@ function contenuJournal(journal) {
         p.erreur && h("span", { class: "erreur-journal", style: { color: v(p.erreur.couleur) }, title: p.erreur.entiere }, p.erreur.ligne),
       ],
     })),
-  );
+  ));
 }
 
 function panneauJournal(d, ctx) {
@@ -226,20 +228,19 @@ async function dessiner(racine, ctx) {
   const d = await charger(ctx);
   const redessiner = () => dessiner(racine, ctx);
   ctx.page.sousTitre(d.sousTitre);
-  racine.replaceChildren(
-    enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)),
-    grilleKpi(
-      ...d.kpis.filter((k) => k.valeur != null).map((k) =>
-        kpi({ titre: k.titre, valeur: k.valeur, format: FORMATS[k.format], delta: k.delta, ton: k.ton, serie: k.serie, cle: "sante." + k.titre }),
-      ),
-    ),
-    alertes(d, ctx),
-    panneauSources(d, ctx, redessiner),
-    // sans aucun appel IA ni coût relevé, ces deux panneaux ne s'affichent pas
-    // le journal des passages et le détail IA restent chez le propriétaire : jamais un panneau vide chez un invité
-    ...(!ctx.invite && (d.ia.length || d.cout.jours.some((j) => j.valeur != null)) ? [rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)])] : []),
-    ...(ctx.invite ? [] : [panneauJournal(d, ctx)]),
-  );
+  // « En bref » dit déjà les sources en panne et le coût du jour : ces deux cartes ne sont pas répétées
+  const cartes = d.kpis.filter((k) => k.valeur != null && !["Sources en panne", "Coût IA du jour"].includes(k.titre));
+  const chiffres = cartes.length ? grilleKpi(...cartes.map((k) =>
+    kpi({ titre: k.titre, valeur: k.valeur, format: FORMATS[k.format], delta: k.delta, ton: k.ton, serie: k.serie, cle: "sante." + k.titre }),
+  )) : null;
+  const lesAlertes = alertes(d, ctx);
+  const sources = panneauSources(d, ctx, redessiner);
+  // sans aucun appel IA ni coût relevé, ces deux panneaux ne s'affichent pas
+  // le journal des passages et le détail IA restent chez le propriétaire : jamais un panneau vide chez un invité
+  const ia = !ctx.invite && (d.ia.length || d.cout.jours.some((j) => j.valeur != null)) ? rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)]) : null;
+  const journal = ctx.invite ? null : panneauJournal(d, ctx);
+  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]]]);
+  racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, sources, ia, journal].filter(Boolean));
 }
 
 export default {

@@ -235,6 +235,21 @@ export function enBref(items) {
     h("div", { class: "bref-case verre" }, h("span", { class: "titre" }, titre), h("span", { class: "valeur" }, valeur), aide && h("span", { class: "aide" }, aide))));
 }
 
+const categorieChoisie = new Map(); // écran -> libellé choisi (gardé d'un rendu à l'autre)
+
+/** Les boutons « Tout | Alertes | ... » d'un écran. `groupes` = [[libellé, [éléments]]] ; une catégorie sans élément n'a pas de bouton. */
+export function categories(ecran, groupes) {
+  const gardes = groupes.map(([nom, els]) => [nom, els.flat(Infinity).filter(Boolean)]).filter(([, els]) => els.length);
+  const montrer = (choisie) => {
+    categorieChoisie.set(ecran, choisie);
+    for (const [nom, els] of gardes) for (const el of els) el.classList.toggle("cat-cachee", choisie !== "" && choisie !== nom);
+  };
+  const voulue = categorieChoisie.get(ecran) ?? "";
+  const choisie = gardes.some(([nom]) => nom === voulue) ? voulue : "";
+  montrer(choisie);
+  return h("div", { class: "nd-filtres" }, segmente([{ id: "", libelle: "Tout voir" }, ...gardes.map(([nom]) => ({ id: nom, libelle: nom }))], choisie, montrer));
+}
+
 export function bloc(...enfants) {
   return h("div", { class: "bloc verre" }, enfants);
 }

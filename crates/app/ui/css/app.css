@@ -106,10 +106,27 @@ input, textarea, [contenteditable] { user-select: text; }
   .barre-haut { gap: var(--e-m); padding: 0 var(--e-m); }
   .barre-haut .tiers { gap: var(--e-s); }
   .barre-haut .bouton-capsule:not(.rond) { padding: 0 var(--e-m); }
-  .navigation { gap: var(--e-m); }
+  .navigation { gap: var(--e-m); grid-template-columns: auto auto auto; }
   .item-nav { padding: 0 var(--e-m); }
-  .barre-haut .agrandir .tag, .barre-haut .bouton-capsule[title="Rechercher"] .tag { display: none; }
-  .fenetre { margin-right: calc(var(--e-m) * -1); }
+  .barre-haut .bouton-capsule[title="Rechercher"] .tag { display: none; }
+  .bande-sources .points { gap: var(--e-xs); }
+  /* « Agrandir » existe déjà dans les boutons de fenêtre */
+  .barre-haut .agrandir { display: none; }
+  .barre-haut .fenetre { margin-right: calc(var(--e-m) * -1); }
+}
+/* à la plus petite largeur (1080), la fermeture de la fenêtre doit rester visible */
+@media (max-width: 1260px) {
+  .barre-haut { gap: var(--e-s); padding: 0 var(--e-s); }
+  .barre-haut .bouton-capsule:not(.rond) { padding: 0 var(--e-s); }
+  .barre-haut .bouton-capsule.rond { width: var(--t-segment); }
+  .navigation { gap: var(--e-s); }
+  .navigation .marque { font-size: 0; letter-spacing: 0; gap: 0; }
+  .navigation .groupe { gap: 0; padding: var(--e-xs); }
+  .item-nav { padding: 0 var(--e-s); font: var(--f-petit); }
+  .bande-sources .points { display: none; }
+  .bande-sources::before { content: "Sources"; font: var(--f-petit); }
+  .barre-haut .fenetre { margin-right: calc(var(--e-s) * -1); }
+  .barre-haut .fenetre button { width: var(--t-segment); }
 }
 .bulle {
   --rayon: var(--r-bloc);

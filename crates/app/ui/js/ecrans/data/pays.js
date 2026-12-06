@@ -32,3 +32,12 @@ export function lignesPays(liste) {
     .sort((a, b) => volume(b) - volume(a) || (a.pays === "US" ? -1 : b.pays === "US" ? 1 : a.pays.localeCompare(b.pays)))
     .map((x) => ({ ...x, nom: nomPays(x.pays) }));
 }
+
+/** Les boutons d'un filtre pays : « tout », puis les États-Unis et la France, puis chaque pays réel vu, par son nom.
+ *  Jamais de bouton « Autres » ni « inconnu ». @returns {Array<[string|null, string]>} */
+export function boutonsPays(codes, tout = "Tous") {
+  const vus = new Set(["US", "FR"]);
+  for (const c of codes ?? []) if (/^[A-Z]{2}$/.test(c ?? "")) vus.add(c);
+  const rang = (c) => (c === "US" ? 0 : c === "FR" ? 1 : 2);
+  return [[null, tout], ...[...vus].sort((a, b) => rang(a) - rang(b) || nomPays(a).localeCompare(nomPays(b), "fr")).map((c) => [c, nomPays(c)])];
+}

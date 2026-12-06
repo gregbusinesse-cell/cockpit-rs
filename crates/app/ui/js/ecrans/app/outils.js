@@ -63,7 +63,8 @@ export function choixBoutique(ctx, boutique) {
 /** Le pays du store, gardé dans le réglage `pays` : seuls le revenu, les achats et les essais l'ont. */
 export function choixPays(ctx, pays, vus) {
   // les pays réels viennent du serveur ([code, nom]) ; sans eux, les quatre suivis depuis toujours
-  const liste = vus?.length ? vus : [["US", "États-Unis"], ["FR", "France"], ["BE", "Belgique"], ["CH", "Suisse"]];
+  // jamais de choix « Autres » : les pays sont montrés un par un
+  const liste = (vus?.length ? vus : [["US", "États-Unis"], ["FR", "France"], ["BE", "Belgique"], ["CH", "Suisse"]]).filter(([code]) => code !== "autres");
   const choix = [{ id: null, libelle: "Tous pays" }, ...liste.map(([id, libelle]) => ({ id, libelle }))];
   if (pays && !choix.some((c) => c.id === pays)) choix.push({ id: pays, libelle: pays === "autres" ? "Autres pays" : pays });
   return piluleMenu(choix.find((c) => c.id === (pays ?? null))?.libelle ?? "Tous pays", "Pays du store : revenu, achats et essais", () =>
@@ -73,7 +74,8 @@ export function choixPays(ctx, pays, vus) {
 
 /** Une carte `Carte` de Rust, déjà écrite ; `cle` garde le chiffre d'un rendu à l'autre. */
 export function carteKpi(c, cle, { grande = false } = {}) {
-  return kpi({ titre: c.titre, valeur: c.valeur, format: () => c.texte, delta: c.delta, ton: c.ton, note: c.note, serie: c.serie, inverse: c.inverse, grande, cle });
+  // une carte sans nombre mais avec un texte (« hors top ») montre son texte, pas « … »
+  return kpi({ titre: c.titre, valeur: c.valeur ?? (c.texte ? 0 : null), format: () => c.texte, delta: c.delta, ton: c.ton, note: c.note, serie: c.serie, inverse: c.inverse, grande, cle });
 }
 
 /** Un taux `Taux` : accent et gras s'il est le meilleur de sa colonne, gris si sa base est trop petite. */

@@ -13,6 +13,7 @@ import { suivi } from "./data/suivi.js";
 import { liens_page } from "./data/liens.js";
 import { tableauArgent } from "./data/argent.js";
 import { choisirVue, vueChoisie } from "./data/tableau.js";
+import { categories } from "../composants.js";
 
 let dernier = null;
 let onglet = "segments";
@@ -85,16 +86,15 @@ async function rendre(racine, ctx) {
   const avertissement = h("div", { class: "nd-note" }, "Ancien suivi PostHog, gardé comme archive : les versions récentes de l'app ne l'alimentent presque plus, ces chiffres ne décrivent donc plus les nouveaux utilisateurs. Les mesures à jour sont dans New data.");
   // le brut et le net de RevenueCat, avec ses propres découpages par boutique et par pays
   const net = ancien || vue.build ? [] : await tableauArgent(ctx, etat.periode);
-  racine.replaceChildren(
-    ...(vue.build
-      ? [conversion(vue.conversion), arbreSection, retention(vue.retention)]
-      : ancien
-        ? [avertissement, conversion(vue.conversion), arbreSection, retention(vue.retention), section(vue.usage)]
-        : [argent(vue.argent), net, section(vue.acquisition)]
-    )
-      .flat(Infinity)
-      .filter(Boolean),
-  );
+  let contenu;
+  if (vue.build) contenu = [conversion(vue.conversion), arbreSection, retention(vue.retention)];
+  else if (ancien) contenu = [avertissement, conversion(vue.conversion), arbreSection, retention(vue.retention), section(vue.usage)];
+  else {
+    const revenu = argent(vue.argent).flat(Infinity).filter(Boolean);
+    const acquisition = section(vue.acquisition);
+    contenu = [categories("argent", [["Revenu", revenu], ["Brut et net", net], ["Acquisition", acquisition]]), revenu, net, acquisition];
+  }
+  racine.replaceChildren(...contenu.flat(Infinity).filter(Boolean));
 }
 
 function choisir(periode, build) {

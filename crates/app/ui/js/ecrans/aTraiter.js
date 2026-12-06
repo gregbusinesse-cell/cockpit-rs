@@ -4,7 +4,7 @@
 // de réponse ni celui d'ajout.
 
 import { brefSav } from "./en_bref.js";
-import { enBref } from "../composants.js";
+import { enBref, categories } from "../composants.js";
 import { h, panneau, rangee, segmente, pastille, point, vide, pilule, caseRonde, boutonRelancer } from "../composants.js";
 
 const v = (nom) => `var(--${nom})`;
@@ -381,18 +381,15 @@ async function rendre(racine, ctx) {
   await charger();
   const bas = rangee([3, 2], [panneau({ titre: "Retours", accessoire: segments }, retoursCorps), groupes]);
   bas.classList.add("haut");
-  racine.replaceChildren(
-    bref,
-    rangee(
-      [2, 3],
-      [
-        panneau({ titre: "Fils", accessoire: filsCompte }, filsCorps),
-        panneau({ titre: "Conversation", accessoire: convEtat }, convCorps, reponse.el),
-      ],
-      { meneur: 1 },
-    ),
-    bas,
+  const haut = rangee(
+    [2, 3],
+    [
+      panneau({ titre: "Fils", accessoire: filsCompte }, filsCorps),
+      panneau({ titre: "Conversation", accessoire: convEtat }, convCorps, reponse.el),
+    ],
+    { meneur: 1 },
   );
+  racine.replaceChildren(bref, categories("sav", [["Conversations", [haut]], ["Retours et tâches", [bas]]]), haut, bas);
   ctx.abonner((c) => {
     vue.ctx = c;
     return charger();

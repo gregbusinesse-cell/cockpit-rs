@@ -13,7 +13,6 @@ import { nb, dec, euros, duree, lisible, table, barre, barresH, cartes, note, EC
 const A_CLASSER = 100;
 const choix = { section: "global", groupe: "tous|" };
 const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"], ["manque", "Pas encore mesuré"]];
-const PAYS = { FR: "France", US: "États-Unis", BE: "Belgique", CH: "Suisse", autres: "Autres pays" };
 const GROUPES = { "tous|": "Tous les installs", "chemin|general": "Chemin général", "chemin|grossesse": "Chemin grossesse", "chemin|avant_choix": "Arrêté avant le choix du chemin",
   "paywall|freemium": "Freemium", "paywall|hard": "Paywall bloquant", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
   "classement|inscrit": "Inscrits au classement", "classement|non_inscrit": "Pas au classement", "store|ios": "iPhone", "store|android": "Android" };

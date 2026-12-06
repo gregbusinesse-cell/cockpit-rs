@@ -4,6 +4,7 @@
 import { h, kpi, grilleKpi, bloc, enTetePanneau, segmente, courbe, legende, rendu } from "../../composants.js";
 import { table, tableArbre, tri } from "./tableau.js";
 import { tonPassage } from "./parcours.js";
+import { nomPays, boutonsPays } from "./pays.js";
 import { brefNouveau } from "../en_bref.js";
 import { enBref } from "../../composants.js";
 
@@ -14,10 +15,11 @@ export { table, tableArbre, tri };
 export const MINIMUM = 30;
 const choix = { pays: null, plateforme: null, jours: 28, section: "onboarding", croisement: "source" };
 
-const PAYS = [[null, "Global"], ["FR", "France"], ["US", "États-Unis"], ["CH", "Suisse"], ["BE", "Belgique"], ["autres", "Autres"]];
+// les pays déjà vus dans les chiffres : le filtre garde tous ses boutons même quand un seul pays est choisi
+const paysVus = new Set();
 const PERIODES = [[1, "Aujourd'hui"], [7, "7 j"], [28, "28 j"], [90, "90 j"]];
 const PLATEFORMES = [[null, "Toutes"], ["ios", "iOS"], ["android", "Android"]];
-const SECTIONS = [["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "App"], ["bugs", "Bugs et frictions"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"], ["remboursements", "Remboursements"], ["courrier", "Mails à l'équipe"]];
+const SECTIONS = [["direct", "En direct"], ["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "App"], ["bugs", "Bugs et frictions"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"], ["remboursements", "Remboursements"], ["courrier", "Mails à l'équipe"]];
 
 // ───────── formats ─────────
 export const nb = (v) => Math.round(v ?? 0).toLocaleString("fr-FR");
@@ -170,7 +172,7 @@ function croisement(d, relire) {
 const tropPeu = (texte) => h("div", { class: "nd-peu-bloc" }, h("b", null, "Trop peu de données"), h("span", null, texte));
 
 // ───────── pays réel des stores ─────────
-const NOMS_PAYS = { FR: "France", US: "États-Unis", BE: "Belgique", CH: "Suisse", CA: "Canada", GB: "Royaume-Uni", ES: "Espagne", RE: "La Réunion", SN: "Sénégal", TR: "Turquie", QA: "Qatar", "??": "Pays non transmis" };
+const nomDuPays = (code) => (code === "??" ? "Pays non transmis" : nomPays(code));
 
 /** Ce que les stores savent, pays par pays : le seul pays sûr aujourd'hui. */
 function parPaysStores(t, vue) {
@@ -179,7 +181,7 @@ function parPaysStores(t, vue) {
   const eur = (u) => (vue.tauxEur ? euros(u * vue.tauxEur) : nb(u) + " $");
   const ordre = (x) => { const i = ["FR", "US", "BE", "CH"].indexOf(x.pays); return i < 0 ? 9 : i; };
   return table("Par pays du store", ["Pays", "Essais", "Essais résiliés", "Paiements", "Encaissé brut", "Part du brut", "Remboursés"],
-    lignes.slice().sort((a, b) => ordre(a) - ordre(b)).map((x) => [NOMS_PAYS[x.pays] ?? x.pays, nb(x.essais), x.essais ? taux(x.essais_resilies, x.essais) : "", nb(x.paiements), eur(+x.usd), tout ? part(+x.usd, tout) : "", nb(x.remboursements)]),
+    lignes.slice().sort((a, b) => ordre(a) - ordre(b)).map((x) => [nomDuPays(x.pays), nb(x.essais), x.essais ? taux(x.essais_resilies, x.essais) : "", nb(x.paiements), eur(+x.usd), tout ? part(+x.usd, tout) : "", nb(x.remboursements)]),
     "comptes des stores, brut ; pays enregistré depuis le 27 nov. à midi (jours entiers à partir du 28) ; le net est dans Data, Argent");
 }
 
@@ -187,7 +189,7 @@ function parPaysStores(t, vue) {
 const DELAIS_R = ["Moins d'1 h", "1 h à 24 h", "2e jour", "3e jour", "4e au 7e jour", "Après 7 jours"];
 const RAISONS_R = { UNSUBSCRIBE: "Désabonnement volontaire", BILLING_ERROR: "Paiement refusé", CUSTOMER_SUPPORT: "Remboursé par le support", NON_PRECISEE: "Raison non précisée", PRICE_INCREASE: "Hausse de prix", DEVELOPER_INITIATED: "À notre initiative" };
 const CATS = [["remboursement", "Remboursements"], ["resiliation", "Résiliations"], ["expiration", "Expirations"], ["paiement_refuse", "Paiements refusés"]];
-const NOM_DIM = { store: (v) => (v === "APP_STORE" ? "App Store" : v === "PLAY_STORE" ? "Play Store" : v), pays: (v) => NOMS_PAYS[v] ?? v, offre: (v) => v, raison: (v) => RAISONS_R[v] ?? v, periode: (v) => (v === "essai" ? "Pendant l'essai" : "Abonnement payant"), delai: (v) => DELAIS_R[+v] };
+const NOM_DIM = { store: (v) => (v === "APP_STORE" ? "App Store" : v === "PLAY_STORE" ? "Play Store" : v), pays: nomDuPays, offre: (v) => v, raison: (v) => RAISONS_R[v] ?? v, periode: (v) => (v === "essai" ? "Pendant l'essai" : "Abonnement payant"), delai: (v) => DELAIS_R[+v] };
 
 function remboursements(t, d, vue) {
   const r = t.remboursements;
@@ -459,7 +461,7 @@ function abonnements(t, d, vue) {
   const eur = (usd, d = 0) => (taux_eur ? euros(usd * taux_eur, d) : dec(usd, d) + " $");
   const segments = [...new Set(t.retour.map((r) => r[0]))];
   const de = (k, j) => t.retour.find((r) => r[0] === k && +r[1] === j);
-  const courbe = t.retour.filter((r) => r[0] === "tous" && +r[1] > 0 && r[3] > 0).sort((x, y) => x[1].localeCompare(y[1]));
+  const courbe = t.retour.filter((r) => r[0] === "tous" && +r[1] > 0 && r[3] > 0).sort((x, y) => x[1] - y[1]);
   const lignesRetour = ["tous", "plateforme", "source", "variante", "chemin", "pourqui", "lien", "restriction"].flatMap((g) => segments.filter((k) => k === g || k.startsWith(g + ":")))
     .slice(0, 60).map((k) => [k === "tous" ? "Tous" : nomSegment(k), ...[1, 2, 3, 7, 14, 30].map((j) => { const r = de(k, j); return r && r[3] ? taux(r[2], r[3]) : ""; })]);
   const colonnesVides = [1, 2, 3, 7, 14, 30].map((_, i) => lignesRetour.every((l) => l[i + 1] === ""));
@@ -617,7 +619,9 @@ export async function nouveau(ctx, relire) {
   relireCourant = relire;
   const regler = (cle) => (valeur) => { choix[cle] = valeur; rendu.calme = true; relire(); };
   const filtre = (liste, cle) => segmente(liste.map(([id, libelle]) => ({ id, libelle })), choix[cle], regler(cle));
-  const vuePays = filtre(PAYS, "pays");
+  for (const x of vue.tableau.stores ?? []) paysVus.add(x.pays);
+  for (const l of vue.tableau.remboursements?.lignes ?? []) if (l[1] === "pays") paysVus.add(l[2]);
+  const vuePays = filtre(boutonsPays([...paysVus], "Global"), "pays");
   vuePays.classList.add("nd-vues");
   const barreFiltres = h("div", { class: "nd-filtres" }, choix.section === "remboursements" ? vuePays : null, filtre(SECTIONS, "section"), h("div", { class: "nd-filtres-ligne" }, filtre(PERIODES, "jours"), filtre(PLATEFORMES, "plateforme")));
   const t = vue.tableau;
@@ -626,6 +630,10 @@ export async function nouveau(ctx, relire) {
   const installs = Object.values(t.pays ?? {}).reduce((x, y) => x + y, 0);
   const section = choix.section;
   const stores = ["paywall", "abos"].includes(section) ? parPaysStores(t, vue) : null;
+  if (section === "direct") {
+    rafraichirLaPage(barreFiltres, relire);
+    return [h("div", { class: "nd-filtres" }, filtre(SECTIONS, "section")), enDirect(ctx)];
+  }
   const sansApp = !["courrier", "remboursements"].includes(section) && !t.jours.length && !installs;
   const contenu = sansApp ? [tropPeu("L'app n'a envoyé aucune mesure sur cette période et cette plateforme.")]
     : RENDUS[section](t, lire(t), vue) ?? [];
@@ -633,5 +641,5 @@ export async function nouveau(ctx, relire) {
   const v = lire(t).v;
   const bref = sansApp ? null : enBref(brefNouveau({ installs: v("tous", "installs"), essais: v("tous", "essai"), payants: v("tous", "payant") }));
   rafraichirLaPage(barreFiltres, relire);
-  return [barreFiltres, bref, enDirect(ctx), entete, stores, tete, contenu].flat(Infinity).filter(Boolean);
+  return [barreFiltres, bref, entete, stores, tete, contenu].flat(Infinity).filter(Boolean);
 }

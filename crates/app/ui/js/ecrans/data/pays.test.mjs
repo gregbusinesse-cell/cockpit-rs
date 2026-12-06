@@ -1,7 +1,7 @@
 // node --test crates/app/ui/js/ecrans/data/pays.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lignesPays, nomPays } from "./pays.js";
+import { lignesPays, nomPays, boutonsPays } from "./pays.js";
 
 test("noms lisibles", () => {
   assert.equal(nomPays("FR"), "France");
@@ -32,4 +32,11 @@ test("un pays réel par ligne, triés par volume, sans regroupement", () => {
 test("un pays répété est additionné ; les États-Unis ne disparaissent pas à zéro", () => {
   const r = lignesPays([{ pays: "fr", essais: 1, ventes: 0 }, { pays: "FR", essais: 2, ventes: 1 }, { pays: "US", essais: 0, ventes: 0 }]);
   assert.deepEqual(r.map((x) => [x.pays, x.essais, x.ventes]), [["FR", 3, 1], ["US", 0, 0]]);
+});
+
+test("le filtre pays n'a jamais de bouton « Autres » : les pays un par un, États-Unis et France d'abord", () => {
+  const l = boutonsPays(["BE", "??", "autres", "CA", "FR"], "Global");
+  assert.deepEqual(l.map(([c]) => c), [null, "US", "FR", "BE", "CA"]);
+  assert.equal(l[0][1], "Global");
+  assert.ok(!l.some(([, nom]) => /autres/i.test(nom)));
 });

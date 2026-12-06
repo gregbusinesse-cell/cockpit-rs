@@ -7,6 +7,7 @@ import { h, segmente, rendu } from "../../composants.js";
 import { nb, dec, tableArbre, table, tri, cartes, note, MINIMUM } from "./nouveau.js";
 import { cartes_attribution } from "./attribution.js";
 import { agreger } from "./comptes.js";
+import { nomPays, boutonsPays } from "./pays.js";
 import { brefLiens } from "../en_bref.js";
 import { enBref } from "../../composants.js";
 import { tableau_comptes, etape } from "./comptes_bio.js";
@@ -14,13 +15,11 @@ import { tableau_comptes, etape } from "./comptes_bio.js";
 const PREFIXE_UGC = "ugc-";
 const choix = { section: "liens", pays: null };
 const SECTIONS = [["liens", "Tous les liens"], ["ugc", "Comptes UGC"]];
-const PAYS = [[null, "Tous"], ["FR", "France"], ["US", "États-Unis"], ["autres", "Autres"]];
-const CONNUS = ["FR", "US"];
 
 /** Une ligne du serveur : [lien, pays, clics, installs, paywall, essais, payants, convertis, relances, gratuit, dernier clic]. */
 const CHAMPS = ["clics", "installs", "paywall", "essais", "payants", "convertis", "relances", "gratuit"];
 
-const dansLePays = (pays) => (choix.pays === null ? true : choix.pays === "autres" ? !CONNUS.includes(pays) && pays !== "??" : pays === choix.pays);
+const dansLePays = (pays) => choix.pays === null || pays === choix.pays;
 
 /** Les lignes du filtre pays, sommées par lien. Les clics n'ont pas de pays : ils ne comptent que dans « Tous ». */
 function par_lien(lignes, pays = dansLePays) {
@@ -40,14 +39,14 @@ const somme = (liste, k) => liste.reduce((t, c) => t + c[k], 0);
 const jour = (iso) => (iso ? tri(h("span", null, new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })), Date.parse(iso)) : "");
 const nd = () => tri(h("small", { class: "nd-peu" }, "n.d."), null);
 
-const NOMS_PAYS = { FR: "France", US: "États-Unis", BE: "Belgique", CH: "Suisse", "??": "Pays non enregistré (clics)" };
+const nomDuPays = (code) => (code === "??" ? "Pays non enregistré (clics)" : nomPays(code));
 
 /** Les lignes d'un lien, une par pays du filtre : les sous-lignes du lien. */
 function sous_lignes(lignes, lien, cases) {
   return lignes.filter((l) => l[0] === lien && dansLePays(l[1])).map((l) => {
     const c = Object.fromEntries(CHAMPS.map((k, i) => [k, l[2 + i] ?? 0]));
     c.dernier = l[10];
-    return { cases: cases({ ...c, lien }, NOMS_PAYS[l[1]] ?? l[1]) };
+    return { cases: cases({ ...c, lien }, nomDuPays(l[1])) };
   });
 }
 
@@ -140,7 +139,7 @@ export async function liens_page(ctx, relire) {
   const s = await ctx.appeler("liens", { business: ctx.business });
   const choisir = (cle) => (v) => { choix[cle] = v === "tous" ? null : v; rendu.calme = true; relire(); };
   const sections = segmente(SECTIONS.map(([id, libelle]) => ({ id, libelle })), choix.section, (v) => { choix.section = v; rendu.calme = true; relire(); });
-  const pays = segmente(PAYS.map(([id, libelle]) => ({ id: id ?? "tous", libelle })), choix.pays ?? "tous", choisir("pays"));
+  const pays = segmente(boutonsPays((s?.lignes ?? []).map((l) => l[1])).map(([id, libelle]) => ({ id: id ?? "tous", libelle })), choix.pays ?? "tous", choisir("pays"));
   const heure = s?.calcule ? new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   const lignes = s?.lignes ?? [];
   const tableau = await tableau_comptes(ctx, relire, s);

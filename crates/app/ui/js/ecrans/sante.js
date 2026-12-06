@@ -3,6 +3,8 @@
 
 import { h, panneau, rangee, segmente, grilleKpi, kpi, pastille, point, vide, legende, boutonRelancer } from "../composants.js";
 import * as F from "../format.js";
+import { enBref } from "../composants.js";
+import { brefSante } from "./en_bref.js";
 
 const v = (nom) => `var(--${nom})`;
 const FORMATS = { entier: F.entier, euros: F.euros };
@@ -225,6 +227,7 @@ async function dessiner(racine, ctx) {
   const redessiner = () => dessiner(racine, ctx);
   ctx.page.sousTitre(d.sousTitre);
   racine.replaceChildren(
+    enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)),
     grilleKpi(
       ...d.kpis.filter((k) => k.valeur != null).map((k) =>
         kpi({ titre: k.titre, valeur: k.valeur, format: FORMATS[k.format], delta: k.delta, ton: k.ton, serie: k.serie, cle: "sante." + k.titre }),

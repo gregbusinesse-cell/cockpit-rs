@@ -3,6 +3,8 @@
 // d'une vidéo montre sa carte, le clic ouvre sa fiche (veille/fiche.js). « Demander à Claude » lance `demander_veille` ;
 // la dernière demande a sa pilule au bout des mots-clés, qui ouvre ses vidéos retenues.
 
+import { brefVeille } from "./en_bref.js";
+import { enBref } from "../composants.js";
 import { enTetePanneau, h, icone, pilule, rendu, segmente, surtitre, vide } from "../composants.js";
 import { bouton, caseVideo, choixBusiness, menuContextuel, popover, remplacer } from "./videos/commun.js";
 import { ouvrirFiche, recalerCarte, survolCarte } from "./veille/fiche.js";
@@ -255,7 +257,7 @@ const ecran = {
     if (!d.demande) etat.vue = "grille";
     const panneau = etat.vue === "demande" ? panneauDemande(d, ctx) : panneauVeille(d, ctx);
     panneau.classList.add("remplit");
-    remplacer(racine, rangeeMots(d, ctx), panneau);
+    remplacer(racine, enBref(brefVeille(d)), rangeeMots(d, ctx), panneau);
     recalerCarte();
   },
 };

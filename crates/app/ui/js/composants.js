@@ -229,6 +229,12 @@ export function panneau({ titre, accessoire, classe } = {}, ...enfants) {
   return h("section", { class: "panneau verre" + (classe ? " " + classe : "") }, titre != null && enTetePanneau(titre, accessoire), enfants);
 }
 
+/** « En bref » : les trois chiffres qui comptent, en gros, en haut d'un écran. `items` = [titre, valeur, aide]. */
+export function enBref(items) {
+  return h("div", { class: "en-bref" }, items.map(([titre, valeur, aide]) =>
+    h("div", { class: "bref-case verre" }, h("span", { class: "titre" }, titre), h("span", { class: "valeur" }, valeur), aide && h("span", { class: "aide" }, aide))));
+}
+
 export function bloc(...enfants) {
   return h("div", { class: "bloc verre" }, enfants);
 }

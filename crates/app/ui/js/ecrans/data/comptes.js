@@ -45,3 +45,7 @@ export function agreger(rows, periode) {
     .map((c) => ({ ...c, plateformes: [...c.plateformes.values()].sort((a, b) => b.installs - a.installs || b.clics - a.clics) }));
   return { lignes, total };
 }
+
+// [vert à partir de, orange à partir de] pour chaque marche d'un lien de bio ; en dessous : rouge.
+export const SEUILS = { installs: [0.3, 0.1], essais: [0.1, 0.04], payants: [0.4, 0.2] };
+export const tonConversion = (part, [vert, orange]) => (part >= vert ? "ok" : part >= orange ? "moyen" : "mauvais");

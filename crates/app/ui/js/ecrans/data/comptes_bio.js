@@ -4,15 +4,16 @@
 
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, dec, tableArbre, tri, note, MINIMUM } from "./nouveau.js";
-import { agreger, PERIODES } from "./comptes.js";
+import { agreger, PERIODES, SEUILS, tonConversion } from "./comptes.js";
 
 const choix = { periode: 0 };
 
 /** « 12 (34 %) » : le nombre, puis sa part de l'étape d'avant ; grisé sous MINIMUM d'étape d'avant. */
-export function etape(n, base) {
+export function etape(n, base, seuils) {
   if (!base) return tri(n ? h("span", null, nb(n)) : h("small", { class: "nd-peu" }, "0"), n);
   const peu = base < MINIMUM;
-  return tri(h("span", { class: peu ? "nd-peu" : null, title: peu ? `Peu de données : ${nb(base)} à l'étape d'avant` : null },
+  const ton = peu || !seuils ? null : tonConversion(n / base, seuils);
+  return tri(h("span", { class: peu ? "nd-peu" : ton && `ton-${ton}-texte`, title: peu ? `Peu de données : ${nb(base)} à l'étape d'avant` : null },
     nb(n), h("small", null, ` ${dec((100 * n) / base, 0)} %`)), n);
 }
 
@@ -21,7 +22,7 @@ export async function tableau_comptes(ctx, relire, s) {
   const donnees = s ?? (await ctx.appeler("liens", { business: ctx.business }));
   const rows = donnees?.comptes;
   const { lignes, total } = agreger(rows, choix.periode);
-  const cases = (c, nom) => [nom, tri(h("span", null, nb(c.clics)), c.clics), etape(c.installs, c.clics), etape(c.essais, c.installs), etape(c.payants, c.essais)];
+  const cases = (c, nom) => [nom, tri(h("span", null, nb(c.clics)), c.clics), etape(c.installs, c.clics, SEUILS.installs), etape(c.essais, c.installs, SEUILS.essais), etape(c.payants, c.essais, SEUILS.payants)];
   const liste = [...lignes.map((c) => ({ cases: cases(c, c.libelle), enfants: c.plateformes.map((p) => ({ cases: cases(p, p.nom) })) })),
     { cases: cases(total, h("b", null, "Total")) }];
   const periodes = segmente(PERIODES.map(([id, libelle]) => ({ id: String(id), libelle })), String(choix.periode),
@@ -29,7 +30,7 @@ export async function tableau_comptes(ctx, relire, s) {
   return [
     h("div", { class: "nd-filtres" }, periodes),
     tableArbre("Comptes de bio", ["Compte", "Clics", "Installs", "Essais", "Convertis"], liste,
-      "chaque pourcentage compte l'étape d'avant (installs sur clics, essais sur installs, convertis sur essais) ; un compte se déplie par plateforme ; JN = les N derniers jours, Tout = depuis le premier lien"),
+      "chaque pourcentage compte l'étape d'avant (installs sur clics, essais sur installs, convertis sur essais) ; un compte se déplie par plateforme ; JN = les N derniers jours, Tout = depuis le premier lien ; vert = bon, orange = moyen, rouge = faible"),
     !rows?.length && note("Pas encore de chiffres par compte : ils arrivent après la mise à jour v14 du serveur et le prochain calcul (toutes les heures)."),
   ].filter(Boolean);
 }

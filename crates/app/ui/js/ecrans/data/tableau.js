@@ -8,7 +8,8 @@
 // Les nombres se comparent comme des nombres, jamais comme du texte ; une case sans valeur reste en bas.
 // Le tri et les lignes dépliées sont gardés par titre de tableau : un rendu qui se refait ne les perd pas.
 
-import { h, bloc, enTetePanneau } from "../../composants.js";
+import { h, bloc, enTetePanneau, segmente } from "../../composants.js";
+import { colonnesChiffrees, barresDe } from "./graphique.js";
 
 const tris = new Map(); // titre -> { col, sens }  (sens : 1 croissant, -1 décroissant)
 const ouverts = new Map(); // titre -> Set des chemins dépliés
@@ -96,6 +97,41 @@ function construire(titre, colonnes, noeuds, grille, accessoires) {
   accessoires.querySelectorAll("button").forEach((b) => { b.hidden = !hierarchie; });
 }
 
+const vues = new Map(); // titre -> { mode: "stats" | "graphiques", col }
+let vueGlobale = "stats";
+
+/** Le bouton du haut de Data : tous les tableaux en « Stats » ou en « Graphiques ». */
+export function choisirVue(mode) {
+  vueGlobale = mode;
+  vues.clear();
+}
+export const vueChoisie = () => vueGlobale;
+
+/** Les lignes d'un tableau lues comme données : nom, valeur de tri de chaque case, texte affiché. */
+const lignesDe = (noeuds) => noeuds.map((n) => ({
+  nom: String(n.cases[0]?.textContent ?? n.cases[0] ?? ""),
+  valeurs: n.cases.map((c) => valeurTri(c)),
+  textes: n.cases.map((c) => (c instanceof Node ? c.textContent : String(c ?? ""))),
+}));
+
+function dessinerBarres(titre, colonnes, noeuds, zone) {
+  const lignes = lignesDe(noeuds);
+  const possibles = colonnesChiffrees(colonnes, lignes);
+  if (!possibles.length) return false;
+  const etat = vues.get(titre) ?? { mode: "graphiques" };
+  const col = possibles.includes(etat.col) ? etat.col : possibles[0];
+  const choix = possibles.length > 1 && segmente(possibles.map((i) => ({ id: String(i), libelle: colonnes[i] })), String(col), (v) => {
+    vues.set(titre, { mode: "graphiques", col: Number(v) });
+    dessinerBarres(titre, colonnes, noeuds, zone);
+  });
+  zone.replaceChildren(...[choix && h("div", { class: "nd-filtres" }, choix), h("div", { class: "nd-graphe nd-gros" }, barresDe(lignes, col).map((b) => [
+    h("span", { class: "nd-nom", title: b.nom }, b.nom),
+    h("span", { class: "nd-piste", title: `${b.nom} : ${b.texte}` }, h("i", { style: { "--part": b.part } })),
+    h("span", { class: "nd-valeur", title: `${b.nom} : ${b.texte}` }, h("b", null, b.texte)),
+  ])), lignes.length > 20 && h("div", { class: "nd-note" }, "Les 20 plus grands ; toute la liste est dans Stats.")].filter(Boolean));
+  return true;
+}
+
 function fabrique(titre, colonnes, noeuds, note) {
   if (!noeuds.length) return null;
   const grille = h("div", { class: "nd-table", style: { "--nd-colonnes": `minmax(0, 2fr) repeat(${colonnes.length - 1}, minmax(0, 1fr))` } });
@@ -108,8 +144,26 @@ function fabrique(titre, colonnes, noeuds, note) {
     h("button", { class: "nd-lien", onclick: () => regler(true) }, "Tout déplier"),
     h("button", { class: "nd-lien", onclick: () => regler(false) }, "Tout replier"));
   construire(titre, colonnes, noeuds, grille, accessoires);
-  const b = bloc(enTetePanneau(titre, note && h("span", { class: "accessoire-texte" }, note), accessoires), grille);
+  const zone = h("div", { class: "nd-zone" });
+  const montrer = (mode) => {
+    if (mode === "graphiques" && dessinerBarres(titre, colonnes, noeuds, zone)) {
+      grille.replaceWith(zone);
+      accessoires.hidden = true;
+    } else {
+      zone.replaceWith(grille);
+      accessoires.hidden = false;
+    }
+  };
+  const mode = vues.get(titre)?.mode ?? vueGlobale;
+  const bascule = colonnesChiffrees(colonnes, lignesDe(noeuds)).length
+    ? h("span", { class: "nd-vue" }, segmente([{ id: "stats", libelle: "Stats" }, { id: "graphiques", libelle: "Graphiques" }], mode, (v) => {
+        vues.set(titre, { ...vues.get(titre), mode: v });
+        montrer(v);
+      }))
+    : null;
+  const b = bloc(...[enTetePanneau(titre, note && h("span", { class: "accessoire-texte" }, note), accessoires, bascule), grille]);
   b.classList.add("nd-bloc");
+  if (mode === "graphiques") montrer(mode);
   return b;
 }
 

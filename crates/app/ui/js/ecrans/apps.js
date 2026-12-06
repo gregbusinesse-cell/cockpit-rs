@@ -2,6 +2,8 @@
 // et tous les classements de l'app choisie ; l'ajout et l'arrêt du suivi. Tout arrive formaté de la commande `apps` ;
 // le champ d'ajout est gardé d'un rafraîchissement à l'autre.
 
+import { brefApps } from "./en_bref.js";
+import { enBref } from "../composants.js";
 import { trace, plusProche, texteBulle, rangActuel } from "./courbe_rang.js";
 import { h, s, panneau, rangee, segmente, pastille, vide } from "../composants.js";
 
@@ -201,6 +203,7 @@ async function rendre(racine, ctx) {
       ),
     );
     racine.replaceChildren(
+      enBref(brefApps(d)),
       panneau({ titre: "Top 200", accessoire: choix }, d.lu ? table(d, vue.ctx, choisir) : vide("La source Classements n'a encore rien lu."), ajout),
       d.courbe && rangee([2, 1], [panneauCourbe(d, dessiner), panneauDetail(d, vue)]),
     );

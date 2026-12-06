@@ -12,6 +12,7 @@ import { segments } from "./data/segments.js";
 import { suivi } from "./data/suivi.js";
 import { liens_page } from "./data/liens.js";
 import { tableauArgent } from "./data/argent.js";
+import { choisirVue, vueChoisie } from "./data/tableau.js";
 
 let dernier = null;
 let onglet = "segments";
@@ -33,30 +34,36 @@ function choisirOnglet(id) {
 async function rendre(racine, ctx) {
   dernier = { racine, ctx };
   const onglets = () => segmente(ONGLETS, onglet, choisirOnglet);
+  // « Stats » = les tableaux, « Graphiques » = les mêmes en barres ; chaque tableau a aussi son propre bouton.
+  const vues = () => segmente([{ id: "stats", libelle: "Stats" }, { id: "graphiques", libelle: "Graphiques" }], vueChoisie(), (v) => {
+    choisirVue(v);
+    rendu.calme = true;
+    rendre(racine, ctx);
+  });
   if (onglet === "segments") {
     ctx.page.sousTitre("Global, par pays, puis par segment");
-    ctx.page.outils(onglets());
+    ctx.page.outils(onglets(), vues());
     const contenu = await segments(ctx, () => rendre(racine, ctx));
     if (onglet === "segments") racine.replaceChildren(...contenu);
     return;
   }
   if (onglet === "suivi") {
     ctx.page.sousTitre("Tout ce que l'app sait mesurer, même à zéro");
-    ctx.page.outils(onglets());
+    ctx.page.outils(onglets(), vues());
     const contenu = await suivi(ctx, () => rendre(racine, ctx));
     if (onglet === "suivi") racine.replaceChildren(...contenu);
     return;
   }
   if (onglet === "liens") {
     ctx.page.sousTitre("D'où viennent les gens : liens de bio, de story et comptes UGC");
-    ctx.page.outils(onglets());
+    ctx.page.outils(onglets(), vues());
     const contenu = await liens_page(ctx, () => rendre(racine, ctx));
     if (onglet === "liens") racine.replaceChildren(...contenu);
     return;
   }
   if (onglet === "nouveau") {
     ctx.page.sousTitre("Ce que l'app mesure dans Supabase");
-    ctx.page.outils(onglets());
+    ctx.page.outils(onglets(), vues());
     const contenu = await nouveau(ctx, () => rendre(racine, ctx));
     if (onglet === "nouveau") racine.replaceChildren(...contenu);
     return;
@@ -68,7 +75,8 @@ async function rendre(racine, ctx) {
   ctx.page.sousTitre(vue.sousTitre);
   ctx.page.outils(
     onglets(),
-    choixPays(ctx, vue.pays),
+    vues(),
+    choixPays(ctx, vue.pays, vue.paysVus),
     choixBoutique(ctx, vue.boutique),
     segmente(vue.periodes, vue.periode, (p) => choisir(p, null)),
   );

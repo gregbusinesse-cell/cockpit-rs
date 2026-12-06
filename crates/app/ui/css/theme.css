@@ -8,8 +8,8 @@
   --carte: #0C0C0E;
   --releve: #17171A;
   --texte: #F5F5F4;
-  --secondaire: #A1A1A6;
-  --tertiaire: #66666C;
+  --secondaire: #C9C9CE;
+  --tertiaire: #9A9AA2;
   --accent: var(--texte);
   --succes: #4ADE80;
   --ambre: #FBBF24;
@@ -97,11 +97,11 @@
   --t-logo-mini: 12px;
   --t-logo: 16px;
   --t-logo-grand: 20px;
-  --t-bouton: 34px;
-  --t-segment: 30px;
-  --t-ligne-fil: 30px;
-  --t-ligne-video: 34px;
-  --t-ligne-tache: 38px;
+  --t-bouton: 38px;
+  --t-segment: 34px;
+  --t-ligne-fil: 34px;
+  --t-ligne-video: 38px;
+  --t-ligne-tache: 44px;
   --t-case-tache: 20px;
   --t-sparkline-l: 76px;
   --t-sparkline-h: 24px;
@@ -132,9 +132,9 @@
   --t-reglages-h: 640px;
   --t-vide: 60px;
   --t-legende: 8px;
-  --t-heure: 36px;
-  --t-heure-jour: 92px;
-  --t-tag: 50px;
+  --t-heure: 44px;
+  --t-heure-jour: 108px;
+  --t-tag: 60px;
   --t-marge-palette: 110px;
   --t-bouton-fenetre: 46px;
   --t-menu: 220px;
@@ -150,21 +150,21 @@
   --police: system-ui, -apple-system, "Segoe UI", sans-serif;
   --police-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   --f-titre: 600 30px/1.15 var(--police);
-  --f-h2: 600 15px/1.3 var(--police);
-  --f-kpi: 600 30px/1.1 var(--police);
-  --f-grand: 600 22px/1.2 var(--police);
+  --f-h2: 600 18px/1.3 var(--police);
+  --f-kpi: 700 36px/1.1 var(--police);
+  --f-grand: 600 24px/1.2 var(--police);
   --f-heros: 600 76px/1 var(--police);
   --f-marque: 600 18px/1 var(--police);
-  --f-corps: 400 13.5px/1.4 var(--police);
-  --f-corps-gras: 600 13.5px/1.4 var(--police);
-  --f-ligne: 500 13.5px/1.3 var(--police);
-  --f-label: 600 12.5px/1.3 var(--police);
-  --f-petit: 400 12px/1.35 var(--police);
-  --f-mini: 400 11.5px/1.3 var(--police);
-  --f-mini-gras: 600 11.5px/1.3 var(--police);
-  --f-surtitre: 500 11px/1.2 var(--police-mono);
-  --f-tag: 500 10.5px/1.2 var(--police-mono);
-  --f-axe: 400 10.5px/1.2 var(--police-mono);
+  --f-corps: 400 15px/1.4 var(--police);
+  --f-corps-gras: 600 15px/1.4 var(--police);
+  --f-ligne: 500 15px/1.3 var(--police);
+  --f-label: 600 14px/1.3 var(--police);
+  --f-petit: 400 14px/1.35 var(--police);
+  --f-mini: 400 13px/1.3 var(--police);
+  --f-mini-gras: 600 13px/1.3 var(--police);
+  --f-surtitre: 600 13px/1.2 var(--police-mono);
+  --f-tag: 500 12px/1.2 var(--police-mono);
+  --f-axe: 400 12.5px/1.2 var(--police-mono);
   --f-coche: 800 9px/1 var(--police);
   --f-lettre: 800 13.5px/1 var(--police);
   --f-fleche: 700 10px/1 var(--police);
@@ -222,8 +222,8 @@
   --t-champ-demande-h: 96px;
   --t-pilule-demande: 220px;
   --contour-choisi: 1.5px;
-  --t-nom-part: 112px;
-  --t-valeur-part: 40px;
+  --t-nom-part: 128px;
+  --t-valeur-part: 48px;
   --t-barre-part: 6px;
   --t-carte-survol: 300px;
   --t-barre-anatomie: 8px;
@@ -249,38 +249,38 @@
   --colonnes-sources: minmax(0, 1fr) 64px 104px 56px 64px 104px 96px;
   --colonnes-ia: minmax(0, 1fr) 72px 52px 56px 60px 72px;
   --colonnes-journal: 104px 136px 52px 60px minmax(0, 1fr);
-  --f-tete-tableau: 700 11.5px/1.3 var(--police);
+  --f-tete-tableau: 700 13px/1.3 var(--police);
   --t-bascule-l: 26px;
   --t-bascule-h: 15px;
-  --t-axe-y: 44px;
+  --t-axe-y: 52px;
 }
 
 /* SAV */
 :root {
-  --f-citation: italic 400 12px/1.35 var(--police);
+  --f-citation: italic 400 14px/1.35 var(--police);
   --inactif: .5;
 }
 
 /* Apps de potes */
 :root {
-  --t-colonne-pays: 96px;
+  --t-colonne-pays: 110px;
 }
 
 /* Accueil / Data : les mesures propres aux deux écrans, sans jeton commun en Swift */
 :root {
   --en-pause: .6;
   --t-objectif-jauge: 10px;
-  --t-ligne-table: 24px;
+  --t-ligne-table: 32px;
   --t-table-cohortes: 420px;
   --t-etape-barre: 8px;
-  --t-etape-nom: 130px;
-  --t-etape-nombre: 36px;
-  --t-etape-pourcent: 40px;
-  --t-etape-perte: 44px;
+  --t-etape-nom: 150px;
+  --t-etape-nombre: 44px;
+  --t-etape-pourcent: 48px;
+  --t-etape-perte: 52px;
   --t-arbre-barre: 6px;
-  --t-arbre-installs: 58px;
-  --t-arbre-taux: 86px;
-  --t-arbre-court: 48px;
+  --t-arbre-installs: 68px;
+  --t-arbre-taux: 100px;
+  --t-arbre-court: 56px;
   --t-arbre-ecarter: 28px;
   --colonnes-dimensions: 8;
   --t-heros-axe: 52px;

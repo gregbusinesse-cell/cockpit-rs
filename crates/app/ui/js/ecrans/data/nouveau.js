@@ -3,6 +3,9 @@
 
 import { h, kpi, grilleKpi, bloc, enTetePanneau, segmente, courbe, legende, rendu } from "../../composants.js";
 import { table, tableArbre, tri } from "./tableau.js";
+import { tonPassage } from "./parcours.js";
+import { brefNouveau } from "../en_bref.js";
+import { enBref } from "../../composants.js";
 
 // les tableaux (colonnes triables, lignes dépliables) vivent dans tableau.js ; les écrans de Data les prennent ici
 export { table, tableArbre, tri };
@@ -32,6 +35,12 @@ function taux(n, base) {
   const peu = base < MINIMUM;
   return tri(h("span", { class: peu ? "nd-peu" : null, title: peu ? "Trop peu de données pour conclure" : null },
     h("b", null, dec((100 * n) / base) + " %"), h("small", null, ` ${nb(n)}/${nb(base)}${peu ? " · peu de données" : ""}`)), (100 * n) / base);
+}
+
+/** Colore une case (vert, orange, rouge) ; « neutre » la laisse telle quelle. */
+function teinter(el, ton) {
+  if (el && ton !== "neutre") el.classList.add(`ton-${ton}-texte`);
+  return el;
 }
 
 /** Une barre proportionnelle derrière un nombre. */
@@ -107,14 +116,16 @@ const part = (n, base) => (base ? dec((100 * n) / base) + " %" : "");
 export function barresH(titre, lignes, note_) {
   if (!lignes.length) return null;
   const max = Math.max(...lignes.map((l) => l[1]), 1e-9);
-  return bloc(
+  const b = bloc(
     enTetePanneau(titre, note_ && h("span", { class: "accessoire-texte" }, note_)),
-    h("div", { class: "nd-graphe" }, lignes.map(([nom, v, valeur, detail, peu]) => [
+    h("div", { class: "nd-graphe nd-gros" }, lignes.map(([nom, v, valeur, detail, peu]) => [
       h("span", { class: "nd-nom", title: nom }, nom),
       h("span", { class: peu ? "nd-piste peu" : "nd-piste" }, h("i", { style: { "--part": v / max } })),
       h("span", { class: peu ? "nd-valeur peu" : "nd-valeur" }, h("b", null, valeur), h("small", null, detail + (peu ? " · trop peu de données" : ""))),
     ])),
   );
+  b.classList.add("nd-bloc");
+  return b;
 }
 
 /** Des courbes jour par jour tirées des cumuls ; series : [[clé, nom, couleur]]. */
@@ -288,7 +299,7 @@ function onboarding(t, d) {
       l.map(([sous, e], k) => {
         const [rang, id] = sous.split("|");
         const avant = k ? l[k - 1][1].n : null;
-        const perdus = avant == null ? "" : avant - e.n > 0 ? taux(avant - e.n, avant) : "aucun";
+        const perdus = avant == null ? "" : avant - e.n > 0 ? teinter(taux(avant - e.n, avant), tonPassage(e.n / avant, avant)) : "aucun";
         return [`${+rang}. ${ECRANS_OB[id] ?? lisible(id)}`, barre(e.n, max), perdus, e.suivis ? duree(e.s / e.suivis) : ""];
       }), "écran par écran, installs de la période");
   };
@@ -619,6 +630,8 @@ export async function nouveau(ctx, relire) {
   const contenu = sansApp ? [tropPeu("L'app n'a envoyé aucune mesure sur cette période et cette plateforme.")]
     : RENDUS[section](t, lire(t), vue) ?? [];
   const tete = installs > 0 && installs < MINIMUM ? tropPeu(`${nb(installs)} installs seulement dans cette vue : les taux ci-dessous ne permettent pas de conclure.`) : null;
+  const v = lire(t).v;
+  const bref = sansApp ? null : enBref(brefNouveau({ installs: v("tous", "installs"), essais: v("tous", "essai"), payants: v("tous", "payant") }));
   rafraichirLaPage(barreFiltres, relire);
-  return [barreFiltres, enDirect(ctx), entete, stores, tete, contenu].flat(Infinity).filter(Boolean);
+  return [barreFiltres, bref, enDirect(ctx), entete, stores, tete, contenu].flat(Infinity).filter(Boolean);
 }

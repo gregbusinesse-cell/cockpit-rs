@@ -3,6 +3,8 @@
 // variables de theme.css. La page est construite une fois : un rafraîchissement remplace les listes, jamais le champ
 // de réponse ni celui d'ajout.
 
+import { brefSav } from "./en_bref.js";
+import { enBref } from "../composants.js";
 import { h, panneau, rangee, segmente, pastille, point, vide, pilule, caseRonde, boutonRelancer } from "../composants.js";
 
 const v = (nom) => `var(--${nom})`;
@@ -364,18 +366,23 @@ async function rendre(racine, ctx) {
     ajout.maj();
   };
 
+  const bref = h("div", { class: "bref-sav" });
+
   async function charger() {
     const d = await vue.ctx.appeler("sav", { business: vue.ctx.business, fil: local.fil, traites: local.traites });
     vue.d = d;
+    bref.replaceChildren(enBref(brefSav(d)));
     vue.ctx.page.sousTitre(d.sousTitre);
     vue.ctx.page.outils(outils(d, vue.ctx));
     vue.maj();
   }
 
+  racine.replaceChildren(bref);
   await charger();
   const bas = rangee([3, 2], [panneau({ titre: "Retours", accessoire: segments }, retoursCorps), groupes]);
   bas.classList.add("haut");
   racine.replaceChildren(
+    bref,
     rangee(
       [2, 3],
       [

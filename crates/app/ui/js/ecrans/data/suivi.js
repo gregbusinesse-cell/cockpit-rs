@@ -4,6 +4,8 @@
 
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, lisible, table, tri, cartes, note, ECRANS_OB } from "./nouveau.js";
+import { brefSuivi } from "../en_bref.js";
+import { enBref } from "../../composants.js";
 
 const RIEN = "0, pas encore de données";
 const choix = { section: "onboarding" };
@@ -141,6 +143,7 @@ export async function suivi(ctx, relire) {
   const heure = s?.calcule ? new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   return [
     h("div", { class: "nd-filtres" }, sections),
+    enBref(brefSuivi((e) => index(s ?? {}).de(e))),
     note(heure
       ? `Sept derniers jours, appareils de l'équipe retirés. Recalculé toutes les heures sur le serveur ; dernier calcul le ${heure}. Sur l'onboarding, une case de moins de 5 appareils est masquée.`
       : "Les comptes ne sont pas encore calculés sur le serveur : tout s'affiche à zéro."),

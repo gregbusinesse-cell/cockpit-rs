@@ -1653,6 +1653,15 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-valeur.ton-ok b { color: var(--succes); }
 .nd-valeur.ton-moyen b { color: var(--ambre); }
 .nd-valeur.ton-mauvais b { color: var(--danger); }
+.en-bref { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-l); flex: none; }
+.en-bref .bref-case { display: flex; flex-direction: column; gap: var(--e-s); padding: var(--e-l) var(--e-xl); }
+.en-bref .titre { font: var(--f-corps-gras); color: var(--texte); }
+.en-bref .valeur { font: var(--f-kpi); color: var(--texte); }
+.en-bref .aide { font: var(--f-petit); color: var(--secondaire); }
+.ton-ok-texte { color: var(--succes); }
+.ton-moyen-texte { color: var(--ambre); }
+.ton-mauvais-texte { color: var(--danger); }
+.nd-vue { display: inline-flex; gap: var(--e-s); }
 .nd-axe { display: flex; justify-content: space-between; font: var(--f-mini); color: var(--tertiaire); }
 .nd-limite { font: var(--f-petit); color: var(--ambre); border: var(--filet) solid var(--blanc-bord-fort); border-radius: var(--r-bloc); padding: var(--e-xl) var(--e-xxl); }
 .nd-peu-bloc { display: flex; flex-wrap: wrap; gap: var(--e-m); font: var(--f-petit); color: var(--secondaire); border: var(--filet) dashed var(--blanc-bord-fort); border-radius: var(--r-bloc); padding: var(--e-xl) var(--e-xxl); }
@@ -1670,8 +1679,8 @@ button.etape:hover { background: var(--blanc-survol); }
 
 /* Tableaux de Data : colonnes triables, lignes dépliables, titres nets */
 .nd-bloc .entete-panneau { align-items: baseline; padding-bottom: var(--e-m); }
-.nd-bloc .entete-panneau .surtitre { font: var(--f-label); color: var(--texte); letter-spacing: .04em; }
-.nd-bloc .accessoire-texte { font: var(--f-mini); color: var(--tertiaire); }
+.nd-bloc .entete-panneau .surtitre { font: var(--f-h2); color: var(--texte); }
+.nd-bloc .accessoire-texte { font: var(--f-petit); color: var(--secondaire); }
 .nd-table { gap: 0; }
 .nd-table > span, .nd-table > .nd-ligne > span { padding: 0 var(--e-m); }
 .nd-ligne { display: contents; }
@@ -1680,7 +1689,7 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-table > .nd-ligne > span:first-child { border-top-left-radius: var(--r-barre); border-bottom-left-radius: var(--r-barre); }
 .nd-table > .nd-ligne > span:last-child { border-top-right-radius: var(--r-barre); border-bottom-right-radius: var(--r-barre); }
 .nd-ligne.parent > span { font-weight: 600; }
-.nd-ligne.enfant > span { color: var(--secondaire); font: var(--f-mini); }
+.nd-ligne.enfant > span { color: var(--secondaire); font: var(--f-petit); }
 .nd-ligne.enfant > span.nd-g { padding-left: calc(var(--prof) * var(--e-panneau) + var(--e-xxl)); }
 .nd-table > .entete-table { padding-bottom: var(--e-m); border-bottom: var(--filet) solid var(--blanc-bord-fort); margin-bottom: var(--e-s); }
 .entete-tri { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: var(--e-s); color: inherit; font: var(--f-mini-gras); text-align: right; }
@@ -1689,12 +1698,21 @@ button.etape:hover { background: var(--blanc-survol); }
 .entete-tri .fleche { font-style: normal; font-size: 8px; opacity: 0; transition: opacity var(--duree-survol); }
 .entete-tri:hover .fleche { opacity: .35; }
 .entete-table.trie .entete-tri .fleche { opacity: 1; }
-.bascule { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: var(--e-s); color: var(--secondaire); font-size: 10px; transition: transform var(--duree-survol); flex: none; }
-.bascule.ouvert { transform: rotate(90deg); }
-.bascule:hover { color: var(--texte); }
-.bascule.vide { cursor: default; }
-.bascule.vide::before { content: none; }
+.nd-table .bascule { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: var(--e-s); color: var(--secondaire); font-size: 10px; transition: transform var(--duree-survol); flex: none; }
+.nd-table .bascule.ouvert { transform: rotate(90deg); }
+.nd-table .bascule:hover { color: var(--texte); }
+.nd-table .bascule.vide { cursor: default; }
+.nd-table .bascule.vide::before { content: none; }
 .nd-outils { display: inline-flex; gap: var(--e-xl); }
 .nd-lien { all: unset; cursor: pointer; font: var(--f-mini); color: var(--secondaire); }
 .nd-lien:hover { color: var(--texte); text-decoration: underline; }
 .nd-lien[hidden] { display: none; }
+
+/* Les tableaux de Data en gros : on lit le chiffre sans plisser les yeux. */
+.nd-table { font: var(--f-corps); font-variant-numeric: tabular-nums; color: var(--texte); }
+.nd-table > .nd-ligne > span.nd-g { font-weight: 600; }
+.nd-zone { display: flex; flex-direction: column; gap: var(--e-l); }
+.nd-vue .segmente button { font: var(--f-mini-gras); }
+.nd-bloc .entete-panneau { flex-wrap: wrap; row-gap: var(--e-s); }
+.nd-graphe { font: var(--f-corps); }
+.nd-note { font: var(--f-petit); }

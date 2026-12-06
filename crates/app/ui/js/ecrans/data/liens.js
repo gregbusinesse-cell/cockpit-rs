@@ -6,6 +6,9 @@
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, dec, tableArbre, table, tri, cartes, note, MINIMUM } from "./nouveau.js";
 import { cartes_attribution } from "./attribution.js";
+import { agreger } from "./comptes.js";
+import { brefLiens } from "../en_bref.js";
+import { enBref } from "../../composants.js";
 import { tableau_comptes, etape } from "./comptes_bio.js";
 
 const PREFIXE_UGC = "ugc-";
@@ -142,6 +145,7 @@ export async function liens_page(ctx, relire) {
   const lignes = s?.lignes ?? [];
   const tableau = await tableau_comptes(ctx, relire, s);
   return [
+    enBref(brefLiens(agreger(s?.comptes, 0).total)),
     tableau,
     h("div", { class: "nd-filtres" }, sections, pays),
     note(heure

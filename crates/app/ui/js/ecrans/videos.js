@@ -1,6 +1,8 @@
 // Vidéos : les comptes suivis et leurs vidéos, la grille ou le tableau, et le détail de la vidéo choisie.
 // Tout se lit par la commande `videos` (src/ecrans/videos.rs) ; ce module n'affiche que ce qu'elle rend.
 
+import { brefVideos } from "./en_bref.js";
+import { enBref } from "../composants.js";
 import { barres, bloc, chiffre, couleurTon, courbe, enTetePanneau, h, logoPlateforme, miniature, pastille, rangee, rendu, segmente, sparkline, vide } from "../composants.js";
 import * as F from "../format.js";
 import { tableau_comptes } from "./data/comptes_bio.js";
@@ -297,7 +299,7 @@ const ecran = {
     ctx.page.sousTitre(d.sousTitre);
     // le tableau des comptes de bio (Clics, Installs, Essais, Convertis) ; sa panne ne doit jamais bloquer l'écran
     const bio = await tableau_comptes(ctx, () => ecran.rendre(racine, { ...dernier.ctx, rafraichi: true })).catch(() => []);
-    remplacer(racine, rangeeComptes(d, ctx), h("div", { class: "comptes-bio" }, bio), rangee([2, 1], [panneauVideos(d), detail(d, ctx)], { meneur: 1 }));
+    remplacer(racine, enBref(brefVideos(d)), rangeeComptes(d, ctx), h("div", { class: "comptes-bio" }, bio), rangee([2, 1], [panneauVideos(d), detail(d, ctx)], { meneur: 1 }));
   },
 };
 

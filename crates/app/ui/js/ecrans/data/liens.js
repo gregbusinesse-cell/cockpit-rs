@@ -6,9 +6,10 @@
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, dec, tableArbre, table, tri, cartes, note, MINIMUM } from "./nouveau.js";
 import { cartes_attribution } from "./attribution.js";
+import { agreger, PERIODES } from "./comptes.js";
 
 const PREFIXE_UGC = "ugc-";
-const choix = { section: "liens", pays: null };
+const choix = { section: "liens", pays: null, periode: 0 };
 const SECTIONS = [["liens", "Tous les liens"], ["ugc", "Comptes UGC"]];
 const PAYS = [[null, "Tous"], ["FR", "France"], ["US", "États-Unis"], ["autres", "Autres"]];
 const CONNUS = ["FR", "US"];
@@ -137,6 +138,19 @@ function ugc(lignes) {
   ];
 }
 
+/** Le tableau « Comptes de bio » : une ligne par compte, plateformes dépliables, ligne Total ; toujours affiché, même à zéro. */
+function comptes(rows) {
+  const { lignes, total } = agreger(rows, choix.periode);
+  const cases = (c, nom) => [nom, tri(h("span", null, nb(c.clics)), c.clics), etape(c.installs, c.clics), etape(c.essais, c.installs), etape(c.payants, c.essais)];
+  const liste = [...lignes.map((c) => ({ cases: cases(c, c.libelle), enfants: c.plateformes.map((p) => ({ cases: cases(p, p.nom) })) })),
+    { cases: cases(total, h("b", null, "Total")) }];
+  return [
+    tableArbre("Comptes de bio", ["Compte", "Clics", "Installs", "Essais", "Convertis"], liste,
+      "chaque pourcentage compte l'étape d'avant (installs sur clics, essais sur installs, convertis sur essais) ; un compte se déplie par plateforme ; la période filtre tout le tableau"),
+    !rows?.length && note("Pas encore de chiffres par compte : ils arrivent après la mise à jour v14 du serveur et le prochain calcul (toutes les heures)."),
+  ];
+}
+
 const RENDUS = { liens, ugc };
 
 /** La page Liens. `relire` la redessine après un choix. */
@@ -147,7 +161,10 @@ export async function liens_page(ctx, relire) {
   const pays = segmente(PAYS.map(([id, libelle]) => ({ id: id ?? "tous", libelle })), choix.pays ?? "tous", choisir("pays"));
   const heure = s?.calcule ? new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   const lignes = s?.lignes ?? [];
+  const periodes = segmente(PERIODES.map(([id, libelle]) => ({ id: String(id), libelle })), String(choix.periode), (v) => { choix.periode = Number(v); rendu.calme = true; relire(); });
   return [
+    h("div", { class: "nd-filtres" }, periodes),
+    comptes(s?.comptes),
     h("div", { class: "nd-filtres" }, sections, pays),
     note(heure
       ? `Depuis le premier lien, appareils de l'équipe et bots retirés. Recalculé toutes les heures sur le serveur ; dernier calcul le ${heure}. Des comptes seulement : aucune adresse IP ni identifiant.`

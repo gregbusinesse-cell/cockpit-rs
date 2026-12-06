@@ -105,3 +105,17 @@ Changer d'écran sans clavier : le réglage `ecran` puis une relance, `sqlite3 <
 `powershell -ExecutionPolicy Bypass -File publier.ps1` monte la version, compile, signe, commit et crée la release GitHub (`--meme-version` pour ne pas la monter). Le script fait `git add -A` : relire `git status` avant (dépôt public).
 
 Clé de signature des mises à jour : dossier `.cockpit-cles\updater\` du profil Windows (`cockpit.key`, `motdepasse.txt`), hors dépôt, à garder en copie en lieu sûr. La clé publique est dans `crates/app/tauri.conf.json`. Paire refaite le 5 déc. 2026, l'ancienne étant introuvable : un Cockpit installé avant (0.1.1) refusera la mise à jour, il faut lancer une fois le nouvel installeur sur chaque PC. Les données restent en place.
+
+## Cockpit sur Mac, mise à jour par « Actualiser » (`.github/workflows/mac.yml`)
+
+Windows ne compile pas pour Mac : un runner macOS de GitHub Actions le fait. Le workflow se déclenche tout seul quand `publier.ps1` publie la release (événement `release: published`), compile Apple Silicon (`aarch64`) et Intel (`x86_64`), signe les `.app.tar.gz` avec la même clé d'updater, puis ajoute `darwin-aarch64` et `darwin-x86_64` au `latest.json` de la même release. L'entrée `windows-x86_64` n'est pas touchée (le workflow refuse de publier si elle manque ou si les versions diffèrent). Durée : 15 à 25 minutes après la release ; Windows est déjà à jour pendant ce temps, le Mac suit.
+
+**Une seule fois, par Grégoire** : dépôt GitHub, Settings, Secrets and variables, Actions, New repository secret :
+- `TAURI_SIGNING_PRIVATE_KEY` : le contenu du fichier `%USERPROFILE%\.cockpit-cles\updater\cockpit.key` ;
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` : le contenu du fichier `%USERPROFILE%\.cockpit-cles\updater\motdepasse.txt`.
+
+La clé n'entre jamais dans le dépôt. Sans le premier secret, le workflow s'arrête avec un message clair.
+
+**Première installation d'Adam** (pas de signature Apple payante) : télécharger `Cockpit-mac-apple-silicon.dmg` (Mac M1 à M4) ou `Cockpit-mac-intel.dmg` depuis la dernière release, glisser Cockpit dans Applications, puis **clic droit sur Cockpit, Ouvrir, Ouvrir** (le double-clic est refusé la première fois). Si macOS dit « endommagé » : `xattr -cr /Applications/Cockpit.app` dans le Terminal. Ensuite « Actualiser » met à jour sans refaire cela.
+
+Relancer le Mac d'une release déjà publiée : onglet Actions, Cockpit Mac, Re-run. `Run workflow` avec le tag n'existe que si `mac.yml` est sur la branche par défaut du dépôt (`master`).

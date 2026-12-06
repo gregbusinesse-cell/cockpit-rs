@@ -5,6 +5,7 @@
 
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, dec, tableArbre, table, tri, cartes, note, MINIMUM } from "./nouveau.js";
+import { cartes_attribution } from "./attribution.js";
 
 const PREFIXE_UGC = "ugc-";
 const choix = { section: "liens", pays: null };
@@ -151,6 +152,7 @@ export async function liens_page(ctx, relire) {
     note(heure
       ? `Depuis le premier lien, appareils de l'équipe et bots retirés. Recalculé toutes les heures sur le serveur ; dernier calcul le ${heure}. Des comptes seulement : aucune adresse IP ni identifiant.`
       : "Les liens ne sont pas encore calculés sur le serveur."),
+    cartes(...cartes_attribution(s?.attribution)),
     lignes.length || choix.section === "ugc" ? RENDUS[choix.section](lignes) : note("Aucun lien n'a encore reçu de clic."),
   ].flat(Infinity).filter(Boolean);
 }

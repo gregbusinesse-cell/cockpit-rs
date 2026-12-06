@@ -9,6 +9,14 @@ const ROWS = [
   ["ines-insta", 0, 5, 1, 0, 0], ["direct", 0, 7, 0, 0, 0], ["ugc-lea", 0, 3, 2, 1, 0],
 ];
 
+test("périodes J1, J2, J3, J7, J30 et Tout", () => {
+  assert.deepEqual(PERIODES.map((p) => p[0]), [1, 2, 3, 7, 30, 0]);
+  assert.deepEqual(PERIODES.map((p) => p[1]), ["J1", "J2", "J3", "J7", "J30", "Tout"]);
+  const rows = [["noam-tiktok", 2, 9, 4, 1, 1], ["noam-tiktok", 3, 12, 6, 2, 1]];
+  assert.equal(agreger(rows, 2).lignes.find((c) => c.id === "noam").clics, 9);
+  assert.equal(agreger(rows, 3).total.installs, 6);
+});
+
 test("decouper : compte et plateforme au dernier tiret", () => {
   assert.deepEqual(decouper("brothers-tiktok"), { compte: "brothers", plateforme: "tiktok" });
   assert.deepEqual(decouper("direct"), { compte: "direct", plateforme: "" });

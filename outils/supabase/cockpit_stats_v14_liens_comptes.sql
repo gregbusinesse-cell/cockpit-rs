@@ -1,5 +1,5 @@
--- Cockpit v14, écran « Liens » : tableau par compte de bio et par période (Jour 1, 7, 30, Tout).
--- Ajoute au cache le bloc `comptes` : lignes [lien, periode, clics, installs, essais, payants], periode = 1, 7, 30 ou 0 (tout).
+-- Cockpit v14, écran « Liens » : tableau par compte de bio et par période (J1, J2, J3, J7, J30, Tout).
+-- Ajoute au cache le bloc `comptes` : lignes [lien, periode, clics, installs, essais, payants], periode = 1, 2, 3, 7, 30 ou 0 (tout).
 -- Clics humains de link_clicks datés par created_at ; installs, essais, payants = personnes dont la 1re attribution est dans la période.
 -- Le compte et la plateforme se lisent dans le lien (<compte>-<plateforme>) côté écran. Redéfinit liens_calculer() = v13 + `comptes` :
 -- les lignes de la v12 et le bloc `attribution` de la v13 ne changent pas. Retour : cockpit_stats_v14_liens_comptes_retour.sql.
@@ -14,7 +14,7 @@ begin
     select e.person_id,
       max(coalesce(e.props->>'link_source',
                    case when e.event = 'link_attributed' and coalesce(e.props->>'source', '') not in ('', 'none') then e.props->>'source' end)) lien,
-      max(nullif(upper(e.country), '')) pays_app, min(e.ts) vu
+      max(nullif(upper(e.country), '')) pays_app, min(e.at) vu
     from analytics.events e
     where (e.props->>'link_source' is not null
            or (e.event = 'link_attributed' and coalesce(e.props->>'source', '') not in ('', 'none')))
@@ -46,7 +46,7 @@ begin
     left join analytics.person_offer_outcomes o on o.person_id = p.person_id
     group by 1, 2
   ),
-  periodes (n) as (values (1), (7), (30), (0)),
+  periodes (n) as (values (1), (2), (3), (7), (30), (0)),
   comptes_inst as (
     -- par lien et par période (0 = tout) : installs = personnes vues pour la 1re fois dans la période
     select p.lien, d.n, count(*) installs, count(*) filter (where o.trial) essais, count(*) filter (where o.paid) payants

@@ -1,0 +1,35 @@
+// Le tableau « Comptes de bio » (Vidéos et Liens) : une ligne par compte, plateformes dépliables, ligne Total, et le sélecteur
+// J1, J2, J3, J7, J30, Tout qui filtre tout le tableau. Les chiffres viennent de la commande `liens` (bloc `comptes`, SQL v14),
+// calculés par comptes.js. Jamais de bloc vide : les comptes sont toujours là, à zéro s'il le faut.
+
+import { h, segmente, rendu } from "../../composants.js";
+import { nb, dec, tableArbre, tri, note, MINIMUM } from "./nouveau.js";
+import { agreger, PERIODES } from "./comptes.js";
+
+const choix = { periode: 0 };
+
+/** « 12 (34 %) » : le nombre, puis sa part de l'étape d'avant ; grisé sous MINIMUM d'étape d'avant. */
+export function etape(n, base) {
+  if (!base) return tri(n ? h("span", null, nb(n)) : h("small", { class: "nd-peu" }, "0"), n);
+  const peu = base < MINIMUM;
+  return tri(h("span", { class: peu ? "nd-peu" : null, title: peu ? `Peu de données : ${nb(base)} à l'étape d'avant` : null },
+    nb(n), h("small", null, ` ${dec((100 * n) / base, 0)} %`)), n);
+}
+
+/** Les nœuds du tableau. `s` = réponse de la commande `liens` si l'appelant l'a déjà ; `relire` redessine l'écran après un choix de période. */
+export async function tableau_comptes(ctx, relire, s) {
+  const donnees = s ?? (await ctx.appeler("liens", { business: ctx.business }));
+  const rows = donnees?.comptes;
+  const { lignes, total } = agreger(rows, choix.periode);
+  const cases = (c, nom) => [nom, tri(h("span", null, nb(c.clics)), c.clics), etape(c.installs, c.clics), etape(c.essais, c.installs), etape(c.payants, c.essais)];
+  const liste = [...lignes.map((c) => ({ cases: cases(c, c.libelle), enfants: c.plateformes.map((p) => ({ cases: cases(p, p.nom) })) })),
+    { cases: cases(total, h("b", null, "Total")) }];
+  const periodes = segmente(PERIODES.map(([id, libelle]) => ({ id: String(id), libelle })), String(choix.periode),
+    (v) => { choix.periode = Number(v); rendu.calme = true; relire(); });
+  return [
+    h("div", { class: "nd-filtres" }, periodes),
+    tableArbre("Comptes de bio", ["Compte", "Clics", "Installs", "Essais", "Convertis"], liste,
+      "chaque pourcentage compte l'étape d'avant (installs sur clics, essais sur installs, convertis sur essais) ; un compte se déplie par plateforme ; JN = les N derniers jours, Tout = depuis le premier lien"),
+    !rows?.length && note("Pas encore de chiffres par compte : ils arrivent après la mise à jour v14 du serveur et le prochain calcul (toutes les heures)."),
+  ].filter(Boolean);
+}

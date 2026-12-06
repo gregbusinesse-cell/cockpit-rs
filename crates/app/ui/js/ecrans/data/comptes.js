@@ -3,7 +3,7 @@
 // présents même à zéro, plus une ligne Total. Les lignes du serveur : [lien, periode, clics, installs, essais, payants],
 // lien = « <compte>-<plateforme> », periode = 1, 7, 30 ou 0 (tout).
 
-export const PERIODES = [[1, "Jour 1"], [7, "Jour 7"], [30, "Jour 30"], [0, "Tout"]];
+export const PERIODES = [[1, "J1"], [2, "J2"], [3, "J3"], [7, "J7"], [30, "J30"], [0, "Tout"]];
 
 export const COMPTES = [
   ["brothers", "Brothers Diet"], ["noam", "Noam"], ["adam", "Adam"], ["adam2", "Adam 2"], ["zestapps", "Zest Apps"],

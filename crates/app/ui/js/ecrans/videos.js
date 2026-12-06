@@ -3,6 +3,7 @@
 
 import { barres, bloc, chiffre, couleurTon, courbe, enTetePanneau, h, logoPlateforme, miniature, pastille, rangee, rendu, segmente, sparkline, vide } from "../composants.js";
 import * as F from "../format.js";
+import { tableau_comptes } from "./data/comptes_bio.js";
 import { bouton, caseVideo, choixBusiness, menuContextuel, popover, remplacer } from "./videos/commun.js";
 
 const TRIS = [
@@ -294,7 +295,9 @@ const ecran = {
     const d = await ctx.appeler("videos", { business: ctx.business, tri: etat.tri, plateforme: etat.plateforme, compte: etat.compte, choisie: etat.choisie });
     Object.assign(etat, { plateforme: d.plateforme, compte: d.compte });
     ctx.page.sousTitre(d.sousTitre);
-    remplacer(racine, rangeeComptes(d, ctx), rangee([2, 1], [panneauVideos(d), detail(d, ctx)], { meneur: 1 }));
+    // le tableau des comptes de bio (Clics, Installs, Essais, Convertis) ; sa panne ne doit jamais bloquer l'écran
+    const bio = await tableau_comptes(ctx, () => ecran.rendre(racine, { ...dernier.ctx, rafraichi: true })).catch(() => []);
+    remplacer(racine, rangeeComptes(d, ctx), h("div", { class: "comptes-bio" }, bio), rangee([2, 1], [panneauVideos(d), detail(d, ctx)], { meneur: 1 }));
   },
 };
 

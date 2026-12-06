@@ -6,10 +6,10 @@
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, dec, tableArbre, table, tri, cartes, note, MINIMUM } from "./nouveau.js";
 import { cartes_attribution } from "./attribution.js";
-import { agreger, PERIODES } from "./comptes.js";
+import { tableau_comptes, etape } from "./comptes_bio.js";
 
 const PREFIXE_UGC = "ugc-";
-const choix = { section: "liens", pays: null, periode: 0 };
+const choix = { section: "liens", pays: null };
 const SECTIONS = [["liens", "Tous les liens"], ["ugc", "Comptes UGC"]];
 const PAYS = [[null, "Tous"], ["FR", "France"], ["US", "États-Unis"], ["autres", "Autres"]];
 const CONNUS = ["FR", "US"];
@@ -33,14 +33,6 @@ function par_lien(lignes, pays = dansLePays) {
 }
 
 const somme = (liste, k) => liste.reduce((t, c) => t + c[k], 0);
-
-/** « 12 (34 %) » : le nombre, puis sa part de l'étape d'avant ; grisé sous MINIMUM d'étape d'avant. */
-function etape(n, base) {
-  if (!base) return tri(n ? h("span", null, nb(n)) : h("small", { class: "nd-peu" }, "0"), n);
-  const peu = base < MINIMUM;
-  return tri(h("span", { class: peu ? "nd-peu" : null, title: peu ? `Peu de données : ${nb(base)} à l'étape d'avant` : null },
-    nb(n), h("small", null, ` ${dec((100 * n) / base, 0)} %`)), n);
-}
 
 const jour = (iso) => (iso ? tri(h("span", null, new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })), Date.parse(iso)) : "");
 const nd = () => tri(h("small", { class: "nd-peu" }, "n.d."), null);
@@ -138,19 +130,6 @@ function ugc(lignes) {
   ];
 }
 
-/** Le tableau « Comptes de bio » : une ligne par compte, plateformes dépliables, ligne Total ; toujours affiché, même à zéro. */
-function comptes(rows) {
-  const { lignes, total } = agreger(rows, choix.periode);
-  const cases = (c, nom) => [nom, tri(h("span", null, nb(c.clics)), c.clics), etape(c.installs, c.clics), etape(c.essais, c.installs), etape(c.payants, c.essais)];
-  const liste = [...lignes.map((c) => ({ cases: cases(c, c.libelle), enfants: c.plateformes.map((p) => ({ cases: cases(p, p.nom) })) })),
-    { cases: cases(total, h("b", null, "Total")) }];
-  return [
-    tableArbre("Comptes de bio", ["Compte", "Clics", "Installs", "Essais", "Convertis"], liste,
-      "chaque pourcentage compte l'étape d'avant (installs sur clics, essais sur installs, convertis sur essais) ; un compte se déplie par plateforme ; la période filtre tout le tableau"),
-    !rows?.length && note("Pas encore de chiffres par compte : ils arrivent après la mise à jour v14 du serveur et le prochain calcul (toutes les heures)."),
-  ];
-}
-
 const RENDUS = { liens, ugc };
 
 /** La page Liens. `relire` la redessine après un choix. */
@@ -161,10 +140,9 @@ export async function liens_page(ctx, relire) {
   const pays = segmente(PAYS.map(([id, libelle]) => ({ id: id ?? "tous", libelle })), choix.pays ?? "tous", choisir("pays"));
   const heure = s?.calcule ? new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   const lignes = s?.lignes ?? [];
-  const periodes = segmente(PERIODES.map(([id, libelle]) => ({ id: String(id), libelle })), String(choix.periode), (v) => { choix.periode = Number(v); rendu.calme = true; relire(); });
+  const tableau = await tableau_comptes(ctx, relire, s);
   return [
-    h("div", { class: "nd-filtres" }, periodes),
-    comptes(s?.comptes),
+    tableau,
     h("div", { class: "nd-filtres" }, sections, pays),
     note(heure
       ? `Depuis le premier lien, appareils de l'équipe et bots retirés. Recalculé toutes les heures sur le serveur ; dernier calcul le ${heure}. Des comptes seulement : aucune adresse IP ni identifiant.`

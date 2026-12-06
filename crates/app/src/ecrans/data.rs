@@ -33,6 +33,7 @@ const COLONNES_RETOUR: [(&str, Jn); 4] = [("J1", Jn::J1), ("J7", Jn::J7), ("J14"
 pub struct VueData {
     sous_titre: String,
     boutique: Option<String>,
+    pays: Option<String>,
     periodes: Vec<Choix>,
     /// None quand un build remplace la période.
     periode: Option<Periode>,
@@ -71,6 +72,7 @@ struct Section {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Argent {
+    titre_achats: &'static str,
     section: Section,
     objectif: Option<Objectif>,
     mrr: Courbe,
@@ -226,14 +228,96 @@ static CACHE_NOUVEAU: std::sync::Mutex<Vec<(String, std::time::Instant, VueNouve
 /// « En direct » : ce qui se passe maintenant dans l'app. Rien n'est gardé ici, le serveur partage déjà le calcul.
 #[tauri::command]
 pub async fn direct(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde_json::Value> {
-    if etat.invite {
-        return equipe::direct(&etat.collecteur.http).await.map_err(texte);
+    let mut l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    l.boutique = None;
+    let mut v = if etat.invite {
+        equipe::direct(&etat.collecteur.http).await.map_err(texte)?
+    } else {
+        let b = l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned()
+            .ok_or("Ce business n'a pas d'adresse Supabase (Réglages, ou la graine : supabaseUrl).")?;
+        let ctx = etat.collecteur.contexte().map_err(texte)?;
+        supabase::direct(&b, &ctx).await.map_err(texte)?
+    };
+    // les ventes du jour en euros, celles relues en base : « En direct » ne les a qu'en dollars
+    if let Some(s) = l.ventes_du_jour().map_err(texte)? {
+        v["ventes_euros"] = serde_json::json!({"nombre": s.nombre, "detail": fmt::brut_rembourse(s.brut, s.rembourse)});
     }
+    Ok(v)
+}
+
+/// « Segments » : des totaux précalculés sur le serveur toutes les 30 minutes, gardés une minute ici.
+static CACHE_SEGMENTS: std::sync::Mutex<Option<(String, std::time::Instant, serde_json::Value)>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+pub async fn segments(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde_json::Value> {
     let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
     let b = l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned()
         .ok_or("Ce business n'a pas d'adresse Supabase (Réglages, ou la graine : supabaseUrl).")?;
-    let ctx = etat.collecteur.contexte().map_err(texte)?;
-    supabase::direct(&b, &ctx).await.map_err(texte)
+    if let Some(v) = CACHE_SEGMENTS.lock().ok().and_then(|c| {
+        c.as_ref().filter(|x| x.0 == b.id && x.1.elapsed() < GARDE_NOUVEAU).map(|x| x.2.clone())
+    }) {
+        return Ok(v);
+    }
+    let v = if etat.invite {
+        equipe::segments(&etat.collecteur.http).await.map_err(texte)?
+    } else {
+        let ctx = etat.collecteur.contexte().map_err(texte)?;
+        supabase::segments(&b, &ctx).await.map_err(texte)?
+    };
+    if let Ok(mut c) = CACHE_SEGMENTS.lock() {
+        *c = Some((b.id, std::time::Instant::now(), v.clone()));
+    }
+    Ok(v)
+}
+
+/// « Suivi » : les événements des 7 derniers jours, précalculés toutes les heures, gardés une minute ici.
+static CACHE_SUIVI: std::sync::Mutex<Option<(String, std::time::Instant, serde_json::Value)>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+pub async fn suivi(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde_json::Value> {
+    let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    let b = l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned()
+        .ok_or("Ce business n'a pas d'adresse Supabase (Réglages, ou la graine : supabaseUrl).")?;
+    if let Some(v) = CACHE_SUIVI.lock().ok().and_then(|c| {
+        c.as_ref().filter(|x| x.0 == b.id && x.1.elapsed() < GARDE_NOUVEAU).map(|x| x.2.clone())
+    }) {
+        return Ok(v);
+    }
+    let v = if etat.invite {
+        equipe::suivi(&etat.collecteur.http).await.map_err(texte)?
+    } else {
+        let ctx = etat.collecteur.contexte().map_err(texte)?;
+        supabase::suivi(&b, &ctx).await.map_err(texte)?
+    };
+    if let Ok(mut c) = CACHE_SUIVI.lock() {
+        *c = Some((b.id, std::time::Instant::now(), v.clone()));
+    }
+    Ok(v)
+}
+
+/// « Liens » : clics, installations et conversions par lien et par pays, précalculés toutes les heures.
+static CACHE_LIENS: std::sync::Mutex<Option<(String, std::time::Instant, serde_json::Value)>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+pub async fn liens(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde_json::Value> {
+    let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    let b = l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned()
+        .ok_or("Ce business n'a pas d'adresse Supabase (Réglages, ou la graine : supabaseUrl).")?;
+    if let Some(v) = CACHE_LIENS.lock().ok().and_then(|c| {
+        c.as_ref().filter(|x| x.0 == b.id && x.1.elapsed() < GARDE_NOUVEAU).map(|x| x.2.clone())
+    }) {
+        return Ok(v);
+    }
+    let v = if etat.invite {
+        equipe::liens(&etat.collecteur.http).await.map_err(texte)?
+    } else {
+        let ctx = etat.collecteur.contexte().map_err(texte)?;
+        supabase::liens(&b, &ctx).await.map_err(texte)?
+    };
+    if let Ok(mut c) = CACHE_LIENS.lock() {
+        *c = Some((b.id, std::time::Instant::now(), v.clone()));
+    }
+    Ok(v)
 }
 
 /// Commande de cet écran qui lit le réseau (docs/sources/supabase.md) : les filtres sont trop nombreux pour
@@ -293,8 +377,12 @@ pub async fn new_data(etat: State<'_, Etat>, business: Option<String>, pays: Opt
 #[tauri::command]
 pub async fn data(etat: State<'_, Etat>, business: Option<String>, periode: Periode, build: Option<String>)
     -> Rep<VueData> {
-    let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
-    vue(&l, periode, build).map_err(texte)
+    let mut l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    l.pays = crate::ecrans::pays_choisi(&etat.store)?;
+    let mut v = vue(&l, periode, build).map_err(texte)?;
+    v.pays = l.pays.clone();
+    v.sous_titre = crate::ecrans::avec_pays(v.sous_titre, l.pays.as_deref());
+    Ok(v)
 }
 
 fn vue(l: &Lectures, periode: Periode, build: Option<String>) -> Res<VueData> {
@@ -307,6 +395,7 @@ fn vue(l: &Lectures, periode: Periode, build: Option<String>) -> Res<VueData> {
     let base = VueData {
         sous_titre: choisi.map(|b| sous_titre(b, avant)).unwrap_or_else(|| f.sous_titre()),
         boutique: l.boutique.map(|b| b.brut().to_string()),
+        pays: None,
         periodes: Periode::TOUTES.iter().map(|&p| Choix { id: p, libelle: p.texte() }).collect(),
         periode: choisi.is_none().then_some(periode),
         builds: builds.iter().map(|b| ChoixBuild {
@@ -355,14 +444,14 @@ fn compare(avant: Option<&Build>) -> String {
 }
 
 fn sous_titre_cohortes() -> String {
-    format!("rond fini N jours après l'install, depuis le {}", fmt::jour_court_cle(RONDS_DEPUIS))
+    format!("scan fait N jours après l'install, depuis le {}", fmt::jour_court_cle(RONDS_DEPUIS))
 }
 
 // argent
 
 /// D'où viennent les euros, avec les montants en dollars du tableau de bord de RevenueCat pour comparer.
 fn texte_argent(l: &Lectures, jour: &str) -> Res<String> {
-    let base = "Le brut de RevenueCat (TVA et commissions des stores comprises), converti en euros par RevenueCat lui-même, relu toutes les 5 minutes.";
+    let base = "Montants bruts de RevenueCat (taxes et commissions des stores comprises, remboursements déduits), convertis en euros par RevenueCat, relus toutes les 5 minutes. Le net est dans le tableau Brut et net.";
     let (Some(mrr), Some(rev)) = (l.valeur(m::MRR_BRUT, jour, false)?, l.valeur(m::REVENU_28J, jour, false)?) else {
         return Ok(base.into());
     };
@@ -375,12 +464,12 @@ fn argent(l: &Lectures, f: &Fenetre) -> Res<Argent> {
     let fin = f.fin();
     let aujourdhui = jour::cle(&l.maintenant);
     let kpis = vec![
-        carte("MRR", f.mesure(l, m::MRR_EUR, None, Cumul::Dernier)?, fmt::euros, delta_euros, false),
-        carte("Revenu", f.mesure(l, m::REVENU_EUR, None, Cumul::Somme)?, fmt::euros, fmt::evolution, false),
+        carte("MRR brut", f.mesure(l, m::MRR_EUR, None, Cumul::Dernier)?, fmt::euros, delta_euros, false),
+        carte("Revenu brut", f.mesure(l, m::REVENU_EUR, None, Cumul::Somme)?, fmt::euros, fmt::evolution, false),
         carte("Abonnés", f.mesure(l, m::ABONNES, None, Cumul::Dernier)?, entier, delta_unites, false),
         carte("Essais actifs", f.mesure(l, m::ESSAIS_ACTIFS, None, Cumul::Dernier)?, entier, delta_unites, false),
-        carte("Achats", f.mesure(l, m::ACHATS, None, Cumul::Somme)?, entier, fmt::evolution, false),
-        carte("Revenu 28 j", f.mesure(l, m::REVENU_28J_EUR, None, Cumul::Dernier)?, fmt::euros, fmt::evolution, false),
+        carte(if l.pays.is_some() { "Ventes" } else { "Nouveaux payants" }, f.mesure(l, m::ACHATS, None, Cumul::Somme)?, entier, fmt::evolution, false),
+        carte("Revenu brut 28 j", f.mesure(l, m::REVENU_28J_EUR, None, Cumul::Dernier)?, fmt::euros, fmt::evolution, false),
         carte("Coût IA", f.mesure(l, m::COUT_IA, None, Cumul::Somme)?, fmt::euros, fmt::evolution, true),
         carte("Coût voix", f.mesure(l, m::COUT_VOIX, None, Cumul::Somme)?, fmt::euros, fmt::evolution, true),
     ];
@@ -391,6 +480,7 @@ fn argent(l: &Lectures, f: &Fenetre) -> Res<Argent> {
     let ventes: Vec<Evenement> = l.fil(Some(&du), if f.jour() { None } else { Some(&au) }, 1000)?
         .into_iter().filter(|e| matches!(e.type_, TypeFil::Achat | TypeFil::Essai)).collect();
     Ok(Argent {
+        titre_achats: if l.pays.is_some() { "Ventes par jour (renouvellements compris)" } else { "Nouveaux abonnés payants par jour" },
         section: Section {
             titre: "Argent",
             texte: texte_argent(l, &aujourdhui)?,
@@ -428,7 +518,7 @@ fn argent(l: &Lectures, f: &Fenetre) -> Res<Argent> {
 fn acquisition(l: &Lectures, f: &Fenetre) -> Res<Section> {
     Ok(Section {
         titre: "Acquisition",
-        texte: "Téléchargements : comptés par le store, app ouverte ou non, avec un à trois jours de retard. Installs : premier lancement vu par PostHog. Nouveaux clients : premier lancement vu par RevenueCat.".into(),
+        texte: "Téléchargements : comptés par les stores, app ouverte ou non, avec un à trois jours de retard ; un jour sans le chiffre de Google Play n'est pas totalisé. Installs : premier lancement vu par Supabase, mesuré depuis le 25 nov. (jours entiers à partir du 26). Nouveaux clients : premier lancement vu par RevenueCat.".into(),
         kpis: vec![
             carte("Téléchargements", f.mesure(l, m::TELECHARGEMENTS, None, Cumul::Somme)?, entier, fmt::evolution, false),
             carte("Installs", f.mesure(l, m::INSTALLS, Some(m::INSTALLS_J7), Cumul::Somme)?, entier, fmt::evolution, false),
@@ -532,7 +622,7 @@ fn retention(l: &Lectures, f: &Fenetre) -> Res<Retention> {
     Ok(Retention {
         section: Section {
             titre: "Rétention",
-            texte: format!("Installs qui finissent un rond N jours après : les {taille} dernières cohortes complètes, comparées aux {taille} d'avant. Mesuré depuis le {}, quand les ronds ont commencé à remonter.", fmt::jour_court_cle(RONDS_DEPUIS)),
+            texte: format!("Installs qui scannent N jours après : les {taille} dernières cohortes complètes, comparées aux {taille} d'avant. Mesuré depuis le {}, quand les scans ont commencé à remonter.", fmt::jour_court_cle(RONDS_DEPUIS)),
             kpis,
         },
         sous_titre: sous_titre_cohortes(),
@@ -554,7 +644,7 @@ fn retention_build(l: &Lectures, b: &Build, avant: Option<&Build>) -> Res<Retent
     Ok(Retention {
         section: Section {
             titre: "Rétention",
-            texte: format!("Installs du build qui finissent un rond N jours après, sur toutes ses cohortes complètes{}. Mesuré depuis le {}.", compare(avant), fmt::jour_court_cle(RONDS_DEPUIS)),
+            texte: format!("Installs du build qui scannent N jours après, sur toutes ses cohortes complètes{}. Mesuré depuis le {}.", compare(avant), fmt::jour_court_cle(RONDS_DEPUIS)),
             kpis,
         },
         sous_titre: sous_titre_cohortes(),
@@ -807,11 +897,11 @@ const COLONNES: [Colonne; 8] = [
               largeur: "taux", n: Some(|s| s.payants), taux: Some(Segment::payant), base: |s| s.installs },
     Colonne { titre: "Essai payé", aide: "Essais finis qui ont payé, sur les essais finis", largeur: "taux",
               n: Some(|s| s.essais_payes), taux: Some(Segment::essai_vers_payant), base: Segment::essais_finis },
-    Colonne { titre: "Rond", aide: "Ont fini au moins un rond, sur les installs depuis la mesure des ronds", largeur: "court",
+    Colonne { titre: "Scan", aide: "Ont fait au moins un scan, sur les installs depuis la mesure des scans", largeur: "court",
               n: None, taux: Some(Segment::rond), base: |s| s.base_rond },
-    Colonne { titre: "J1", aide: "Ont fini un rond le lendemain, sur les installs assez anciens depuis la mesure des ronds",
+    Colonne { titre: "J1", aide: "Ont scanné le lendemain, sur les installs assez anciens depuis la mesure des scans",
               largeur: "court", n: None, taux: Some(Segment::retour_j1), base: |s| s.base_j1 },
-    Colonne { titre: "J7", aide: "Ont fini un rond 7 jours après, sur les installs assez anciens depuis la mesure des ronds",
+    Colonne { titre: "J7", aide: "Ont scanné 7 jours après, sur les installs assez anciens depuis la mesure des scans",
               largeur: "court", n: None, taux: Some(Segment::retour_j7), base: |s| s.base_j7 },
 ];
 
@@ -910,11 +1000,11 @@ fn entonnoir(n: &Segment, racine: &Segment, parent: Option<&Segment>, chemin: &[
         Tuile { libelle: "À vérifier", valeur: e(n.a_verifier),
                 aide: "Convertis que RevenueCat n'a pas encore lus, ou qu'il ne connaît pas en production".into() },
         Tuile { libelle: "Rond fini", valeur: pc(n.rond()),
-                aide: format!("{} sur {} installs depuis le {depuis} ont fini au moins un rond", e(n.ronds), e(n.base_rond)) },
+                aide: format!("{} sur {} installs depuis le {depuis} ont fait au moins un scan", e(n.ronds), e(n.base_rond)) },
         Tuile { libelle: "Retour J1", valeur: pc(n.retour_j1()),
-                aide: format!("{} sur {} installs assez anciens, depuis le {depuis}, ont fini un rond le lendemain", e(n.j1), e(n.base_j1)) },
+                aide: format!("{} sur {} installs assez anciens, depuis le {depuis}, ont scanné le lendemain", e(n.j1), e(n.base_j1)) },
         Tuile { libelle: "Retour J7", valeur: pc(n.retour_j7()),
-                aide: format!("{} sur {} installs assez anciens, depuis le {depuis}, ont fini un rond 7 jours après", e(n.j7), e(n.base_j7)) },
+                aide: format!("{} sur {} installs assez anciens, depuis le {depuis}, ont scanné 7 jours après", e(n.j7), e(n.base_j7)) },
         Tuile { libelle: "Part des installs", valeur: pc(Segment::taux(n.installs, racine.installs)),
                 aide: format!("{} des {} installs en haut de l'arbre", e(n.installs), e(racine.installs)) },
         Tuile { libelle: "Part du nœud au-dessus", valeur: pc(parent.and_then(|p| Segment::taux(n.installs, p.installs))),

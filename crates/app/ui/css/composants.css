@@ -1314,6 +1314,7 @@ html:has(.page-barre), .page-barre { margin: 0; overflow: hidden; }
 .heros-bulle .jour { font: var(--f-tag); color: var(--tertiaire); }
 .heros-bulle b { font: var(--f-corps-gras); font-variant-numeric: tabular-nums; color: var(--texte); }
 .heros-pied { font: var(--f-tag); color: var(--tertiaire); }
+.heros-net { font: var(--f-tag); color: var(--secondaire); }
 
 /* la semaine et le score */
 .mini-chiffres { display: flex; align-items: flex-start; gap: var(--e-panneau); }
@@ -1618,6 +1619,7 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-table > span small { color: var(--tertiaire); margin-left: var(--e-s); }
 .nd-table .nd-peu, .nd-table .nd-peu b { color: var(--secondaire); font-weight: 400; }
 .nd-table > span.nd-g { text-align: left; justify-content: flex-start; }
+.nd-table > span.nd-groupe { grid-column: 1 / -1; }
 .nd-barre { position: relative; width: 100%; display: flex; justify-content: flex-end; align-items: center; min-height: var(--t-ligne-table); }
 .nd-barre i { position: absolute; left: 0; top: 20%; bottom: 20%; width: calc(var(--part) * 100%); background: var(--blanc-selection); border-radius: var(--r-barre); }
 .nd-barre b { position: relative; font-weight: 500; padding-right: var(--e-s); }

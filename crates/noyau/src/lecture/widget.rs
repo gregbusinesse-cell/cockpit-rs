@@ -83,7 +83,7 @@ impl Lectures<'_> {
                     self.valeur(metrique::ESSAIS_ACTIFS, &fin, false)?.map(|v| format!("{} en cours", format::entier(v)))),
                 kpi("Installs", &installs, format::evolution(installs.valeur, installs.avant),
                     conversion.map(|c| format!("{c} en essai"))),
-                kpi("Actifs", &actifs, format::evolution(actifs.valeur, actifs.avant), format::nombre(ronds.valeur, "rond")),
+                kpi("Actifs", &actifs, format::evolution(actifs.valeur, actifs.avant), format::nombre(ronds.valeur, "scan")),
                 kpi("Vues TikTok", &vues, format::evolution(vues.valeur, vues.avant),
                     format::nombre(Some(publiees), "vidéo")
                         .map(|t| format!("{t}{}", if publiees < 2.0 { " publiée" } else { " publiées" }))),

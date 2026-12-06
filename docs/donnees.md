@@ -371,4 +371,4 @@ Clé, valeur texte (`Store::reglage`, `regler`, qui efface la clé pour `None`) 
 
 ## Métriques ajoutées (nov. 2026)
 
-`mrr_eur`, `revenu_eur`, `revenu_28j_eur` : source RevenueCat, montants convertis par RevenueCat. `actifs`, `installs`, `essais` (et `_j7`) à partir du 26 nov. 2026 : source Supabase ([`sources/supabase.md`](sources/supabase.md)).
+`ventes_net_eur`, `ventes_brut_eur`, `ventes_rembourse_eur`, `ventes_nb`, `ventes_essais` (et `.app_store`, `.play_store`, `@<pays du store>`) : source Supabase ([`sources/supabase.md`](sources/supabase.md)). `mrr_eur`, `revenu_eur`, `revenu_28j_eur` : source RevenueCat, montants convertis par RevenueCat. `actifs`, `installs`, `essais` (et `_j7`) à partir du 26 nov. 2026 : source Supabase ([`sources/supabase.md`](sources/supabase.md)).

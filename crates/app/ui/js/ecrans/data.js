@@ -5,16 +5,22 @@
 import { h, grilleKpi, rangee, bloc, panneau, enTetePanneau, pastille, courbe, barres, ligneFil, vide, segmente, rendu } from "../composants.js";
 import * as F from "../format.js";
 import { etat } from "./app/etat.js";
-import { choixBoutique, piluleMenu, carteKpi, taux } from "./app/outils.js";
+import { choixBoutique, choixPays, piluleMenu, carteKpi, taux } from "./app/outils.js";
 import { arbre } from "./data/arbre.js";
 import { nouveau } from "./data/nouveau.js";
+import { segments } from "./data/segments.js";
+import { suivi } from "./data/suivi.js";
+import { liens_page } from "./data/liens.js";
+import { tableauArgent } from "./data/argent.js";
 
 let dernier = null;
-let onglet = "nouveau";
+let onglet = "segments";
 const ONGLETS = [
+  { id: "segments", libelle: "Segments" },
   { id: "nouveau", libelle: "New data" },
+  { id: "suivi", libelle: "Suivi" },
+  { id: "liens", libelle: "Liens" },
   { id: "argent", libelle: "Argent" },
-  { id: "ancien", libelle: "Ancien suivi" },
 ];
 
 function choisirOnglet(id) {
@@ -27,6 +33,27 @@ function choisirOnglet(id) {
 async function rendre(racine, ctx) {
   dernier = { racine, ctx };
   const onglets = () => segmente(ONGLETS, onglet, choisirOnglet);
+  if (onglet === "segments") {
+    ctx.page.sousTitre("Global, par pays, puis par segment");
+    ctx.page.outils(onglets());
+    const contenu = await segments(ctx, () => rendre(racine, ctx));
+    if (onglet === "segments") racine.replaceChildren(...contenu);
+    return;
+  }
+  if (onglet === "suivi") {
+    ctx.page.sousTitre("Tout ce que l'app sait mesurer, même à zéro");
+    ctx.page.outils(onglets());
+    const contenu = await suivi(ctx, () => rendre(racine, ctx));
+    if (onglet === "suivi") racine.replaceChildren(...contenu);
+    return;
+  }
+  if (onglet === "liens") {
+    ctx.page.sousTitre("D'où viennent les gens : liens de bio, de story et comptes UGC");
+    ctx.page.outils(onglets());
+    const contenu = await liens_page(ctx, () => rendre(racine, ctx));
+    if (onglet === "liens") racine.replaceChildren(...contenu);
+    return;
+  }
   if (onglet === "nouveau") {
     ctx.page.sousTitre("Ce que l'app mesure dans Supabase");
     ctx.page.outils(onglets());
@@ -41,19 +68,21 @@ async function rendre(racine, ctx) {
   ctx.page.sousTitre(vue.sousTitre);
   ctx.page.outils(
     onglets(),
+    choixPays(ctx, vue.pays),
     choixBoutique(ctx, vue.boutique),
-    choixBuild(vue),
     segmente(vue.periodes, vue.periode, (p) => choisir(p, null)),
   );
   const ancien = onglet === "ancien";
   const arbreSection = ancien || vue.build ? [titreSection("Arbre des installs", vue.arbre.texte), await arbre(ctx, vue.arbre)] : [];
   const avertissement = h("div", { class: "nd-note" }, "Ancien suivi PostHog, gardé comme archive : les versions récentes de l'app ne l'alimentent presque plus, ces chiffres ne décrivent donc plus les nouveaux utilisateurs. Les mesures à jour sont dans New data.");
+  // le brut et le net de RevenueCat, avec ses propres découpages par boutique et par pays
+  const net = ancien || vue.build ? [] : await tableauArgent(ctx, etat.periode);
   racine.replaceChildren(
     ...(vue.build
       ? [conversion(vue.conversion), arbreSection, retention(vue.retention)]
       : ancien
         ? [avertissement, conversion(vue.conversion), arbreSection, retention(vue.retention), section(vue.usage)]
-        : [argent(vue.argent), section(vue.acquisition)]
+        : [argent(vue.argent), net, section(vue.acquisition)]
     )
       .flat(Infinity)
       .filter(Boolean),
@@ -101,7 +130,7 @@ function argent(a) {
           "div",
           { class: "pile" },
           bloc(enTetePanneau("MRR"), courbe({ series: [{ nom: "MRR", valeurs: a.mrr.valeurs, couleur: "var(--accent)" }], etiquettes: a.mrr.etiquettes, format: (v) => F.entier(v) + " €", hauteur: "var(--t-graphique-haut)" })),
-          bloc(enTetePanneau("Achats par jour"), barres(a.achats.valeurs, { courante: a.achats.courante, axe: a.achats.axe, aide: (i) => a.achats.aides[i], hauteur: "var(--t-graphique-haut)" })),
+          bloc(enTetePanneau(a.titreAchats), barres(a.achats.valeurs, { courante: a.achats.courante, axe: a.achats.axe, aide: (i) => a.achats.aides[i], hauteur: "var(--t-graphique-haut)" })),
         ),
         bloc(
           enTetePanneau("Achats et essais", h("span", { class: "accessoire-texte" }, a.ventes.compte)),

@@ -611,7 +611,10 @@ pub fn prix(montant: f64, devise: &str) -> String {
 /// La durée d'un produit, lue dans son identifiant du store (`Yearly`, `roleo_quarterly:trimestriel`).
 pub fn formule(produit: &str) -> String {
     let p = produit.to_lowercase();
-    let f = if p.contains("week") || p.contains("hebdo") {
+    // un identifiant interne de Stripe ne dit rien : l'abonnement du web
+    let f = if produit.starts_with("prod_") || produit.starts_with("price_") {
+        "Abonnement web (Stripe)"
+    } else if p.contains("week") || p.contains("hebdo") {
         "Hebdo"
     } else if p.contains("month") || p.contains("mensuel") {
         "Mensuel"

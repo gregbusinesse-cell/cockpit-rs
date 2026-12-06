@@ -124,6 +124,12 @@ pub async fn pause(etat: State<'_, Etat>, oui: bool) -> Rep<()> {
     Ok(())
 }
 
+/// Le bouton « Actualiser » de la barre : met l'app à jour sans réinstaller (voir `maj::actualiser`).
+#[tauri::command]
+pub async fn mise_a_jour(app: AppHandle) -> Rep<String> {
+    crate::maj::actualiser(&app).await
+}
+
 /// Relance une source, ou toutes.
 #[tauri::command]
 pub async fn relancer(app: AppHandle, etat: State<'_, Etat>, source: Option<String>) -> Rep<()> {

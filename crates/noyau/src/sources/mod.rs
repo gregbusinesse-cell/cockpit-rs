@@ -1,5 +1,6 @@
 //! Les sources, une par service (docs/sources/).
 pub mod app_store_connect;
+pub mod argent;
 pub mod classements;
 pub mod contenu;
 pub mod facebook;
@@ -23,6 +24,7 @@ pub fn toutes() -> Vec<Arc<dyn Source>> {
     vec![
         Arc::new(posthog::PostHog),
         Arc::new(revenuecat::RevenueCat),
+        Arc::new(argent::SourceArgent),
         Arc::new(supabase::Supabase),
         Arc::new(app_store_connect::AppStoreConnect),
         Arc::new(play_console::PlayConsole),

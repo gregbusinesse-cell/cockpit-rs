@@ -3,7 +3,7 @@
 
 import { h, grilleKpi, rangee, bloc, enTetePanneau, legende, barres, surtitre, point, ligneFil, vide, pastille, chiffre, rendu } from "../composants.js";
 import { etat } from "./app/etat.js";
-import { choixBoutique, carteKpi } from "./app/outils.js";
+import { choixBoutique, choixPays, carteKpi } from "./app/outils.js";
 import { heros } from "./app/heros.js";
 import { radar } from "./app/radar.js";
 import { panneauReseau, panneauPlan } from "./app/lateraux.js";
@@ -17,14 +17,21 @@ async function rendre(racine, ctx) {
   const vue = await ctx.appeler("accueil", { business: ctx.business, periode: etat.periode });
   dernier = { racine, ctx, vue };
   ctx.page.sousTitre(vue.sousTitre);
-  ctx.page.outils(choixBoutique(ctx, vue.boutique));
+  ctx.page.outils(choixPays(ctx, vue.pays), choixBoutique(ctx, vue.boutique));
   lateraux(racine, ctx, vue);
+  // un bloc sans chiffre calculable ne s'affiche pas
+  const paire = (poids, blocs, options) => {
+    const l = blocs.filter(Boolean);
+    return l.length === 2 ? rangee(poids, l, options) : l;
+  };
   racine.replaceChildren(
-    heros(ctx, vue.heros, choisirPeriode),
-    kpis(vue.kpis),
-    rangee([1, 1], [semaine(vue.semaine), score(vue.score)]),
-    rangee([3, 2], [actifs(vue.actifs), fil(vue.fil)], { meneur: 0 }),
-    videos(ctx, vue.videos),
+    ...[
+      heros(ctx, vue.heros, choisirPeriode),
+      vue.kpis.length ? kpis(vue.kpis) : null,
+      paire([1, 1], [vue.semaine.chiffres.length ? semaine(vue.semaine) : null, vue.score.global != null && vue.score.axes.length >= 3 ? score(vue.score) : null]),
+      paire([3, 2], [vue.actifs.valeurs.some((v) => v != null) ? actifs(vue.actifs) : null, vue.fil.length ? fil(vue.fil) : null], { meneur: 0 }),
+      vue.videos.lignes.length ? videos(ctx, vue.videos) : null,
+    ].flat().filter(Boolean),
   );
 }
 
@@ -53,7 +60,7 @@ function lateraux(racine, ctx, vue) {
   let droite = plan();
   page.before(gauche);
   // le plan et « À traiter » sont les notes du propriétaire : pas de panneau pour un invité
-  if (!ctx.invite) page.after(droite);
+  if (!ctx.invite && (vue.plan.sections.length || vue.taches.length)) page.after(droite);
 
   function basculer(champ, cle, el, construire) {
     vue[champ] = !vue[champ];

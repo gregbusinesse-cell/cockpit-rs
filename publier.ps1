@@ -14,6 +14,8 @@ $texte = (Get-Content $conf -Raw -Encoding UTF8) -replace ('"version": "' + [reg
 [IO.File]::WriteAllText($conf, $texte, (New-Object System.Text.UTF8Encoding $false))
 Write-Host "Version $nouvelle"
 
+# une release est publique : l'accès invité intégré (outils\construire_invite.ps1) ne doit jamais y entrer
+Remove-Item Env:COCKPIT_JETON_INVITE -ErrorAction SilentlyContinue
 $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content (Join-Path $cles "cockpit.key") -Raw
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = (Get-Content (Join-Path $cles "motdepasse.txt") -Raw).Trim()
 $vcvars = "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"

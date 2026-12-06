@@ -2,6 +2,7 @@
 //! Un fichier par écran ; chaque commande prend `business: Option<String>` (None = tous) quand l'écran en dépend.
 pub mod accueil;
 pub mod apps;
+pub mod argent;
 pub mod barre;
 pub mod data;
 pub mod equipe;
@@ -29,6 +30,19 @@ pub fn lectures<'a>(store: &'a Store, business: Option<&str>) -> Rep<Lectures<'a
     Ok(l)
 }
 
+/// Le pays du store choisi sur l'Accueil et Data (réglage `pays`) ; None = tous.
+pub fn pays_choisi(store: &Store) -> Rep<Option<String>> {
+    Ok(store.reglage("pays").map_err(texte)?.filter(|p| noyau::metrique::PAYS_STORE.contains(&p.as_str())))
+}
+
+/// Ce que dit le sous-titre quand un pays est choisi.
+pub fn avec_pays(sous_titre: String, pays: Option<&str>) -> String {
+    match pays {
+        Some(p) => format!("{sous_titre}. Pays du store : {p} ; seuls le revenu, les achats et les essais ont ce pays, depuis le 27 nov. à midi (jours entiers à partir du 28)."),
+        None => sous_titre,
+    }
+}
+
 /// Ce que montre l'icône du tray : le nombre de choses à traiter et les chiffres du jour.
 pub struct ResumeTray {
     pub a_traiter: usize,
@@ -48,9 +62,9 @@ pub fn resume_tray(store: &Store) -> ResumeTray {
 
 /// Les seules commandes d'un invité : des lectures, et les réglages de sa propre base. Tout le reste, qui écrit vers
 /// une source, lit une clé ou montre un écran non partagé, est refusé ici.
-const INVITE: [&str; 19] = [
-    "etat", "reglage", "regler", "ecrire_reglage", "relancer", "lien", "accueil", "data", "arbre", "new_data", "direct", "sante",
-    "barre", "barre_ouvrir", "barre_cacher", "barre_taille", "quitter", "equipe_etat", "equipe_quitter",
+const INVITE: [&str; 24] = [
+    "etat", "reglage", "regler", "ecrire_reglage", "relancer", "lien", "accueil", "data", "arbre", "new_data", "direct", "segments", "suivi", "liens", "argent", "sante",
+    "barre", "barre_ouvrir", "barre_cacher", "barre_taille", "quitter", "mise_a_jour", "equipe_etat", "equipe_quitter",
 ];
 
 pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
@@ -61,6 +75,7 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         commandes::ecrire_reglage,
         commandes::pause,
         commandes::relancer,
+        commandes::mise_a_jour,
         commandes::session,
         commandes::lien,
         reglages::reglages_business,
@@ -113,6 +128,10 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         data::arbre,
         data::new_data,
         data::direct,
+        data::segments,
+        data::suivi,
+        data::liens,
+        argent::argent,
         equipe::equipe_etat,
         equipe::equipe_demander_code,
         equipe::equipe_verifier_code,

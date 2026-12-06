@@ -1,9 +1,10 @@
 //! L'équipe (docs/sources/equipe.md). Le propriétaire publie un instantané après ses collectes (`publier`, avec sa
-//! clé service_role) ; un invité se connecte par un code reçu par e-mail et lit cet instantané (`synchroniser`) avec
-//! la seule clé publique. Un invité n'a ni clé ni collecte, et sa base est à part de celle du propriétaire.
+//! clé service_role) ; un invité le lit (`synchroniser`) avec la clé publique, plus soit le jeton de son installeur
+//! privé, soit une session ouverte par un code reçu par e-mail. Un invité n'a ni clé ni collecte, et sa base est à
+//! part de celle du propriétaire.
 pub mod partage;
 
-use crate::business::Business;
+use crate::business::{Business, Graine};
 use crate::collecte::collecteur::Collecteur;
 use crate::collecte::http::{decoder, Http, Requete};
 use crate::collecte::secrets::trousseau;
@@ -23,6 +24,10 @@ pub const CLE_PUBLIQUE: &str = include_str!("cle_publique.txt");
 
 /// L'entrée du gestionnaire d'identifiants qui garde la session de l'invité ; sa présence fait le mode invité.
 const COMPTE_SESSION: &str = "equipe.session";
+/// L'accès intégré : l'entrée du gestionnaire d'identifiants, et le jeton que seul l'installeur privé embarque
+/// (outils/construire_invite.ps1). Le garder dans le gestionnaire le fait survivre aux mises à jour publiques.
+const COMPTE_JETON: &str = "equipe.jeton";
+const JETON_EMBARQUE: Option<&str> = option_env!("COCKPIT_JETON_INVITE");
 /// Réglages de la base de l'invité.
 pub const REGLAGE_PUBLIE: &str = "equipe.publie";
 pub const REGLAGE_LU: &str = "equipe.lu";
@@ -30,7 +35,7 @@ pub const REGLAGE_ERREUR: &str = "equipe.erreur";
 const REGLAGE_PARTS: &str = "equipe.parts";
 /// Côté propriétaire : les empreintes déjà publiées, par business.
 const REGLAGE_PUBLIEES: &str = "equipe.publiees";
-pub const REFUS: &str = "Cette adresse n'a pas (ou n'a plus) accès à l'équipe.";
+pub const REFUS: &str = "Cette adresse ou cet installeur n'a pas (ou n'a plus) accès à l'équipe.";
 
 /// Le jeton de rafraîchissement seul tient dans une entrée du gestionnaire d'identifiants de Windows.
 #[derive(Clone, Serialize, Deserialize)]
@@ -46,12 +51,47 @@ pub fn session() -> Res<Option<Session>> {
     trousseau::lire(COMPTE_SESSION)?.map(|s| serde_json::from_str(&s).map_err(Erreur::from)).transpose()
 }
 
+/// La clé qui publie est dans le coffre pour un business de la graine : ce PC est celui du propriétaire, un jeton
+/// d'invité n'y est ni rangé ni suivi.
+fn pc_du_proprietaire() -> Res<bool> {
+    let graine: Graine = match std::fs::read(crate::chemins::graine()) {
+        Ok(d) => serde_json::from_slice(&d)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Graine::default(),
+        Err(e) => return Err(e.into()),
+    };
+    for b in graine.businesses {
+        if trousseau::lire(&format!("{}.{}", b.id, supabase::NOM_CLE))?.is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Le jeton de l'accès intégré, s'il y en a un et que ce PC n'est pas celui du propriétaire.
+pub fn jeton() -> Res<Option<String>> {
+    if pc_du_proprietaire()? {
+        return Ok(None);
+    }
+    trousseau::lire(COMPTE_JETON)
+}
+
+/// Au lancement : l'installeur privé range son jeton (un installeur plus récent remplace l'ancien). Rend vrai si
+/// l'app s'ouvre en invité, par ce jeton ou par une session e-mail.
+pub fn ouvrir_l_acces() -> Res<bool> {
+    if let Some(embarque) = JETON_EMBARQUE.map(str::trim).filter(|j| !j.is_empty()) {
+        if !pc_du_proprietaire()? && trousseau::lire(COMPTE_JETON)?.as_deref() != Some(embarque) {
+            trousseau::ecrire(COMPTE_JETON, embarque)?;
+        }
+    }
+    Ok(jeton()?.is_some() || session()?.is_some())
+}
+
 fn garder(s: &Session) -> Res<()> { trousseau::ecrire(COMPTE_SESSION, &serde_json::to_string(s)?) }
 
 /// Oublie la session et vide la base de l'invité.
 pub fn quitter(store: &Store) -> Res<()> {
     partage::appliquer(store, &[])?;
-    for r in [REGLAGE_PARTS, REGLAGE_PUBLIE, REGLAGE_LU, REGLAGE_ERREUR] {
+    for r in [REGLAGE_PARTS, REGLAGE_PUBLIE, REGLAGE_LU, REGLAGE_ERREUR, crate::sources::argent::REGLAGE] {
         store.regler(r, None)?;
     }
     trousseau::effacer(COMPTE_SESSION)
@@ -110,7 +150,7 @@ pub async fn verifier_code(http: &Http, email: &str, code: &str) -> Res<()> {
     let corps = json!({"type": "email", "email": email, "token": code});
     let data = http.donnees(&requete("/auth/v1/verify", &corps)).await.map_err(dire)?;
     let j: Jetons = decoder(&data)?;
-    lire_avec(http, &j.access_token, &json!({"quoi": "manifeste"})).await?;
+    lire_avec(http, &Porte::Compte(j.access_token.clone()), &json!({"quoi": "manifeste"})).await?;
     retenir(&j);
     garder(&Session { email, refresh: j.refresh_token })
 }
@@ -137,8 +177,32 @@ async fn acces(http: &Http) -> Res<String> {
     Ok(j.access_token)
 }
 
-async fn lire_avec(http: &Http, jeton: &str, corps: &Value) -> Res<Value> {
-    let r = requete("/rest/v1/rpc/cockpit_equipe_lire", corps).jeton(jeton);
+/// Par où un invité lit : le jeton de son installeur, ou l'accès de sa session e-mail.
+enum Porte {
+    Jeton(String),
+    Compte(String),
+}
+
+async fn porte(http: &Http) -> Res<Porte> {
+    match jeton()? {
+        Some(j) => Ok(Porte::Jeton(j)),
+        None => Ok(Porte::Compte(acces(http).await?)),
+    }
+}
+
+fn lecture(porte: &Porte, corps: &Value) -> Requete {
+    match porte {
+        Porte::Jeton(j) => {
+            let mut corps = corps.clone();
+            corps["p_jeton"] = json!(j);
+            requete("/rest/v1/rpc/cockpit_equipe_lire_jeton", &corps).jeton(CLE_PUBLIQUE.trim())
+        }
+        Porte::Compte(acces) => requete("/rest/v1/rpc/cockpit_equipe_lire", corps).jeton(acces),
+    }
+}
+
+async fn lire_avec(http: &Http, porte: &Porte, corps: &Value) -> Res<Value> {
+    let r = lecture(porte, corps);
     let data = http.donnees(&r).await.map_err(|e| match e {
         Erreur::Http(401 | 403, _) => Erreur::Commande(REFUS.into()),
         e => e,
@@ -192,8 +256,8 @@ pub async fn synchroniser(http: &Http, store: &Store) -> Res<bool> {
 }
 
 async fn lire_et_appliquer(http: &Http, store: &Store) -> Res<bool> {
-    let jeton = acces(http).await?;
-    let m: Manifeste = serde_json::from_value(lire_avec(http, &jeton, &json!({"quoi": "manifeste"})).await?)?;
+    let porte = porte(http).await?;
+    let m: Manifeste = serde_json::from_value(lire_avec(http, &porte, &json!({"quoi": "manifeste"})).await?)?;
     let mut gardes: BTreeMap<String, Part> = store.reglage(REGLAGE_PARTS)?
         .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let nom = |b: &str, c: &str| format!("{b}/{c}");
@@ -206,11 +270,25 @@ async fn lire_et_appliquer(http: &Http, store: &Store) -> Res<bool> {
     let change = !manquants.is_empty() || gardes.len() != avant;
     if !manquants.is_empty() {
         let recus: Vec<Recue> = serde_json::from_value(
-            lire_avec(http, &jeton, &json!({"quoi": "parts", "p_cles": manquants})).await?)?;
+            lire_avec(http, &porte, &json!({"quoi": "parts", "p_cles": manquants})).await?)?;
         for r in recus {
             gardes.insert(nom(&r.business, &r.cle), Part { cle: r.cle, empreinte: r.empreinte, contenu: r.contenu });
         }
     }
+    // les chiffres du jour lus en direct ne passent que par la porte du jeton ; ils s'écrivent après les morceaux, qui
+    // remplacent les séries, et ne dépendent pas de l'ordinateur du propriétaire
+    let auj = jour::aujourdhui();
+    let direct: Option<supabase::Direct> = match &porte {
+        Porte::Jeton(_) => {
+            let corps = json!({"quoi": "live", "p_depuis": jour::decale(&auj, -40)});
+            Some(serde_json::from_value(lire_avec(http, &porte, &corps).await?)?)
+        }
+        Porte::Compte(_) => None,
+    };
+    let argent: Option<Value> = match &porte {
+        Porte::Jeton(_) => Some(lire_avec(http, &porte, &json!({"quoi": "argent"})).await?),
+        Porte::Compte(_) => None,
+    };
     store.lot(|| {
         if change {
             let (indicateurs, tables): (Vec<Part>, Vec<Part>) =
@@ -219,6 +297,14 @@ async fn lire_et_appliquer(http: &Http, store: &Store) -> Res<bool> {
             partage::appliquer(store, &tables)?;
             store.regler(REGLAGE_INDICATEURS, indicateurs.first().map(|p| p.contenu.to_string()).as_deref())?;
             store.regler(REGLAGE_PARTS, Some(&serde_json::to_string(&gardes)?))?;
+        }
+        if let Some(direct) = &direct {
+            for b in store.businesses()?.iter().filter(|b| b.config.supabase_url.as_deref().is_some_and(est_le_projet)) {
+                supabase::ecrire_direct(store, &b.id, direct, &auj)?;
+            }
+        }
+        if let Some(a) = argent.as_ref().filter(|a| a.is_object()) {
+            store.regler(crate::sources::argent::REGLAGE, Some(&a.to_string()))?;
         }
         store.regler(REGLAGE_PUBLIE, m.publie.as_deref())?;
         store.regler(REGLAGE_LU, Some(&jour::iso(&jour::maintenant())))
@@ -234,16 +320,41 @@ pub fn indicateurs(store: &Store) -> Value {
 
 /// New data pour un invité.
 pub async fn tableau(http: &Http, pays: Option<&str>, plateforme: Option<&str>, jours: i64) -> Res<Value> {
-    let jeton = acces(http).await?;
+    let porte = porte(http).await?;
     let auj = jour::aujourdhui();
-    lire_avec(http, &jeton, &json!({"quoi": "tableau", "p_pays": pays, "p_plateforme": plateforme,
+    lire_avec(http, &porte, &json!({"quoi": "tableau", "p_pays": pays, "p_plateforme": plateforme,
                                    "p_depuis": jour::decale(&auj, 1 - jours.clamp(1, 365)), "p_jusqua": auj})).await
 }
 
-/// « En direct » pour un invité.
+/// « Suivi » pour un invité.
+pub async fn suivi(http: &Http) -> Res<Value> {
+    let porte = porte(http).await?;
+    lire_avec(http, &porte, &json!({"quoi": "suivi"})).await
+}
+
+/// « Liens » pour un invité : une porte à part (cockpit_equipe_liens), membre ou jeton.
+pub async fn liens(http: &Http) -> Res<Value> {
+    let (corps, cle) = match porte(http).await? {
+        Porte::Jeton(j) => (json!({"p_jeton": j}), CLE_PUBLIQUE.trim().to_string()),
+        Porte::Compte(acces) => (json!({}), acces),
+    };
+    let r = requete("/rest/v1/rpc/cockpit_equipe_liens", &corps).jeton(&cle);
+    let data = http.donnees(&r).await.map_err(|e| match e {
+        Erreur::Http(401 | 403, _) => Erreur::Commande(REFUS.into()),
+        e => e,
+    })?;
+    decoder(&data)
+}
+
+/// « Segments » pour un invité.
+pub async fn segments(http: &Http) -> Res<Value> {
+    let porte = porte(http).await?;
+    lire_avec(http, &porte, &json!({"quoi": "segments"})).await
+}
+
 pub async fn direct(http: &Http) -> Res<Value> {
-    let jeton = acces(http).await?;
-    lire_avec(http, &jeton, &json!({"quoi": "direct"})).await
+    let porte = porte(http).await?;
+    lire_avec(http, &porte, &json!({"quoi": "direct"})).await
 }
 
 /// Les indicateurs RevenueCat se calculent sur des mois : relus au plus tous les quarts d'heure, même si la publication
@@ -321,6 +432,15 @@ mod tests {
         let clair = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(milieu).unwrap();
         let v: Value = serde_json::from_slice(&clair).unwrap();
         assert_eq!(v["role"], "anon");
+    }
+
+    #[test]
+    fn chaque_porte_a_sa_fonction() {
+        let corps = json!({"quoi": "manifeste"});
+        let par_jeton = lecture(&Porte::Jeton("essai".into()), &corps);
+        assert!(par_jeton.url.ends_with("/rpc/cockpit_equipe_lire_jeton"));
+        let par_compte = lecture(&Porte::Compte("essai".into()), &corps);
+        assert!(par_compte.url.ends_with("/rpc/cockpit_equipe_lire"));
     }
 
     #[test]

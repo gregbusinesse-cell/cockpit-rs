@@ -1,10 +1,10 @@
 # Supabase
 
-Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 5 min. Clé : `SUPABASE_KEY` (service_role, trousseau, par business). Adresse : `supabaseUrl` de la config du business. Lecture seule.
+Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 1 min (`cockpit_stats_live`, v9 : séries du jour, actifs et installs comptés sur les événements reçus, scans et ventes). Clé : `SUPABASE_KEY` (service_role, trousseau, par business). Adresse : `supabaseUrl` de la config du business. Lecture seule.
 
 ## La porte
 
-`POST {supabaseUrl}/rest/v1/rpc/cockpit_stats_lire` avec `quoi` = `series`, `tableau` ou `sante`, et `POST …/rpc/cockpit_stats_detail` (`p_depuis`, `p_installs_depuis`) pour les ronds, les installs détaillés et les portes. Les deux fonctions sont exécutables par `service_role` seulement ; `anon` et `authenticated` n'ont aucun accès au schéma `cockpit_stats`.
+`POST {supabaseUrl}/rest/v1/rpc/cockpit_stats_lire` avec `quoi` = `series`, `tableau` ou `sante`, et `POST …/rpc/cockpit_stats_detail` (`p_depuis`, `p_installs_depuis`) pour les ronds (les scans), les installs détaillés et les portes, et `POST …/rpc/cockpit_stats_ventes` (`p_depuis`) pour les totaux des stores. Ces fonctions sont exécutables par `service_role` seulement ; `anon` et `authenticated` n'ont aucun accès au schéma `cockpit_stats`.
 
 ## Côté base (`outils/supabase/`)
 
@@ -12,6 +12,12 @@ Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 5 min. Clé : `SUPAB
 |---|---|
 | `cockpit_stats.sql` | Schéma, tables de cumuls, calculs, lecture. Objets nouveaux uniquement. |
 | `cockpit_stats_cron.sql` | pg_cron `cockpit-stats-horaire` (nom gardé, passe toutes les 20 min). |
+| `cockpit_stats_v7.sql` | Ventes des stores par jour, boutique et pays ; `cockpit_stats_detail` corrigée (scans) et avec Android. Retour : `cockpit_stats_v7_retour.sql`. |
+| `cockpit_stats_v8_segments.sql` | Segments précalculés toutes les 30 min (cron `cockpit-stats-segments`) : global, restrictions, chemins, paywalls, usage, pays du store ; petits groupes de santé masqués. |
+| `cockpit_stats_v9_direct.sql` | `cockpit_stats_live` : le jour en cours sans attendre le cron. |
+| `cockpit_stats_v10_argent.sql` | Brut et net de RevenueCat recopiés par l'ordinateur du propriétaire (source Argent) pour les invités. |
+| `cockpit_stats_v12_liens.sql` | Onglet « Liens » : clics humains (`link_clicks`) et installations, paywall vu, essais, payants, relances (événements `link_source` + `person_offer_outcomes`) par lien et par pays, tous les liens, équipe et tests retirés des installations ; cron `cockpit-stats-liens` toutes les heures ; porte `cockpit_equipe_liens(p_jeton)` (membre ou jeton invité, nouvelle, les portes existantes ne changent pas). Retour : `cockpit_stats_v12_liens_retour.sql`. |
+| `cockpit_stats_v11_suivi.sql` | Onglet « Suivi » : événements des 7 derniers jours comptés par page, source ou étape (jamais le texte d'une réponse), appareils de l'équipe retirés, cases d'onboarding sous 5 appareils masquées ; cron `cockpit-stats-suivi` toutes les heures. Retour : `cockpit_stats_v11_suivi_retour.sql`. |
 | `cockpit_stats_retour.sql` | Retour arrière complet. |
 
 - `integrer` ne lit que les événements reçus depuis le dernier passage (index `event, received_at`, 30 ms pour une heure de brut, mesuré par `explain analyze`).
@@ -26,9 +32,10 @@ Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 5 min. Clé : `SUPAB
 ## Ce que la source écrit
 
 - `serie` : `actifs`, `installs`, `essais`, `ronds` (événements `scan_completed`), leurs `_j7`, au total et par store, à partir du 26 nov. 2026 (`DEPUIS`). À partir de ce jour, la source PostHog n'écrit plus ces métriques, ni les actifs par heure, ni son fil d'essais, pour un business qui a une `supabaseUrl`.
-- `install` et `porte`, à partir de `DEPUIS` et sur 80 jours au plus : iPhone seulement, paywall vu, achat sans essai, scan fait, retours J1 à J30, pays, version, build ; portes = `paywall_shown` et `purchase_completed` par `source`. Les lignes d'avant `DEPUIS` déjà données par PostHog sont figées.
-- Les ronds sont relus au plus tous les quarts d'heure, installs et portes au plus toutes les heures (réglages `supabase.detail.<business>` et `supabase.installs.<business>`). Un échec est écrit sur la sortie d'erreur et n'arrête pas le passage.
+- `install` et `porte`, à partir de `DEPUIS` et sur 80 jours au plus : iPhone et Android, paywall vu, achat sans essai, scan fait, retours J1 à J30, pays, version, build ; portes = `paywall_shown` et `purchase_completed` par `source`. Les lignes d'avant `DEPUIS` déjà données par PostHog sont figées.
+- Les ronds sont relus au plus tous les quarts d'heure, installs et portes au plus toutes les heures (réglages `supabase.detail.<business>` et `supabase.installs.<business>`). Un échec des ronds, des installs ou des ventes n'empêche pas le reste de s'écrire, puis fait échouer le passage : Santé le montre.
 - La première semaine (26 nov. au 2 déc.), les `_j7` laissés par PostHog sont retirés : pas d'écart plutôt qu'un écart faux.
+- `serie` : les totaux des stores (`ventes_net_eur`, `ventes_brut_eur`, `ventes_rembourse_eur`, `ventes_nb`, `ventes_essais`), au total, par store, et par pays du store (suffixe `@FR`, `@US`, `@CH`, `@BE`, `@autres`), sur 40 jours depuis `DEPUIS`, relus à chaque passage. Brut : achats et renouvellements payés ; remboursés le jour du remboursement ; avant commissions et TVA ; une autre devise que l'euro est convertie au taux moyen des ventes en euros des 30 derniers jours. Aujourd'hui, le revenu et les achats affichés viennent de là (net) ; les jours passés restent ceux de RevenueCat. Avec un pays choisi, revenu, achats et essais viennent de là et les autres séries sont vides : installs, actifs et scans n'ont pas de pays fiable (celui de New data est celui de l'appareil).
 - `fil` : essais, achats et renouvellements des 3 derniers jours (formule, prix, pays, aucune identité).
 
 ## Écran New data

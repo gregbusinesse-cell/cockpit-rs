@@ -50,6 +50,24 @@ async fn chercher(app: &AppHandle) {
     EN_COURS.store(false, Ordering::SeqCst);
 }
 
+/// Le bouton « Actualiser » : cherche, télécharge, vérifie la signature, installe, puis relance l'app.
+/// Rend le texte à afficher quand il n'y a rien à installer.
+pub async fn actualiser(app: &AppHandle) -> Result<String, String> {
+    if EN_COURS.swap(true, Ordering::SeqCst) {
+        return Ok("Une recherche est déjà en cours".into());
+    }
+    let r = async {
+        let courante = app.package_info().version.to_string();
+        let Some(maj) = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())? else {
+            return Ok(format!("À jour, version {courante}"));
+        };
+        maj.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+        app.restart()
+    }.await;
+    EN_COURS.store(false, Ordering::SeqCst);
+    r
+}
+
 async fn installer(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let Some(maj) = app.updater()?.check().await? else {
         return Ok(());

@@ -3,7 +3,7 @@
 -- Retour arrière : drop function if exists public.cockpit_stats_detail(date, date);
 --
 -- Mêmes définitions que les requêtes HogQL de crates/noyau/src/sources/posthog.rs :
--- ronds = nombre de `scan_completed` par jour de Paris ; installs détaillés : iPhone seulement, paywall vu, achat
+-- ronds = nombre de `scan_completed` par jour de Paris ; installs détaillés : iPhone et Android, paywall vu, achat
 -- (`direct`, aucun événement d'essai chez Zest), scan fait, scan entre N et N+1 jours après l'install (1, 7, 14, 30),
 -- identifiant du compte si achat ; portes = `paywall_shown` et `purchase_completed` par jour et par `source`.
 
@@ -22,7 +22,7 @@ appareils as (
   select a.device_id, a.install_at, (a.install_at at time zone 'Europe/Paris')::date jour, a.paywall_vu, a.achat_reussi,
          a.user_id, a.pays, a.version, a.build
   from cockpit_stats.appareil a
-  where p_installs_depuis is not null and a.nouveau and a.plateforme = 'ios'
+  where p_installs_depuis is not null and a.nouveau and a.plateforme in ('ios', 'android')
     and a.install_at >= (p_installs_depuis::timestamp at time zone 'Europe/Paris')),
 scans as (
   select a.device_id,
@@ -56,7 +56,8 @@ portes as (
     and e.ts >= (p_installs_depuis::timestamp at time zone 'Europe/Paris') and e.ts < now() + interval '1 day'
   group by 1, 2)
 select jsonb_build_object(
-  'ronds', (select coalesce(jsonb_agg(to_jsonb(ronds)), '[]') from ronds),
+  -- « ronds r » : to_jsonb(ronds) désignerait la colonne, pas la ligne
+  'ronds', (select coalesce(jsonb_agg(to_jsonb(r)), '[]') from ronds r),
   'installs', (select coalesce(jsonb_agg(to_jsonb(installs) - 'install_at' order by install_at), '[]') from installs),
   'portes', (select coalesce(jsonb_agg(to_jsonb(portes) order by jour, porte), '[]') from portes));
 $f$;

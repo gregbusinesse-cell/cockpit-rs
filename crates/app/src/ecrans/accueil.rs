@@ -42,6 +42,7 @@ pub(crate) struct Carte {
 pub struct VueAccueil {
     sous_titre: String,
     boutique: Option<String>,
+    pays: Option<String>,
     reseau_ouvert: bool,
     plan_ouvert: bool,
     heros: Heros,
@@ -56,7 +57,7 @@ pub struct VueAccueil {
     taches: Vec<Tache>,
 }
 
-/// Le revenu brut de la période en héros, et sa courbe cumulée.
+/// Le revenu de la période en héros, et sa courbe cumulée.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Heros {
@@ -68,6 +69,8 @@ struct Heros {
     ton: &'static str,
     detail: String,
     pied: String,
+    /// Le net, hors taxes et brut de RevenueCat sur la période ; None quand il ne les dit pas.
+    net: Option<String>,
     points: Vec<PointRevenu>,
 }
 
@@ -232,15 +235,17 @@ fn carte(titre: impl Into<String>, c: &Chiffres, texte: String, delta: Option<St
 
 #[tauri::command]
 pub async fn accueil(etat: State<'_, Etat>, business: Option<String>, periode: Periode) -> Rep<VueAccueil> {
-    let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    let mut l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    l.pays = crate::ecrans::pays_choisi(&etat.store)?;
     let f = Fenetre { periode, maintenant: l.maintenant };
     let aujourdhui = jour::cle(&l.maintenant);
     let ouvert = |cle: &str| -> Rep<bool> { Ok(etat.store.reglage(cle).map_err(texte)?.as_deref() != Some("0")) };
     let fil_au = if f.jour() { None } else { Some(f.au()) };
     let erreur_notes = l.derniers_passages().map_err(texte)?.remove("notes").and_then(|p| p.erreur);
     Ok(VueAccueil {
-        sous_titre: f.sous_titre(),
+        sous_titre: crate::ecrans::avec_pays(f.sous_titre(), l.pays.as_deref()),
         boutique: l.boutique.map(|b| b.brut().to_string()),
+        pays: l.pays.clone(),
         reseau_ouvert: ouvert("accueil.reseau")?,
         plan_ouvert: ouvert("accueil.plan")?,
         heros: heros(&l, &f).map_err(texte)?,
@@ -271,7 +276,14 @@ fn heros(l: &Lectures, f: &Fenetre) -> noyau::Res<Heros> {
         .collect();
     let essais = f.mesure(l, m::ESSAIS, Some(m::ESSAIS_J7), Cumul::Somme)?.valeur;
     let achats = f.mesure(l, m::ACHATS, None, Cumul::Somme)?.valeur;
-    let detail: Vec<String> = [fmt::nombre(essais, "essai"), fmt::nombre(achats, "achat")].into_iter().flatten().collect();
+    let mut detail: Vec<String> = [fmt::nombre(essais, "essai"), achats.map(|v| format!("{} {}", fmt::entier(v), mot_achat(l, v)))].into_iter().flatten().collect();
+    let ventes = if f.jour() { l.ventes_du_jour()? } else { None };
+    detail.extend(ventes.as_ref().map(|v| fmt::brut_rembourse(v.brut, v.rembourse)));
+    let pied = match (&l.pays, &ventes) {
+        (Some(_), _) => "Ventes des stores moins remboursements, avant commissions et TVA. Pays enregistré depuis le 27 nov. à midi (jours entiers à partir du 28)".into(),
+        (None, Some(_)) => format!("Brut payé sur {n} jours (taxes et commissions comprises, remboursements déduits). Aujourd'hui : ventes reçues des stores ; jours passés : RevenueCat, jours UTC"),
+        (None, None) => format!("Brut payé cumulé sur {n} jours, taxes et commissions des stores comprises, remboursements déduits (RevenueCat, jours UTC)"),
+    };
     Ok(Heros {
         periode: f.periode,
         periodes: Periode::TOUTES.iter().map(|&p| Choix { id: p, libelle: p.texte() }).collect(),
@@ -280,39 +292,51 @@ fn heros(l: &Lectures, f: &Fenetre) -> noyau::Res<Heros> {
         delta,
         ton,
         detail: if detail.is_empty() { VIDE.into() } else { detail.join(", ") },
-        pied: format!("Brut cumulé sur {n} jours, TVA et commission Apple comprises"),
+        pied,
+        net: super::argent::resume(l, f),
         points,
     })
 }
 
-/// Abonnés, essais, installs, actifs, vues TikTok, et le rang de l'app quand elle a un classement.
+/// Les achats de RevenueCat sont des abonnements payants nouveaux ; par pays, les ventes des stores comptent aussi les
+/// renouvellements.
+fn mot_achat(l: &Lectures, n: f64) -> &'static str {
+    match (l.pays.is_some(), n.abs() >= 2.0) {
+        (true, false) => "vente",
+        (true, true) => "ventes",
+        (false, false) => "nouveau payant",
+        (false, true) => "nouveaux payants",
+    }
+}
+
+/// Abonnés, essais, installs, actifs, vues TikTok, et le rang de l'app quand elle a un classement. Une carte sans
+/// chiffre ne s'affiche pas.
 fn six(l: &Lectures, f: &Fenetre) -> noyau::Res<Vec<Carte>> {
     let mut cartes = Vec::new();
     let abonnes = f.mesure(l, m::ABONNES, None, Cumul::Dernier)?;
     let ecart = fmt::ecart(abonnes.valeur, abonnes.avant);
     let mrr = f.mesure(l, m::MRR_EUR, None, Cumul::Dernier)?.valeur;
     cartes.push(carte("Abonnés", &abonnes, entier(abonnes.valeur), fmt::unites(ecart), ton(ecart, false),
-                      Some(format!("MRR {}", euros(mrr))), abonnes.serie.clone(), false));
+                      mrr.map(|v| super::argent::mrr(l, v)), abonnes.serie.clone(), false));
 
     let essais = f.mesure(l, m::ESSAIS, Some(m::ESSAIS_J7), Cumul::Somme)?;
     let ecart = fmt::ecart(essais.valeur, essais.avant);
     let en_cours = f.mesure(l, m::ESSAIS_ACTIFS, None, Cumul::Dernier)?.valeur;
     cartes.push(carte("Essais", &essais, entier(essais.valeur), essais.couverture().or_else(|| fmt::unites(ecart)),
-                      ton(ecart, false), Some(format!("{} en cours", entier(en_cours))), essais.serie.clone(), false));
+                      ton(ecart, false), en_cours.map(|v| format!("{} en cours", fmt::entier(v))), essais.serie.clone(), false));
 
     let installs = f.mesure(l, m::INSTALLS, Some(m::INSTALLS_J7), Cumul::Somme)?;
-    let conversion = installs.valeur.filter(|&i| i > 0.0).map(|i| fmt::pourcent(essais.valeur.unwrap_or(0.0) / i, 0));
     cartes.push(carte("Installs", &installs, entier(installs.valeur),
                       installs.couverture().or_else(|| fmt::evolution(installs.valeur, installs.avant)),
                       ton(fmt::ecart(installs.valeur, installs.avant), false),
-                      Some(format!("{} en essai", conversion.unwrap_or_else(|| VIDE.into()))), installs.serie.clone(), false));
+                      None, installs.serie.clone(), false));
 
     let actifs = f.mesure(l, m::ACTIFS, Some(m::ACTIFS_J7), Cumul::Moyenne)?;
     let ronds = f.mesure(l, m::RONDS, Some(m::RONDS_J7), Cumul::Somme)?.valeur;
     cartes.push(carte(if f.jour() { "Actifs" } else { "Actifs / jour" }, &actifs, entier(actifs.valeur),
                       actifs.couverture().or_else(|| fmt::evolution(actifs.valeur, actifs.avant)),
                       ton(fmt::ecart(actifs.valeur, actifs.avant), false),
-                      Some(fmt::nombre(ronds, "rond").unwrap_or_else(|| VIDE.into())), actifs.serie.clone(), false));
+                      fmt::nombre(ronds, "scan"), actifs.serie.clone(), false));
 
     let vues = f.mesure(l, m::VUES_TIKTOK, Some(m::VUES_TIKTOK_J7), Cumul::Somme)?;
     let publiees: f64 = l.publications(f.n(), &f.fin())?.iter().sum();
@@ -341,11 +365,12 @@ fn six(l: &Lectures, f: &Fenetre) -> noyau::Res<Vec<Carte>> {
             texte,
             delta: fmt::unites(gain),
             ton: ton(gain, false),
-            note: Some(note.unwrap_or_else(|| VIDE.into())),
+            note,
             serie: l.rang_jours(r.ligne.id(), &r.cle, if f.jour() { 14 } else { f.n() })?,
             inverse: true,
         });
     }
+    cartes.retain(|c| c.valeur.is_some() || c.texte == "hors top");
     Ok(cartes)
 }
 
@@ -362,16 +387,17 @@ fn semaine(l: &Lectures, aujourdhui: &str) -> noyau::Res<Semaine> {
     let b = revenu(&jour::decale(&dimanche, -7))?;
     let essais = depuis_lundi(&l.jours(m::ESSAIS, 7, &dimanche, false)?);
     let achats = depuis_lundi(&l.jours(m::ACHATS, 7, &dimanche, false)?);
+    let libelle_achats = if l.pays.is_some() { "Ventes" } else { "Nouveaux payants" };
     let revenu_lundi = depuis_lundi(&a);
     let aides = jours.iter().enumerate()
         .map(|(i, j)| format!("{} : {}, semaine d'avant {}", fmt::jour_court_cle(j), euros(a[i]), euros(b[i])))
         .collect();
     Ok(Semaine {
-        chiffres: vec![
-            MiniChiffre { libelle: "Revenu", valeur: revenu_lundi, texte: euros(revenu_lundi) },
+        chiffres: [
+            MiniChiffre { libelle: "Revenu brut", valeur: revenu_lundi, texte: euros(revenu_lundi) },
             MiniChiffre { libelle: "Essais", valeur: essais, texte: entier(essais) },
-            MiniChiffre { libelle: "Achats", valeur: achats, texte: entier(achats) },
-        ],
+            MiniChiffre { libelle: libelle_achats, valeur: achats, texte: entier(achats) },
+        ].into_iter().filter(|c| c.valeur.is_some()).collect(),
         barres: Barres {
             titre: "Cette semaine".into(),
             legende: ["Revenu".into(), "Semaine d'avant".into()],
@@ -394,10 +420,11 @@ fn score(l: &Lectures, aujourdhui: &str) -> noyau::Res<VueScore> {
         _ if global.is_none() => "Pas encore deux semaines relevées.".into(),
         _ => "Tout tient ou progresse.".into(),
     };
-    let aide = s.axes.iter()
+    let aide = s.axes.iter().filter(|a| a.note.is_some())
         .map(|a| format!("{} : {}", a.nom, a.note.map(|n| n.to_string()).unwrap_or_else(|| VIDE.into())))
         .collect::<Vec<_>>().join(", ");
-    Ok(VueScore { axes: s.axes.into_iter().map(|a| AxeRadar { nom: a.nom, note: a.note }).collect(), global, faible, aide })
+    let axes = s.axes.into_iter().filter(|a| a.note.is_some()).map(|a| AxeRadar { nom: a.nom, note: a.note }).collect();
+    Ok(VueScore { axes, global, faible, aide })
 }
 
 /// Aujourd'hui heure par heure contre le même jour une semaine avant ; sinon jour par jour contre la fenêtre d'avant.
@@ -474,14 +501,18 @@ fn reseau(l: &Lectures) -> noyau::Res<Reseau> {
     let (actifs, en_pause): (Vec<_>, Vec<_>) = lignes.into_iter().partition(|r| r.compte.actif);
     let faites: i64 = actifs.iter().map(|r| r.aujourdhui).sum();
     let visees = actifs.len() as i64 * VIDEOS_PAR_JOUR;
-    let jauge = (visees > 0).then(|| Jauge {
+    // sans aucune publication lue pour un compte actif, le compte du jour n'est pas calculable
+    let lus = actifs.iter().all(|r| r.derniere.is_some());
+    let jauge = (visees > 0 && lus).then(|| Jauge {
         texte: format!("{faites} / {visees} vidéos"),
         part: (faites as f64 / visees as f64).clamp(0.0, 1.0),
         tenue: faites >= visees,
     });
     let comptes = actifs.into_iter().chain(en_pause).map(|r| {
         let c = &r.compte;
-        let detail = if c.actif {
+        let detail = if c.actif && r.derniere.is_none() {
+            String::new()
+        } else if c.actif {
             format!("{} / {VIDEOS_PAR_JOUR}{}", r.aujourdhui,
                     r.derniere.map(|d| format!(" · {}", fmt::il_ya(&d, &l.maintenant))).unwrap_or_else(|| " aujourd'hui".into()))
         } else {
@@ -496,11 +527,11 @@ fn reseau(l: &Lectures) -> noyau::Res<Reseau> {
             actif: c.actif,
             detail,
             tenu: r.aujourdhui >= VIDEOS_PAR_JOUR,
-            abonnes: c.abonnes.map(|a| fmt::compact(a as f64)).unwrap_or_else(|| VIDE.into()),
+            abonnes: c.abonnes.map(|a| fmt::compact(a as f64)).unwrap_or_default(),
             gain: c.gain7j.map(|g| fmt::delta(g as f64, true)),
             ton_gain: ton(c.gain7j.map(|g| g as f64), false),
             aide: releve + &r.vues24h.map(|v| format!(", {} vues sur 24 h", fmt::entier(v as f64))).unwrap_or_default(),
-            aide_rail: format!("@{}, {} / {VIDEOS_PAR_JOUR} aujourd'hui", c.handle, r.aujourdhui),
+            aide_rail: if r.derniere.is_some() { format!("@{}, {} / {VIDEOS_PAR_JOUR} aujourd'hui", c.handle, r.aujourdhui) } else { format!("@{}", c.handle) },
             profil: c.plateforme.profil(&c.handle),
         }
     }).collect();

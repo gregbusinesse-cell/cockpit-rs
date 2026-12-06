@@ -1,4 +1,4 @@
-//! L'écran Équipe : la connexion d'un invité par code e-mail (docs/sources/equipe.md). La connexion et la
+//! L'écran Équipe : l'accès intégré ou la connexion d'un invité par code e-mail (docs/sources/equipe.md). La connexion et la
 //! déconnexion redémarrent l'app, qui s'ouvre alors sur l'autre base.
 use crate::commandes::{texte, Rep};
 use crate::Etat;
@@ -10,6 +10,8 @@ use tauri::{AppHandle, State};
 #[serde(rename_all = "camelCase")]
 pub struct VueEquipe {
     invite: bool,
+    /// L'accès vient de l'installeur privé : rien à saisir ni à déconnecter.
+    integre: bool,
     email: Option<String>,
     /// La clé qui publie l'instantané est dans le coffre : ce Cockpit est celui du propriétaire.
     proprietaire: bool,
@@ -20,7 +22,8 @@ pub async fn equipe_etat(etat: State<'_, Etat>) -> Rep<VueEquipe> {
     let email = equipe::session().map_err(texte)?.map(|s| s.email);
     let proprietaire = !etat.invite && etat.store.businesses().map_err(texte)?.iter()
         .any(|b| etat.collecteur.secrets.dans_trousseau(noyau::sources::supabase::NOM_CLE, b));
-    Ok(VueEquipe { invite: etat.invite, email, proprietaire })
+    let integre = etat.invite && equipe::jeton().map_err(texte)?.is_some();
+    Ok(VueEquipe { invite: etat.invite, integre, email, proprietaire })
 }
 
 #[tauri::command]

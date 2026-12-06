@@ -133,6 +133,11 @@ pub fn euros(v: f64) -> String {
     format!("{} €", if v.abs() >= 100.0 { entier(v) } else { decimal(v, 2) })
 }
 
+/// `124,93 € bruts, 12,49 € remboursés`.
+pub fn brut_rembourse(brut: f64, rembourse: f64) -> String {
+    format!("{} € bruts, {} € remboursés", decimal(brut, 2), decimal(rembourse, 2))
+}
+
 /// `dont 4,10 € de voix`.
 pub fn dont_voix(v: f64) -> String { format!("dont {} de voix", euros(v)) }
 

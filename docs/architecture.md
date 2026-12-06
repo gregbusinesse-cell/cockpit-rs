@@ -40,7 +40,7 @@ Dépendances du workspace : `rusqlite` (SQLite embarqué, `bundled`), `tokio`, `
 | `dimension` | Les réponses de l'onboarding qui découpent les installs. |
 | `jour` | Jours de Paris (`yyyy-MM-dd`) et dates ISO, comme la version macOS les écrit. |
 | `modeles`, `modeles_veille` | Ce que les sources écrivent et que les lectures rendent (`Plateforme`, `Passage`, `Evenement`, `VideoVeille`…). |
-| `equipe` | Le partage avec l'équipe : connexion d'un invité, liste blanche de l'instantané, publication ([`sources/equipe.md`](sources/equipe.md)). |
+| `equipe` | Le partage avec l'équipe : accès d'un invité (intégré ou par e-mail), liste blanche de l'instantané, publication ([`sources/equipe.md`](sources/equipe.md)). |
 | `erreur` | `Erreur` (dont `NonConfigure`, `Format`, `Commande`, `Sql`) et `Res`. |
 | `collecte` | Le moteur : `collecteur` (`Collecteur`, un tour par minute, `REPRISE_APRES_ECHEC` 600 s, `FRAICHEUR_NOTIF` 2 h, réglage `collecte.pause`), `source` (le trait `Source` et `Contexte`), `http` (`Http`, rejoue les 429 et 5xx), `gcloud` (jeton Google par l'ADC), `secrets`, `jwt` (ES256 pour ASC, RS256 pour Google), `commande` (programmes locaux, `chemins::outils()` d'abord), `safari` (cookies de Safari), `hote` (le trait `Hote`, `Navigateur`, `SansInterface`), `ytdlp` (dont le nightly géré par l'app), `miniatures` (cache des images). Règles dans [`collecte.md`](collecte.md). |
 | `sources` | Une source par fichier ou dossier, et `toutes()`, le registre dans l'ordre de Santé. Fiches dans [`sources/`](sources/README.md). |

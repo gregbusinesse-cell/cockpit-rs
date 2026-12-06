@@ -41,6 +41,7 @@ impl Source for TikTok {
         let comptes = comptes_suivis(ctx, Plateforme::Tiktok, "aucun compte TikTok suivi, en ajouter dans Vidéos")?;
 
         let mut echecs = vec![];
+        let mut sans_profil = vec![];
         if let Err(e) = ytdlp::tenir_a_jour(&ctx.http).await {
             echecs.push(format!("yt-dlp nightly : {e}"));
         }
@@ -64,6 +65,7 @@ impl Source for TikTok {
                         images.insert(miniatures::avatar(&c.id()), a);
                     }
                 }
+                Err(e) if e.to_string().contains(ANTI_ROBOT) => sans_profil.push(format!("@{}", c.handle)),
                 Err(e) => echecs.push(format!("profil @{} : {e}", c.handle)),
             }
         }
@@ -186,6 +188,12 @@ impl Source for TikTok {
             Ok(lignes)
         })?;
         sans_echec(&echecs)?;
+        // TikTok protège sa page de profil : on ne contourne pas sa vérification, on le dit
+        if !sans_profil.is_empty() {
+            let suite = sans_studio.map(|m| format!(" ; {m}")).unwrap_or_default();
+            return Err(Erreur::NonConfigure(format!(
+                "vidéos et vues relevées ; abonnés de {} non relevés : {ANTI_ROBOT}{suite}", sans_profil.join(", "))));
+        }
         if let Some(m) = sans_studio {
             return Err(Erreur::NonConfigure(m));
         }
@@ -273,6 +281,9 @@ async fn compte_session(cookie: &str, http: &Http) -> Res<String> {
 
 // décodage
 
+/// La page de vérification que TikTok sert parfois à la place d'un profil.
+const ANTI_ROBOT: &str = "TikTok demande une vérification anti-robot sur la page de profil";
+
 /// Les compteurs d'un compte et son avatar, lus dans le JSON de sa page publique.
 pub fn profil(page: &[u8], compte: &str, at: &Date) -> Res<(crate::modeles::ReleveCompte, Option<String>)> {
     let html = String::from_utf8_lossy(page);
@@ -285,7 +296,9 @@ pub fn profil(page: &[u8], compte: &str, at: &Date) -> Res<(crate::modeles::Rele
         let info = o.get("__DEFAULT_SCOPE__")?.get("webapp.user-detail")?.get("userInfo")?;
         Some((info.get("stats")?.as_object()?.clone(), info.get("user").cloned()))
     };
-    let Some((stats, user)) = lu() else { return Err(format_err("page de profil sans compteurs")) };
+    let Some((stats, user)) = lu() else {
+        return Err(format_err(if html.contains("SlardarWAF") { ANTI_ROBOT } else { "page de profil sans compteurs" }))
+    };
     let entier = |k: &str| stats.get(k).and_then(Value::as_i64);
     let image = |k: &str| user.as_ref().and_then(|u| u.get(k)).and_then(Value::as_str).map(String::from);
     let r = crate::modeles::ReleveCompte {
@@ -497,6 +510,8 @@ mod tests {
         });
         assert_eq!(avatar.as_deref(), Some("https://x/a.jpg"));
         assert!(profil(b"<html></html>", "x", &at).is_err());
+        let waf = profil(br#"<script id="slardar-config">{"slardarClient": "SlardarWAF"}</script>"#, "x", &at).unwrap_err();
+        assert!(waf.to_string().contains(ANTI_ROBOT));
     }
 
     #[test]

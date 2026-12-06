@@ -60,6 +60,21 @@ export function choixBoutique(ctx, boutique) {
   );
 }
 
+/** Le pays du store, gardé dans le réglage `pays` : seuls le revenu, les achats et les essais l'ont. */
+export function choixPays(ctx, pays) {
+  const choix = [
+    { id: null, libelle: "Tous pays" },
+    { id: "FR", libelle: "France" },
+    { id: "US", libelle: "États-Unis" },
+    { id: "CH", libelle: "Suisse" },
+    { id: "BE", libelle: "Belgique" },
+    { id: "autres", libelle: "Autres" },
+  ];
+  return piluleMenu(choix.find((c) => c.id === (pays ?? null))?.libelle ?? "Tous pays", "Pays du store : revenu, achats et essais", () =>
+    choix.map((c) => ({ libelle: c.libelle, actif: c.id === (pays ?? null), faire: () => ctx.appeler("ecrire_reglage", { cle: "pays", valeur: c.id }) })),
+  );
+}
+
 /** Une carte `Carte` de Rust, déjà écrite ; `cle` garde le chiffre d'un rendu à l'autre. */
 export function carteKpi(c, cle, { grande = false } = {}) {
   return kpi({ titre: c.titre, valeur: c.valeur, format: () => c.texte, delta: c.delta, ton: c.ton, note: c.note, serie: c.serie, inverse: c.inverse, grande, cle });

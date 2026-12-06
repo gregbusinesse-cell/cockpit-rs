@@ -95,17 +95,15 @@ export function panneauPlan(ctx, plan, taches, ouvert, basculer) {
   return h(
     "aside",
     { class: "lateral plan-lateral ouvert" },
-    h(
+    plan.sections.length > 0 && h(
       "section",
       { class: "panneau verre plan" },
       enTetePanneau("Plan", boutonPanneau("barreDroite", "Replier le plan", basculer)),
       h("div", { class: "plan-date" }, plan.date),
-      plan.sections.length
-        ? h("div", { class: "plan-sections" }, plan.sections.map(section))
-        : [vide(plan.vide), h("div", { class: "espace" })],
+      h("div", { class: "plan-sections" }, plan.sections.map(section)),
       h("div", null, lienSecondaire("Ouvrir Notes", () => ctx.appeler("ouvrir_notes"), "↗")),
     ),
-    panneauTaches(ctx, taches),
+    taches.length > 0 && panneauTaches(ctx, taches),
   );
 }
 

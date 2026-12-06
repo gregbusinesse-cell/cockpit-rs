@@ -100,7 +100,17 @@ input, textarea, [contenteditable] { user-select: text; }
 /* sources */
 .bande-sources { position: relative; }
 .bande-sources .points { display: inline-flex; gap: var(--e-s); }
-@media (max-width: 1240px) { .bande-sources .tag { display: none; } }
+@media (max-width: 1400px) { .bande-sources .tag { display: none; } }
+/* fenêtre étroite : la barre du haut se resserre pour que rien ne sorte à droite */
+@media (max-width: 1300px) {
+  .barre-haut { gap: var(--e-m); padding: 0 var(--e-m); }
+  .barre-haut .tiers { gap: var(--e-s); }
+  .barre-haut .bouton-capsule:not(.rond) { padding: 0 var(--e-m); }
+  .navigation { gap: var(--e-m); }
+  .item-nav { padding: 0 var(--e-m); }
+  .barre-haut .agrandir .tag, .barre-haut .bouton-capsule[title="Rechercher"] .tag { display: none; }
+  .fenetre { margin-right: calc(var(--e-m) * -1); }
+}
 .bulle {
   --rayon: var(--r-bloc);
   position: absolute;

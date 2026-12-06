@@ -18,7 +18,7 @@ Lu dans `entries[]` (`ytdlp::lire_liste`) : l'id, l'URL, la date de publication,
 
 ## Le profil : la page publique
 
-`GET https://www.tiktok.com/@<compte>` avec un User-Agent de navigateur (`UA_NAVIGATEUR`, `crates/noyau/src/collecte/http.rs`), sans cookie. Le JSON du `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">`, sous `__DEFAULT_SCOPE__["webapp.user-detail"].userInfo` (`profil`) : `stats.followerCount`, `videoCount`, `heartCount` (sinon `heart`) font un `compte_releve` ; `user.avatarMedium` (sinon `avatarThumb`) est l'avatar. Sans ce bloc : `Format` « page de profil sans compteurs ».
+`GET https://www.tiktok.com/@<compte>` avec un User-Agent de navigateur (`UA_NAVIGATEUR`, `crates/noyau/src/collecte/http.rs`), sans cookie. Le JSON du `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">`, sous `__DEFAULT_SCOPE__["webapp.user-detail"].userInfo` (`profil`) : `stats.followerCount`, `videoCount`, `heartCount` (sinon `heart`) font un `compte_releve` ; `user.avatarMedium` (sinon `avatarThumb`) est l'avatar. Sans ce bloc : `Format` « page de profil sans compteurs ». TikTok sert parfois à la place une page de vérification anti-robot (`SlardarWAF`) : elle n'est pas contournée ; les vidéos et leurs compteurs viennent quand même de yt-dlp, les abonnés gardent leur dernier relevé (daté dans l'infobulle), et la source finit en gris avec « abonnés de @… non relevés ».
 
 ## La session
 

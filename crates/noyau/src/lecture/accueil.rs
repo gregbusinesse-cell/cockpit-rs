@@ -54,7 +54,9 @@ impl Lectures<'_> {
     pub fn score(&self, fin: &str) -> Res<Score> {
         fn semaines(v: &[Option<f64>]) -> (Option<f64>, Option<f64>) {
             let n = v.len();
-            (Cumul::Somme.de(&v[n.saturating_sub(7)..]), Cumul::Somme.de(&v[..n.min(7)]))
+            // une semaine à laquelle il manque un jour ne se compare pas
+            let entiere = |s: &[Option<f64>]| if s.contains(&None) { None } else { Cumul::Somme.de(s) };
+            (entiere(&v[n.saturating_sub(7)..]), entiere(&v[..n.min(7)]))
         }
         fn taux(e: Option<f64>, i: Option<f64>) -> Option<f64> { i.and_then(|i| (i > 0.0).then(|| e.unwrap_or(0.0) / i)) }
         let videos = semaines(&self.publications(14, fin)?.into_iter().map(Some).collect::<Vec<_>>());

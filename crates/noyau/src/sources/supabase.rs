@@ -48,11 +48,12 @@ fn appel(b: &Business, cle: &str, fonction: &str, corps: &Value) -> Res<Requete>
 impl Source for Supabase {
     fn id(&self) -> &'static str { "supabase" }
     fn nom(&self) -> &'static str { "Supabase" }
-    fn cadence(&self) -> i64 { 5 * 60 }
+    fn cadence(&self) -> i64 { 60 }
 
     async fn collecte(&self, ctx: &Contexte) -> Res<usize> {
         let mut lignes = 0;
         let mut configures = 0;
+        let mut echec = None;
         for b in &ctx.businesses {
             if b.config.supabase_url.is_none() {
                 continue;
@@ -64,22 +65,16 @@ impl Source for Supabase {
             };
             configures += 1;
             let aujourdhui = jour::aujourdhui();
-            let corps = json!({"quoi": "series", "p_depuis": jour::decale(&aujourdhui, -40)});
-            let data = ctx.http.donnees(&requete(b, &cle, &corps)?).await.map_err(|e| revenuecat::nomme(e, b))?;
-            let lu = decoder(&data).map_err(|e| revenuecat::nomme(e, b))?;
-            let points = points(&lu, &aujourdhui);
-            ctx.store.lot(|| {
-                effacer_semaine_davant(&ctx.store, &b.id)?;
-                for (m, j, v) in &points {
-                    ctx.store.serie(&b.id, m, j, -1, *v)?;
-                }
-                Ok(())
-            })?;
-            lignes += points.len();
-            // comme les alertes : sans le détail, le passage reste bon, et il sera redemandé au suivant
+            let corps = json!({"p_depuis": jour::decale(&aujourdhui, -40)});
+            let data = ctx.http.donnees(&appel(b, &cle, "cockpit_stats_live", &corps)?).await
+                .map_err(|e| revenuecat::nomme(e, b))?;
+            let direct: Direct = crate::collecte::http::decoder(&data).map_err(|e| revenuecat::nomme(e, b))?;
+            lignes += ctx.store.lot(|| ecrire_direct(&ctx.store, &b.id, &direct, &aujourdhui))?;
+            let lu = direct.series;
+            // un échec du détail laisse le reste s'écrire, puis fait échouer le passage : Santé le montre
             match detailler(b, &cle, ctx).await {
                 Ok(n) => lignes += n,
-                Err(e) => eprintln!("détail : {e}"),
+                Err(e) => echec = Some(format_err(format!("{}, scans et installs : {e}", b.nom))),
             }
             // sans ses alertes, le passage reste bon : l'échec est dit dans la liste elle-même
             if let Err(e) = veiller(b, &cle, ctx).await {
@@ -94,8 +89,118 @@ impl Source for Supabase {
         if configures == 0 {
             return Err(Erreur::NonConfigure(format!("aucun business avec une adresse Supabase et la clé {NOM_CLE}")));
         }
-        Ok(lignes)
+        match echec {
+            Some(e) => Err(e),
+            None => Ok(lignes),
+        }
     }
+}
+
+/// La réponse de `cockpit_stats_live` (la porte du jeton la rend aussi, sans les achats) : les cumuls complétés pour
+/// aujourd'hui, les scans et les totaux des stores.
+#[derive(Debug, Deserialize)]
+pub struct Direct {
+    pub series: Lu,
+    pub scans: Vec<Ronds>,
+    pub ventes: Vec<Vente>,
+}
+
+/// Écrit les actifs, installs, essais, scans et ventes lus en direct ; le fil des achats reste à l'appelant.
+pub fn ecrire_direct(store: &Store, business: &str, d: &Direct, aujourdhui: &str) -> Res<usize> {
+    effacer_semaine_davant(store, business)?;
+    let mut points = points(&d.series, aujourdhui);
+    points.extend(points_ronds(&d.scans, aujourdhui));
+    for (m, j, v) in &points {
+        store.serie(business, m, j, -1, *v)?;
+    }
+    Ok(points.len() + ecrire_ventes(store, business, &d.ventes, aujourdhui)?)
+}
+
+/// Les segments précalculés de l'écran Data (cockpit_stats_v8_segments.sql).
+pub async fn segments(b: &Business, ctx: &Contexte) -> Res<Value> {
+    let cle = ctx.secrets.valeur(NOM_CLE, b).await?;
+    let data = ctx.http.donnees(&appel(b, &cle, "cockpit_stats_segments", &json!({}))?).await?;
+    crate::collecte::http::decoder(&data)
+}
+
+/// Les comptes de l'onglet « Suivi » (cockpit_stats_v11_suivi.sql), précalculés toutes les heures.
+pub async fn suivi(b: &Business, ctx: &Contexte) -> Res<Value> {
+    let cle = ctx.secrets.valeur(NOM_CLE, b).await?;
+    let data = ctx.http.donnees(&appel(b, &cle, "cockpit_stats_suivi", &json!({}))?).await?;
+    crate::collecte::http::decoder(&data)
+}
+
+/// Les comptes de l'onglet « Liens » (cockpit_stats_v12_liens.sql), précalculés toutes les heures.
+pub async fn liens(b: &Business, ctx: &Contexte) -> Res<Value> {
+    let cle = ctx.secrets.valeur(NOM_CLE, b).await?;
+    let data = ctx.http.donnees(&appel(b, &cle, "cockpit_stats_liens", &json!({}))?).await?;
+    crate::collecte::http::decoder(&data)
+}
+
+/// Le brut et le net lus chez RevenueCat, recopiés pour les invités.
+pub async fn ecrire_argent(b: &Business, ctx: &Contexte, argent: &Value) -> Res<()> {
+    let cle = ctx.secrets.valeur(NOM_CLE, b).await?;
+    ctx.http.donnees(&appel(b, &cle, "cockpit_stats_argent_ecrire", &json!({"p": argent}))?).await?;
+    Ok(())
+}
+
+/// Le premier jour entier où les achats des stores portent leur pays (enregistré depuis le 27 nov. à midi).
+pub const PAYS_DEPUIS: &str = "2026-11-28";
+
+/// Le premier jour de ventes relu.
+pub fn depuis_ventes(aujourdhui: &str) -> String { jour::decale(aujourdhui, -JOURS_RONDS).max(DEPUIS.to_string()) }
+
+/// Une ligne de `cockpit_stats_ventes` : un jour, une plateforme, un pays du store.
+#[derive(Debug, Deserialize)]
+pub struct Vente {
+    pub jour: String,
+    pub pf: String,
+    pub pays: String,
+    pub brut: f64,
+    pub rembourse: f64,
+    pub ventes: f64,
+    pub essais: f64,
+}
+
+/// Écrit chaque jour depuis `depuis_ventes`, pour le total et chaque store, tous pays puis pays par pays ; un jour sans
+/// vente vaut zéro.
+pub fn ecrire_ventes(store: &Store, business: &str, lues: &[Vente], aujourdhui: &str) -> Res<usize> {
+    let debut = depuis_ventes(aujourdhui);
+    let boutiques = [(None, None), (Some(Boutique::AppStore), Some("ios")), (Some(Boutique::PlayStore), Some("android"))];
+    let pays: Vec<Option<&str>> = std::iter::once(None).chain(metrique::PAYS_STORE.map(Some)).collect();
+    let mut n = 0;
+    let mut j = debut;
+    while j.as_str() <= aujourdhui {
+        for (boutique, pf) in boutiques {
+            for &p in &pays {
+                let mut t = [0.0; 4];
+                for v in lues.iter().filter(|v| v.jour == j && pf.is_none_or(|x| v.pf == x) && p.is_none_or(|x| v.pays == x)) {
+                    for (t, x) in t.iter_mut().zip([v.brut, v.rembourse, v.ventes, v.essais]) {
+                        *t += x;
+                    }
+                }
+                let [brut, rembourse, ventes, essais] = t;
+                for (m, valeur) in [(metrique::VENTES_NET, brut - rembourse), (metrique::VENTES_BRUT, brut),
+                                    (metrique::VENTES_REMBOURSE, rembourse), (metrique::VENTES_NB, ventes),
+                                    (metrique::VENTES_ESSAIS, essais)] {
+                    let mut nom = boutique.map_or_else(|| m.to_string(), |b| b.metrique(m));
+                    if let Some(p) = p {
+                        nom = metrique::dans_pays(&nom, p);
+                        // sans pays enregistré, un total par pays serait faux : pas de chiffre
+                        if j.as_str() < PAYS_DEPUIS {
+                            store.db.execute("delete from serie where business = ? and metrique = ? and jour = ? and heure = -1",
+                                             crate::p![business, nom.as_str(), j.as_str()])?;
+                            continue;
+                        }
+                    }
+                    store.serie(business, &nom, &j, -1, valeur)?;
+                    n += 1;
+                }
+            }
+        }
+        j = jour::decale(&j, 1);
+    }
+    Ok(n)
 }
 
 /// La première semaine reprise n'a pas de « sept jours avant » mesuré : les `_j7` que PostHog y avait laissés, presque
@@ -244,7 +349,7 @@ pub struct Ronds {
     pub ronds_a_cette_heure: f64,
 }
 
-/// Un install iPhone ; `client`, `pays`, `version` et `build` sont des textes vides quand ils manquent.
+/// Un install (iPhone ou Android) ; `client`, `pays`, `version` et `build` sont des textes vides quand ils manquent.
 #[derive(Debug, Deserialize)]
 pub struct LigneInstall {
     pub jour: String,
@@ -425,6 +530,27 @@ mod tests {
         // le 25 n'est pas un jour complet : jamais écrit
         assert_eq!(valeur("actifs", "2026-11-25"), None);
         assert_eq!(valeur("actifs_j7", "2026-12-04"), Some(13.0));
+    }
+
+    #[test]
+    fn ventes_du_jour_nettes_par_store_et_pays() {
+        let lues: Vec<Vente> = serde_json::from_str(r#"[
+            {"jour": "2026-12-05", "pf": "ios", "pays": "FR", "brut": 90, "rembourse": 12.5, "ventes": 5, "essais": 2},
+            {"jour": "2026-12-05", "pf": "android", "pays": "US", "brut": 35, "rembourse": 0, "ventes": 2, "essais": 1}]"#).unwrap();
+        let s = crate::essai::store();
+        s.serie("roleo", metrique::REVENU_EUR, "2026-12-05", -1, 47.0).unwrap();
+        ecrire_ventes(&s, "roleo", &lues, "2026-12-05").unwrap();
+        let mut l = crate::lecture::Lectures::new(&s.db, s.businesses().unwrap());
+        l.maintenant = jour::depuis_iso("2026-12-05T20:00:00Z").unwrap();
+        // aujourd'hui, les stores remplacent la courbe de RevenueCat
+        assert_eq!(l.valeur(metrique::REVENU_EUR, "2026-12-05", false).unwrap(), Some(112.5));
+        assert_eq!(l.jours(metrique::REVENU_EUR, 2, "2026-12-05", false).unwrap()[1], Some(112.5));
+        l.pays = Some("US".into());
+        assert_eq!(l.valeur(metrique::REVENU_EUR, "2026-12-05", false).unwrap(), Some(35.0));
+        assert_eq!(l.valeur(metrique::ESSAIS, "2026-12-05", false).unwrap(), Some(1.0));
+        assert_eq!(l.valeur(metrique::INSTALLS, "2026-12-05", false).unwrap(), None);
+        l.boutique = Some(Boutique::AppStore);
+        assert_eq!(l.valeur(metrique::REVENU_EUR, "2026-12-05", false).unwrap(), Some(0.0));
     }
 
     #[test]

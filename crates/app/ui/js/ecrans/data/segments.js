@@ -1,0 +1,179 @@
+// « Segments » : la vue globale, puis les pays des stores, puis l'onboarding, les paywalls, l'usage et les restrictions
+// des installs des 30 derniers jours (commande `segments`, cockpit_stats_v8_segments.sql). Que des totaux précalculés ;
+// jamais de bloc vide : ce qui n'a pas de chiffre n'est pas affiché. Les cases « moins de 5 » sont masquées au serveur.
+
+import { h, bloc, enTetePanneau, segmente, rendu } from "../../composants.js";
+import { piluleMenu } from "../app/outils.js";
+import { tableauArgent } from "./argent.js";
+import { nb, dec, euros, duree, lisible, table, barre, barresH, cartes, note, ECRANS_OB, MINIMUM } from "./nouveau.js";
+
+// assez d'installs pour classer des groupes entre eux
+const A_CLASSER = 100;
+const choix = { section: "global", groupe: "tous|" };
+const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"], ["manque", "Pas encore mesuré"]];
+const PAYS = { FR: "France", US: "États-Unis", BE: "Belgique", CH: "Suisse", autres: "Autres pays" };
+const GROUPES = { "tous|": "Tous les installs", "chemin|general": "Chemin général", "chemin|grossesse": "Chemin grossesse", "chemin|avant_choix": "Arrêté avant le choix du chemin",
+  "paywall|freemium": "Freemium", "paywall|hard": "Paywall bloquant", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
+  "classement|inscrit": "Inscrits au classement", "classement|non_inscrit": "Pas au classement", "store|ios": "iPhone", "store|android": "Android" };
+const QUESTIONS = [["g_feel", "Ce qui pèse le plus (douleur principale)"], ["g_worry", "Objectifs choisis (chemin grossesse ou général, plusieurs réponses)"], ["g_gWorry", "Objectifs choisis, second écran (plusieurs réponses)"], ["g_source", "Comment ils ont connu Zest"], ["g_whom", "Pour qui"]];
+const SOURCES = { auto: "Fin d'onboarding", daily: "Rappel du jour", user: "Ouvert par la personne", manage: "Gestion de l'abonnement", "gate:scans_illimites": "Limite de scans atteinte", "gate:scan_menu": "Scan de menu" };
+const POUR_QUI = { me: "Pour soi", family: "Pour la famille", child: "Pour un enfant", relative: "Pour un proche" };
+
+const nom = (type, cle) => GROUPES[`${type}|${cle}`] ?? (type === "restriction" ? (cle === "aucune" ? "Aucune restriction" : lisible(cle)) : lisible(cle));
+/** « 12,3 % (45/366) » ; « moins de 5 » quand le serveur a masqué la case ; grisé sous 30. */
+function t(n, base) {
+  if (base == null || n === null) return h("small", null, "moins de 5");
+  if (!base) return "";
+  const peu = base < MINIMUM;
+  return h("span", { class: peu ? "nd-peu" : null, title: peu ? "Trop peu de données pour conclure" : null },
+    h("b", null, dec((100 * n) / base) + " %"), h("small", null, ` ${nb(n)}/${nb(base)}`));
+}
+const compte = (n) => (n === null ? "moins de 5" : nb(n));
+const date = (v) => new Date(v).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+
+function globale(s, g) {
+  const a = g("tous", "");
+  if (!a) return [];
+  const marches = [["Installs", a.installs], ["Onboarding fini", a.ob_fini], ["Paywall vu", a.paywall], ["Achat lancé", a.lances], ["Achat réussi dans l'app", a.achats], ["A payé (stores)", a.payants]];
+  return [
+    cartes(
+      ["Installs", nb(a.installs), `depuis le ${date(s.premier ?? s.depuis)}`],
+      ["Onboarding fini", dec((100 * a.ob_fini) / a.installs) + " %", nb(a.ob_fini) + " installs"],
+      ["Essais (stores)", dec((100 * a.essais) / a.installs) + " %", `${nb(a.essais)} installs en essai`],
+      a.essais_finis > 0 && ["Essai fini puis payé", dec((100 * a.essais_payes) / a.essais_finis) + " %", `${nb(a.essais_payes)} sur ${nb(a.essais_finis)} essais terminés`],
+      a.base_j1 > 0 && ["Retour J1", dec((100 * a.j1) / a.base_j1) + " %", `${nb(a.j1)} sur ${nb(a.base_j1)}`],
+      a.base_j7 >= MINIMUM && ["Retour J7", dec((100 * a.j7) / a.base_j7) + " %", `${nb(a.j7)} sur ${nb(a.base_j7)}`],
+      a.minutes_med != null && ["Temps dans l'app", dec(a.minutes_med) + " min", "médiane par install, depuis l'install"],
+    ),
+    barresH("De l'install au paiement", marches.map(([titre, n]) => [titre, n / a.installs, dec((100 * n) / a.installs) + " %", nb(n), false])),
+    table("iPhone et Android", ["Store", "Installs", "Onboarding fini", "Paywall vu", "Essai", "A payé"],
+      ["ios", "android"].map((c) => g("store", c)).filter(Boolean).map((x) => [nom("store", x.cle), nb(x.installs), t(x.ob_fini, x.installs), t(x.paywall, x.installs), t(x.essais, x.installs), t(x.payants, x.installs)])),
+  ];
+}
+
+function pays(s) {
+  const l = s.pays ?? [];
+  const ordre = ["FR", "US", "BE", "CH", "autres"];
+  const tries = l.slice().sort((a, b) => ordre.indexOf(a.pays) - ordre.indexOf(b.pays)).filter((x) => x.essais || x.ventes || +x.rembourse);
+  return [
+    note(`Pays du store (celui du compte qui paie), le seul fiable. Essais et ventes depuis le 27 nov. à midi (jours entiers à partir du 28). Les montants brut et net par pays sont dans le tableau au-dessus.`),
+    table("Essais et ventes par pays", ["Pays", "Essais démarrés", "Essais résiliés", "Essais devenus payants", "Ventes"],
+      tries.map((x) => [PAYS[x.pays] ?? x.pays, nb(x.essais), nb(x.essais_resilies), nb(x.conversions), nb(x.ventes)])),
+    tries.some((x) => x.pays === "US") ? null : note("États-Unis : aucun essai ni vente vu par les stores sur la période."),
+    note("Installs, onboarding et usage par pays : pas disponibles. L'app envoie « FR » pour tout le monde (bug en cours de correction) ; ces vues arriveront avec la prochaine version de l'app."),
+  ];
+}
+
+function choixGroupe(s, relire) {
+  const possibles = s.groupes.filter((x) => ["tous", "chemin", "restriction"].includes(x.type) && x.installs >= MINIMUM && s.etapes.some((e) => e.type === x.type && e.cle === x.cle));
+  if (!possibles.some((x) => `${x.type}|${x.cle}` === choix.groupe)) choix.groupe = "tous|";
+  const [type, cle] = choix.groupe.split("|");
+  const libelle = (x) => `${nom(x.type, x.cle)} · ${nb(x.installs)} installs`;
+  const bouton = piluleMenu(nom(type, cle), "Voir le parcours d'un groupe", () =>
+    possibles.map((x) => ({ libelle: libelle(x), actif: `${x.type}|${x.cle}` === choix.groupe, faire: () => { choix.groupe = `${x.type}|${x.cle}`; rendu.calme = true; relire(); } })));
+  return { type, cle, el: h("div", { class: "nd-titre" }, h("b", null, "Parcours de"), bouton) };
+}
+
+function onboarding(s, g, relire) {
+  const c = choixGroupe(s, relire);
+  const a = g(c.type, c.cle);
+  const etapes = s.etapes.filter((e) => e.type === c.type && e.cle === c.cle);
+  const max = Math.max(0, ...etapes.map((e) => e.vus));
+  // un écran vu par presque personne du groupe vient d'un autre chemin
+  const gardees = etapes.filter((e) => e.vus >= max * 0.05);
+  const pire = gardees.filter((e) => e.arretes > 0 && e.vus >= MINIMUM).sort((x, y) => y.arretes / y.vus - x.arretes / x.vus).slice(0, 3);
+  const reponses = (pas) => {
+    const l = s.reponses.filter((r) => r.type === c.type && r.cle === c.cle && r.pas === pas);
+    return l.map((r) => [pas === "g_whom" ? POUR_QUI[r.reponse] ?? r.reponse : r.reponse, nb(r.n), t(r.n, r.total)]);
+  };
+  return [
+    c.el,
+    a ? cartes(["Installs", nb(a.installs), null], a.ob_fini != null && ["Onboarding fini", dec((100 * a.ob_fini) / a.installs) + " %", nb(a.ob_fini)], pire[0] && ["Écran où le plus s'arrêtent", ECRANS_OB[pire[0].etape] ?? lisible(pire[0].etape), `${dec((100 * pire[0].arretes) / pire[0].vus)} % de ceux qui le voient`]) : null,
+    table("Écran par écran", ["Écran", "L'ont vu", "S'arrêtent là", "Temps médian", "Ont passé", "Revenus en arrière"],
+      gardees.map((e) => [ECRANS_OB[e.etape] ?? lisible(e.etape), barre(e.vus, max), e.arretes === 0 ? "aucun" : t(e.arretes, e.vus), e.secondes == null ? "" : duree(+e.secondes), e.passes === 0 ? "" : compte(e.passes), e.retours === 0 ? "" : compte(e.retours)]),
+      "« s'arrêtent là » : dernier écran vu par une install qui n'a pas fini"),
+    QUESTIONS.map(([pas, titre]) => table(titre, ["Réponse", "Personnes", "Part de ceux qui ont répondu"], reponses(pas), "huit réponses les plus données")),
+  ];
+}
+
+function paywalls(s, g) {
+  const variantes = ["freemium", "hard"].map((c) => g("paywall", c)).filter(Boolean);
+  const ligne = (x) => [nom(x.type, x.cle), nb(x.installs), t(x.paywall, x.installs), t(x.lances, x.paywall), t(x.annules, x.lances), t(x.essais, x.paywall), t(x.essais_resilies, x.essais), x.essais_finis ? t(x.essais_payes, x.essais_finis) : "essais en cours", t(x.payants, x.paywall)];
+  const colonnes = ["Variante", "Installs", "Paywall vu", "Achat lancé", "Annulé", "En essai", "Essai résilié", "Essai fini puis payé", "A payé"];
+  const classees = variantes.filter((x) => x.paywall >= A_CLASSER && x.essais != null).sort((a, b) => b.essais / b.paywall - a.essais / a.paywall);
+  return [
+    table("Par variante de paywall", colonnes, variantes.map(ligne), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),
+    classees.length > 1 ? cartes(["Met le plus en essai", nom("paywall", classees[0].cle), dec((100 * classees[0].essais) / classees[0].paywall) + " % des vus"], ["Met le moins en essai", nom("paywall", classees.at(-1).cle), dec((100 * classees.at(-1).essais) / classees.at(-1).paywall) + " % des vus"]) : null,
+    table("D'où le paywall s'ouvre", ["Source", "L'ont vu", "Ont réussi un achat ensuite"],
+      (s.sources ?? []).map((x) => [SOURCES[x.source] ?? x.source, nb(x.vus), t(x.achats, x.vus)]), "une personne peut compter dans plusieurs sources"),
+    note("Essais et payants : abonnements vus par les stores, rattachés à l'install par le compte ou par l'heure de l'achat. Environ un abonnement sur six ne se rattache à aucune install : ces taux sont un plancher."),
+  ];
+}
+
+const USAGES = [
+  ["Installs", (x) => nb(x.installs)], ["Jours actifs (moyenne)", (x) => dec(+x.jours, 2)], ["Temps dans l'app (médiane)", (x) => dec(+x.minutes_med) + " min"],
+  ["Scans par install (moyenne)", (x) => dec(+x.scans_moy, 2)], ["Ont scanné à la 1re visite", (x) => t(x.scan_1re, x.installs)], ["Retour J1", (x) => (x.base_j1 ? t(x.j1, x.base_j1) : "")],
+  ["Retour J7", (x) => (x.base_j7 ? t(x.j7, x.base_j7) : "")], ["Ont ouvert les recettes", (x) => t(x.f_recettes, x.installs)], ["Ont ouvert les courses", (x) => t(x.f_courses, x.installs)],
+  ["Ont ouvert les restaurants", (x) => t(x.f_restaurants, x.installs)], ["Ont ouvert le profil", (x) => t(x.f_profil, x.installs)], ["Ont ouvert une recette", (x) => t(x.a_recette, x.installs)],
+  ["Ont enregistré un produit", (x) => t(x.a_liste, x.installs)],
+];
+
+function dansLapp(s, g) {
+  const compare = (titre, paires, aide) => {
+    const l = paires.map(([type, cle]) => g(type, cle)).filter(Boolean);
+    return l.length < 2 ? null : table(titre, ["", ...l.map((x) => nom(x.type, x.cle))], USAGES.map(([libelle, v]) => [libelle, ...l.map(v)]), aide);
+  };
+  const a = g("tous", "");
+  const parts = (titre, cases) => barresH(titre, cases.filter(([, n]) => n > 0).map(([libelle, n]) => [libelle, n / a.installs, dec((100 * n) / a.installs) + " %", nb(n), false]), "part des installs");
+  return [
+    a ? parts("Scans avant de quitter l'app la première fois", [["Aucun scan", a.s0], ["1 scan", a.s1], ["2 ou 3 scans", a.s23], ["4 scans et plus", a.s4]]) : null,
+    a ? parts("Jours où ils sont revenus", [["Un seul jour", a.d1], ["2 ou 3 jours", a.d23], ["4 à 7 jours", a.d47], ["8 jours et plus", a.d8]]) : null,
+    compare("Gratuits contre abonnés", [["offre", "gratuit"], ["offre", "abonne"]], "abonné : essai ou paiement vu, ou achat réussi dans l'app"),
+    compare("Classement contre les autres", [["classement", "inscrit"], ["classement", "non_inscrit"]], "ceux qui s'inscrivent sont déjà plus engagés : ce n'est pas la preuve que le classement les retient"),
+    compare("iPhone contre Android", [["store", "ios"], ["store", "android"]]),
+  ];
+}
+
+function restrictions(s) {
+  const l = s.groupes.filter((x) => x.type === "restriction");
+  const classees = l.filter((x) => x.installs >= A_CLASSER && x.essais != null && x.cle !== "aucune").sort((a, b) => b.essais / b.installs - a.essais / a.installs);
+  const dit = (x) => `${dec((100 * x.essais) / x.installs)} % d'essais sur ${nb(x.installs)} installs`;
+  return [
+    classees.length > 1 ? cartes(["Convertit le mieux", nom("restriction", classees[0].cle), dit(classees[0])], ["Convertit le moins", nom("restriction", classees.at(-1).cle), dit(classees.at(-1))]) : null,
+    table("Restriction par restriction", ["Restriction", "Installs", "Onboarding fini", "Paywall vu", "En essai", "A payé", "Retour J1", "Temps médian"],
+      l.filter((x) => x.installs >= MINIMUM).map((x) => [nom(x.type, x.cle), nb(x.installs), t(x.ob_fini, x.installs), t(x.paywall, x.installs), t(x.essais, x.installs), t(x.payants, x.installs), x.base_j1 ? t(x.j1, x.base_j1) : "", dec(+x.minutes_med) + " min"]),
+      `groupes d'au moins ${MINIMUM} installs ; une personne compte dans chacune de ses restrictions`),
+    note(`Données de santé : un groupe de moins de 5 personnes n'apparaît pas, et toute case de 1 à 4 est masquée. Le classement mieux / moins bien demande au moins ${A_CLASSER} installs.`),
+  ];
+}
+
+const MANQUE = [
+  ["Pays réel à l'install", "app_events.country vaut « FR » pour tout le monde : corriger la détection (pays du store ou de l'appareil)"],
+  ["Paywall réussi par design et par source", "purchase_started, purchase_cancelled, purchase_completed : ajouter paywall_variant, paywall_design et paywall_source"],
+  ["Réponses aux écrans à choix multiples « Fini les doutes »", "onboarding_answered (g_noMore, g_no_more) : envoyer le libellé choisi, pas seulement son numéro"],
+  ["Choix « Autre »", "aucun écran n'envoie de valeur « autre » : l'ajouter à onboarding_answered (la valeur « autre » seulement, jamais le texte saisi)"],
+  ["Écran passé ou fermé", "onboarding_tap element=skip n'existe que sur quelques écrans : l'envoyer partout où « Passer » existe"],
+  ["Détail du paywall étape par étape", "paywall_step (design, entry, step, exit, ms) : pas encore envoyé par les versions en magasin"],
+  ["Abonnement relié à l'install", "poser l'identifiant RevenueCat sur les événements de l'app (rc_app_user_id) pour rattacher tous les essais et paiements"],
+  ["Classement consulté", "engagement_leaderboard_viewed : à vérifier dans la prochaine version, aucun envoi sur les 7 derniers jours"],
+];
+
+const RENDUS = { global: globale, pays, onboarding, paywalls, app: dansLapp, restrictions,
+  manque: () => [table("Ce qui n'est pas encore mesuré", ["Question sans réponse", "Ce qu'il faut ajouter à l'app (nouvelle version)"], MANQUE)] };
+
+/** La page Segments. `relire` la redessine après un choix. */
+export async function segments(ctx, relire) {
+  const s = await ctx.appeler("segments", { business: ctx.business });
+  const sections = segmente(SECTIONS.map(([id, libelle]) => ({ id, libelle })), choix.section, (v) => { choix.section = v; rendu.calme = true; relire(); });
+  if (!s?.groupes) return [sections, note("Les segments ne sont pas encore calculés sur le serveur.")];
+  const g = (type, cle) => s.groupes.find((x) => x.type === type && x.cle === cle);
+  const heure = new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  // les montants : 30 jours comme les installs ; par pays 7 jours, les seuls dont le pays est enregistré en entier
+  const net = ["global", "pays"].includes(choix.section) ? await tableauArgent(ctx, choix.section === "pays" ? "semaine" : "mois") : [];
+  return [
+    h("div", { class: "nd-filtres" }, sections),
+    note(`Installs des 30 derniers jours (mesure depuis le 25 nov., jours entiers à partir du 26), appareils de l'équipe retirés. Recalculé toutes les 30 minutes sur le serveur, même ordinateur du propriétaire éteint ; dernier calcul le ${heure}.`),
+    net,
+    RENDUS[choix.section](s, g, relire),
+  ].flat(Infinity).filter(Boolean);
+}

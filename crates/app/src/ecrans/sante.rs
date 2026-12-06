@@ -157,7 +157,10 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
     let pause = etat.store.reglage(REGLAGE_PAUSE).map_err(texte)?.as_deref() == Some("1");
     let passages = l.derniers_passages().map_err(texte)?;
     let succes = l.derniers_succes().map_err(texte)?;
-    let sources = &etat.collecteur.sources;
+    // un invité ne collecte rien : seules les sources que le propriétaire a fait tourner ont quelque chose à dire
+    let sources: Vec<_> = etat.collecteur.sources.iter()
+        .filter(|s| !etat.invite || passages.contains_key(s.id())).cloned().collect();
+    let sources = &sources;
 
     let pannes: Vec<&str> = sources.iter()
         .filter(|s| passages.get(s.id()).is_some_and(|p| p.etat == EtatPassage::Erreur)).map(|s| s.nom()).collect();

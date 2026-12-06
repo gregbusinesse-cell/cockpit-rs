@@ -13,6 +13,18 @@ pub const RONDS: &str = "ronds";
 pub const RONDS_J7: &str = "ronds_j7";
 // RevenueCat
 pub const ACHATS: &str = "achats";
+/// Les totaux des stores par jour de Paris (outils/supabase/cockpit_stats_v7.sql), en euros, avant commissions et TVA :
+/// net = brut moins remboursements. Aussi écrits par pays du store (`dans_pays`).
+pub const VENTES_NET: &str = "ventes_net_eur";
+pub const VENTES_BRUT: &str = "ventes_brut_eur";
+pub const VENTES_REMBOURSE: &str = "ventes_rembourse_eur";
+pub const VENTES_NB: &str = "ventes_nb";
+pub const VENTES_ESSAIS: &str = "ventes_essais";
+/// Les pays du store suivis à part ; « autres » réunit le reste.
+pub const PAYS_STORE: [&str; 5] = ["FR", "US", "CH", "BE", "autres"];
+
+/// La série d'un pays du store.
+pub fn dans_pays(serie: &str, pays: &str) -> String { format!("{serie}@{pays}") }
 pub const MRR_BRUT: &str = "mrr_brut";
 pub const MRR_NET: &str = "mrr_net";
 pub const ABONNES: &str = "abonnes";
@@ -74,10 +86,10 @@ impl Boutique {
         store.somme(business, TELECHARGEMENTS, &parts, jour)
     }
 
-    pub const SEPAREES: [&'static str; 21] = [
+    pub const SEPAREES: [&'static str; 26] = [
         ACTIFS, ACTIFS_J7, ACTIFS_HEURE, INSTALLS, INSTALLS_J7, ESSAIS, ESSAIS_J7, RONDS, RONDS_J7,
         ACHATS, MRR_BRUT, MRR_NET, ABONNES, ESSAIS_ACTIFS, REVENU_28J, REVENU, NOUVEAUX_CLIENTS, TELECHARGEMENTS,
-        MRR_EUR, REVENU_EUR, REVENU_28J_EUR,
+        MRR_EUR, REVENU_EUR, REVENU_28J_EUR, VENTES_NET, VENTES_BRUT, VENTES_REMBOURSE, VENTES_NB, VENTES_ESSAIS,
     ];
 
     pub fn separee(m: &str) -> bool { Self::SEPAREES.contains(&m) }

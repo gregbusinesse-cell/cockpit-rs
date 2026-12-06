@@ -21,7 +21,7 @@ use crate::business::Business;
 use crate::db::{Database, Ligne, Valeur};
 use crate::erreur::Res;
 use crate::jour::{self, Date};
-use crate::metrique::Boutique;
+use crate::metrique::{self, Boutique};
 use crate::modeles::{
     Analyse, Appli, Avis, CleFil, Evenement, FilSAV, Liste, MessageSAV, Passage, Plateforme, RetourSAV, Ton, TypeFil,
 };
@@ -33,6 +33,13 @@ use std::collections::HashMap;
 /// Une vidéo passe le seuil quand ses partages ou ses enregistrements dépassent 1,5 % des vues (fiches contenu/bank).
 pub const SEUIL_VIDEO: f64 = 0.015;
 
+/// Les lignes du fil déjà rangées avec un identifiant de produit Stripe (`prod_…`) le remplacent par ce qu'il est.
+fn sans_identifiant(texte: &str) -> String {
+    texte.split(", ")
+        .map(|m| if m.starts_with("prod_") || m.starts_with("price_") { crate::sources::revenuecat::formule(m.split(' ').next().unwrap_or(m)) } else { m.to_string() })
+        .collect::<Vec<_>>().join(", ")
+}
+
 /// Les lectures d'une base, filtrées sur `businesses`.
 pub struct Lectures<'a> {
     pub db: &'a Database,
@@ -40,6 +47,17 @@ pub struct Lectures<'a> {
     pub maintenant: Date,
     /// Le store affiché ; None = les deux.
     pub boutique: Option<Boutique>,
+    /// Le pays du store affiché (`metrique::PAYS_STORE`) ; None = tous. Seuls le revenu, les achats et les essais
+    /// ont ce pays : les autres séries sont alors vides.
+    pub pays: Option<String>,
+}
+
+/// Les ventes du jour d'après les stores, en euros.
+pub struct VentesDuJour {
+    pub net: f64,
+    pub brut: f64,
+    pub rembourse: f64,
+    pub nombre: f64,
 }
 
 /// La date la plus lointaine, pour « sans borne ».
@@ -49,7 +67,7 @@ fn ton(s: &str) -> Option<Ton> { [Ton::Alerte, Ton::Neutre].into_iter().find(|t|
 
 impl<'a> Lectures<'a> {
     pub fn new(db: &'a Database, businesses: Vec<Business>) -> Self {
-        Lectures { db, businesses, maintenant: jour::maintenant(), boutique: None }
+        Lectures { db, businesses, maintenant: jour::maintenant(), boutique: None, pays: None }
     }
 
     fn ids(&self) -> Vec<Valeur> { self.businesses.iter().map(|b| Valeur::from(&b.id)).collect() }
@@ -68,14 +86,75 @@ impl<'a> Lectures<'a> {
 
     /// La série lue : celle du store affiché quand la métrique est écrite par store, le total sinon.
     pub fn serie(&self, m: &str) -> String {
-        match self.boutique {
+        // par pays, revenu, achats et essais viennent des totaux des stores
+        let m = match (&self.pays, m) {
+            (Some(_), metrique::REVENU_EUR) => metrique::VENTES_NET,
+            (Some(_), metrique::ACHATS) => metrique::VENTES_NB,
+            (Some(_), metrique::ESSAIS) => metrique::VENTES_ESSAIS,
+            _ => m,
+        };
+        let m = match self.boutique {
             Some(b) if Boutique::separee(m) => b.metrique(m),
             _ => m.to_string(),
+        };
+        match &self.pays {
+            Some(p) => metrique::dans_pays(&m, p),
+            None => m,
         }
+    }
+
+    /// Aujourd'hui, le revenu vient des stores (à la minute, remboursements déduits) : la courbe de RevenueCat a des
+    /// heures de retard sur le jour en cours. Les achats restent ceux de RevenueCat (abonnements payants nouveaux), les
+    /// ventes des stores comptant aussi les renouvellements. Rend (jour, valeur) quand la métrique est remplacée.
+    fn des_stores(&self, m: &str) -> Res<Option<(String, f64)>> {
+        let source = match m {
+            metrique::REVENU_EUR => metrique::VENTES_NET,
+            _ => return Ok(None),
+        };
+        let auj = jour::cle(&self.maintenant);
+        Ok(self.lue(source, &auj, false)?.map(|v| (auj, v)))
+    }
+
+    /// Les ventes d'aujourd'hui, sur le store et le pays affichés ; None tant que les stores n'ont pas été lus.
+    pub fn ventes_du_jour(&self) -> Res<Option<VentesDuJour>> {
+        let auj = jour::cle(&self.maintenant);
+        let lu = |m: &str| self.lue(m, &auj, false);
+        let (Some(net), Some(brut), Some(rembourse), Some(nombre)) =
+            (lu(metrique::VENTES_NET)?, lu(metrique::VENTES_BRUT)?, lu(metrique::VENTES_REMBOURSE)?, lu(metrique::VENTES_NB)?)
+        else { return Ok(None) };
+        Ok(Some(VentesDuJour { net, brut, rembourse, nombre }))
     }
 
     /// Valeur d'une journée, sommée sur les business (moyenne pour une latence) ; None si aucune source ne l'a écrite.
     pub fn valeur(&self, m: &str, jour: &str, moyenne: bool) -> Res<Option<f64>> {
+        match self.des_stores(m)? {
+            Some((auj, v)) if auj == jour => Ok(Some(v)),
+            _ if !self.mesure_ce_jour(m, jour)? => Ok(None),
+            _ => self.lue(m, jour, moyenne),
+        }
+    }
+
+    /// Un jour dont le chiffre rangé est faux n'a pas de chiffre. Pour une app mesurée par Supabase, les installs, les
+    /// essais, les actifs et les scans d'avant `supabase::DEPUIS` viennent de l'ancien suivi, que l'app n'alimentait
+    /// plus (essais à zéro, installs qui tombent à un). Le total des téléchargements d'un jour où Google Play n'a pas
+    /// encore publié le sien ne serait que celui d'Apple.
+    fn mesure_ce_jour(&self, m: &str, jour: &str) -> Res<bool> {
+        let ancien = [metrique::INSTALLS, metrique::ESSAIS, metrique::ACTIFS, metrique::RONDS].contains(&m);
+        if ancien && jour < crate::sources::supabase::DEPUIS && self.businesses.iter().any(|b| b.config.supabase_url.is_some()) {
+            return Ok(false);
+        }
+        if m == metrique::TELECHARGEMENTS && self.boutique.is_none() {
+            let play = Boutique::PlayStore.metrique(m);
+            let sql = format!("select count(*) as n, coalesce(sum(jour = ?), 0) as ce_jour from serie
+                where metrique = ? and heure = -1 and business in {}", self.dans());
+            let l = self.q(&sql, self.autour(p![jour, play], p![]))?;
+            let n = l.first().and_then(|l| l.entier("n")).unwrap_or(0);
+            return Ok(n == 0 || l.first().and_then(|l| l.entier("ce_jour")).unwrap_or(0) > 0);
+        }
+        Ok(true)
+    }
+
+    fn lue(&self, m: &str, jour: &str, moyenne: bool) -> Res<Option<f64>> {
         let sql = format!("select {}(valeur) as v from serie where metrique = ? and jour = ? and heure = -1 and business in {}",
                           if moyenne { "avg" } else { "sum" }, self.dans());
         Ok(self.q(&sql, self.autour(p![self.serie(m), jour], p![]))?.first().and_then(|l| l.nombre("v")))
@@ -89,8 +168,14 @@ impl<'a> Lectures<'a> {
             where metrique = ? and heure = -1 and jour between ? and ? and business in {} group by jour",
             if moyenne { "avg" } else { "sum" }, self.dans());
         let lignes = self.q(&sql, self.autour(p![self.serie(m), cles.first(), cles.last()], p![]))?;
-        let par_jour: HashMap<String, f64> =
+        let mut par_jour: HashMap<String, f64> =
             lignes.iter().filter_map(|l| Some((l.texte("jour")?, l.nombre("v")?))).collect();
+        for j in &cles {
+            if !self.mesure_ce_jour(m, j)? {
+                par_jour.remove(j);
+            }
+        }
+        par_jour.extend(self.des_stores(m)?);
         Ok(cles.iter().map(|c| par_jour.get(c).copied()).collect())
     }
 
@@ -130,7 +215,7 @@ impl<'a> Lectures<'a> {
                 at: l.date("at")?,
                 type_: TypeFil::depuis(&l.texte("type").unwrap_or_default())?,
                 business: l.texte("business").unwrap_or_default(),
-                texte: l.texte("texte").unwrap_or_default(),
+                texte: sans_identifiant(&l.texte("texte").unwrap_or_default()),
                 lien: l.texte("lien"),
             })
         }).collect())

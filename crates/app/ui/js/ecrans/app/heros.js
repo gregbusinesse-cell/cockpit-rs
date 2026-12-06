@@ -1,7 +1,7 @@
 // Le héros de l'accueil : le revenu de la période, son écart, et la courbe du revenu cumulé jour par jour
 // (aire lissée, axe en euros à gauche, viseur et bulle au survol, dernier point marqué).
 
-import { h, s, pastille, enTetePanneau, couleurTon, vide, tracer, nombreJeton } from "../../composants.js";
+import { h, s, pastille, enTetePanneau, couleurTon, tracer, nombreJeton } from "../../composants.js";
 import * as F from "../../format.js";
 import { piluleMenu, lienSecondaire } from "./outils.js";
 
@@ -23,7 +23,8 @@ export function heros(ctx, heros, choisir) {
       h("div", { class: "espace" }),
       lienSecondaire("Tous les chiffres", () => ctx.aller("data")),
     ),
-    heros.points.length < 2 ? h("div", { class: "heros-courbe vide-courbe" }, vide("RevenueCat n'a pas encore écrit deux jours de revenu.")) : courbe(heros.points),
+    heros.points.length < 2 ? null : courbe(heros.points),
+    heros.net != null && h("div", { class: "heros-net" }, heros.net),
     h("div", { class: "heros-pied" }, heros.pied),
   );
 }

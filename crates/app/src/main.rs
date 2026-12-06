@@ -20,7 +20,7 @@ use tauri::{Emitter, Manager, WindowEvent};
 pub struct Etat {
     pub store: Arc<Store>,
     pub collecteur: Arc<Collecteur>,
-    /// Une session d'équipe est ouverte : base à part, aucune collecte, lecture seule.
+    /// Un accès d'équipe est ouvert : base à part, aucune collecte, lecture seule.
     pub invite: bool,
 }
 
@@ -30,10 +30,10 @@ const ENTRE_DEUX_PARTAGES: u64 = 60;
 
 fn main() {
     maj::graine_par_defaut();
-    let invite = match noyau::equipe::session() {
-        Ok(s) => s.is_some(),
+    let invite = match noyau::equipe::ouvrir_l_acces() {
+        Ok(oui) => oui,
         Err(e) => {
-            eprintln!("session d'équipe : {e}");
+            eprintln!("accès d'équipe : {e}");
             false
         }
     };
@@ -69,6 +69,7 @@ fn main() {
             }
             app.manage(Etat { store: store.clone(), collecteur: collecteur.clone(), invite });
             app.manage(ecrans::barre::EtatBarre::default());
+            tenir_dans_l_ecran(app.handle());
             app.asset_protocol_scope().allow_directory(noyau::chemins::cache(), true)?;
             tray::creer(app.handle())?;
             maj::surveiller(app.handle().clone());
@@ -143,6 +144,21 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
         &P::close_window(app, Some("Fermer la fenêtre"))?,
     ])?;
     Menu::with_items(app, &[&cockpit, &edition, &fenetre])
+}
+
+/// La hauteur d'écran, en points, sous laquelle la fenêtre de 920 points ne tient pas, barre des tâches comprise.
+const ECRAN_TROP_BAS: f64 = 980.0;
+
+/// Sur un portable (1080 pixels à 125 % : 864 points) le bas de la fenêtre sortait de l'écran : elle s'ouvre agrandie.
+fn tenir_dans_l_ecran(app: &tauri::AppHandle) {
+    let Some(fenetre) = app.get_webview_window("main") else { return };
+    if let Ok(Some(ecran)) = fenetre.current_monitor() {
+        if f64::from(ecran.size().height) / ecran.scale_factor() < ECRAN_TROP_BAS {
+            if let Err(e) = fenetre.maximize() {
+                eprintln!("fenêtre : {e}");
+            }
+        }
+    }
 }
 
 /// Un invité relit les chiffres partagés à l'ouverture puis toutes les minutes (seuls les morceaux changés sont rapatriés).

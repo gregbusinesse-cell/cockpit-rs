@@ -103,11 +103,15 @@ function construireBarre() {
     (barre.sources = h("button", { class: "bouton-capsule verre capsule bande-sources", onclick: () => aller("sante") }, barre.points, barre.texteSources, barre.bulle)),
     h("button", { class: "bouton-capsule verre capsule", title: "Rechercher", onclick: () => palette() }, icone("loupe"), h("span", { class: "tag" }, raccourci("K"))),
     barre.actualiser,
+    (barre.maj = h("button", { class: "bouton-capsule verre capsule", title: "Cherche une nouvelle version de Cockpit, l'installe et relance l'app", onclick: () => actualiserApp() }, h("span", { class: "tag" }, "Actualiser"))),
     h("button", { class: "bouton-capsule verre capsule rond", title: `Réglages (${raccourci(",")})`, onclick: () => aller("reglages") }, icone("reglages")),
   ];
   // le dernier bouton d'un invité mène à l'Équipe : il n'a rien d'autre à régler
   if (invite) outils[outils.length - 1] = h("button", { class: "bouton-capsule verre capsule", onclick: () => aller("equipe") }, h("span", { class: "tag" }, "Équipe"));
-  if (!mac) outils.push(boutonsFenetre());
+  if (!mac) {
+    outils.push(h("button", { class: "bouton-capsule verre capsule agrandir", title: "Agrandir la fenêtre, ou la remettre à sa taille", onclick: () => fenetre().toggleMaximize().catch(signaler) }, icone("agrandir"), h("span", { class: "tag" }, "Agrandir")));
+    outils.push(boutonsFenetre());
+  }
   return h(
     "header",
     { class: "barre-haut", "data-tauri-drag-region": true },
@@ -364,6 +368,15 @@ function rafraichir(force) {
       await rendreCourant(true);
     }
   });
+}
+
+/** Le bouton « Actualiser » : cherche, télécharge, installe et relance ; sans nouvelle version, le dit un instant. */
+function actualiserApp() {
+  const tag = barre.maj.querySelector(".tag");
+  const dire = (t, ms) => { tag.textContent = t; if (ms) setTimeout(() => (tag.textContent = "Actualiser"), ms); };
+  barre.maj.disabled = true;
+  dire("Recherche…");
+  appeler("mise_a_jour").then((t) => dire(t, 4000), (e) => { signaler(e); dire("Échec de la mise à jour", 4000); }).finally(() => { barre.maj.disabled = false; });
 }
 
 function relancer(source = null) {

@@ -4,7 +4,7 @@
 import { h, kpi, grilleKpi, bloc, enTetePanneau, segmente, courbe, legende, rendu } from "../../composants.js";
 
 // en dessous, un taux est grisé et marqué « peu de données »
-const MINIMUM = 30;
+export const MINIMUM = 30;
 const choix = { pays: null, plateforme: null, jours: 28, section: "onboarding", croisement: "source" };
 
 const PAYS = [[null, "Global"], ["FR", "France"], ["US", "États-Unis"], ["CH", "Suisse"], ["BE", "Belgique"], ["autres", "Autres"]];
@@ -13,11 +13,11 @@ const PLATEFORMES = [[null, "Toutes"], ["ios", "iOS"], ["android", "Android"]];
 const SECTIONS = [["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "App"], ["bugs", "Bugs et frictions"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"], ["remboursements", "Remboursements"], ["courrier", "Mails à l'équipe"]];
 
 // ───────── formats ─────────
-const nb = (v) => Math.round(v ?? 0).toLocaleString("fr-FR");
-const dec = (v, d = 1) => (v ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d });
-const euros = (v, d = 0) => dec(v, d) + " €";
-const duree = (s) => (s == null ? "" : s < 90 ? nb(s) + " s" : s < 5400 ? dec(s / 60) + " min" : dec(s / 3600) + " h");
-const lisible = (s) => {
+export const nb = (v) => Math.round(v ?? 0).toLocaleString("fr-FR");
+export const dec = (v, d = 1) => (v ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d });
+export const euros = (v, d = 0) => dec(v, d) + " €";
+export const duree = (s) => (s == null ? "" : s < 90 ? nb(s) + " s" : s < 5400 ? dec(s / 60) + " min" : dec(s / 3600) + " h");
+export const lisible = (s) => {
   const t = String(s ?? "").replace(/^g_/, "").replace(/_/g, " ").replace(/([a-zé])([A-Z])/g, "$1 $2").toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
@@ -31,7 +31,7 @@ function taux(n, base) {
 }
 
 /** Un tableau : titres, puis une ligne par entrée ; la première colonne est à gauche. Null sans ligne. */
-function table(titre, colonnes, lignes, note) {
+export function table(titre, colonnes, lignes, note) {
   if (!lignes.length) return null;
   return bloc(
     enTetePanneau(titre, note && h("span", { class: "accessoire-texte" }, note)),
@@ -42,14 +42,14 @@ function table(titre, colonnes, lignes, note) {
 }
 
 /** Une barre proportionnelle derrière un nombre. */
-const barre = (n, max) => h("span", { class: "nd-barre", style: { "--part": max ? n / max : 0 } }, h("i"), h("b", null, nb(n)));
+export const barre = (n, max) => h("span", { class: "nd-barre", style: { "--part": max ? n / max : 0 } }, h("i"), h("b", null, nb(n)));
 
-function cartes(...liste) {
+export function cartes(...liste) {
   const l = liste.filter(Boolean);
   return l.length ? grilleKpi(...l.map((c, i) => kpi({ titre: c[0], valeur: 1, format: () => c[1], note: c[2], cle: "nd." + c[0] + i }))) : null;
 }
 
-const note = (texte) => h("div", { class: "nd-note" }, texte);
+export const note = (texte) => h("div", { class: "nd-note" }, texte);
 
 // ───────── lecture du tableau ─────────
 function lire(t) {
@@ -111,7 +111,7 @@ function palmares(d, groupe) {
 const part = (n, base) => (base ? dec((100 * n) / base) + " %" : "");
 
 /** Des barres horizontales : [nom, part de 0 à 1, valeur écrite, détail, trop peu]. Null sans barre. */
-function barresH(titre, lignes, note_) {
+export function barresH(titre, lignes, note_) {
   if (!lignes.length) return null;
   const max = Math.max(...lignes.map((l) => l[1]), 1e-9);
   return bloc(
@@ -167,28 +167,16 @@ const tropPeu = (texte) => h("div", { class: "nd-peu-bloc" }, h("b", null, "Trop
 
 // ───────── pays réel des stores ─────────
 const NOMS_PAYS = { FR: "France", US: "États-Unis", BE: "Belgique", CH: "Suisse", CA: "Canada", GB: "Royaume-Uni", ES: "Espagne", RE: "La Réunion", SN: "Sénégal", TR: "Turquie", QA: "Qatar", "??": "Pays non transmis" };
-const dansVue = (p) => !choix.pays || (choix.pays === "autres" ? !["FR", "US", "CH", "BE"].includes(p) : p === choix.pays);
 
-/** Ce que les stores savent du pays choisi (ou de tous les pays) : le seul pays sûr aujourd'hui. */
+/** Ce que les stores savent, pays par pays : le seul pays sûr aujourd'hui. */
 function parPaysStores(t, vue) {
-  const lignes = (t.stores ?? []).filter((x) => dansVue(x.pays));
-  const total = lignes.reduce((a, x) => { for (const k of ["essais", "essais_resilies", "paiements", "usd", "remboursements"]) a[k] += +x[k] || 0; return a; }, { essais: 0, essais_resilies: 0, paiements: 0, usd: 0, remboursements: 0 });
-  const tout = (t.stores ?? []).reduce((a, x) => a + (+x.usd || 0), 0);
+  const lignes = t.stores ?? [];
+  const tout = lignes.reduce((a, x) => a + (+x.usd || 0), 0);
   const eur = (u) => (vue.tauxEur ? euros(u * vue.tauxEur) : nb(u) + " $");
-  const nomVue = PAYS.find((p) => p[0] === choix.pays)?.[1] ?? "Global";
-  if (!total.essais && !total.paiements) return [tropPeu(`Aucun essai ni paiement vu par les stores pour « ${nomVue} » sur la période (stores gardés depuis le 25/11).`)];
-  return [
-    h("div", { class: "nd-titre" }, h("b", null, `${nomVue} · pays réel, d'après les stores`)),
-    cartes(
-      ["Essais démarrés", nb(total.essais), "comptes des stores"],
-      total.essais && ["Essais résiliés", part(total.essais_resilies, total.essais), `${nb(total.essais_resilies)} sur ${nb(total.essais)}`],
-      ["Paiements", nb(total.paiements), "hors essais gratuits"],
-      ["Encaissé", eur(total.usd), tout ? part(total.usd, tout) + " du total encaissé" : null],
-      total.paiements && ["Remboursés", part(total.remboursements, total.paiements), `${nb(total.remboursements)} sur ${nb(total.paiements)} paiements`],
-    ),
-    lignes.length > 1 ? table("Par pays réel", ["Pays", "Essais", "Essais résiliés", "Paiements", "Encaissé", "Part de l'encaissé", "Remboursés"],
-      lignes.map((x) => [NOMS_PAYS[x.pays] ?? x.pays, nb(x.essais), x.essais ? taux(x.essais_resilies, x.essais) : "", nb(x.paiements), eur(+x.usd), tout ? part(+x.usd, tout) : "", nb(x.remboursements)])) : null,
-  ];
+  const ordre = (x) => { const i = ["FR", "US", "BE", "CH"].indexOf(x.pays); return i < 0 ? 9 : i; };
+  return table("Par pays du store", ["Pays", "Essais", "Essais résiliés", "Paiements", "Encaissé brut", "Part du brut", "Remboursés"],
+    lignes.slice().sort((a, b) => ordre(a) - ordre(b)).map((x) => [NOMS_PAYS[x.pays] ?? x.pays, nb(x.essais), x.essais ? taux(x.essais_resilies, x.essais) : "", nb(x.paiements), eur(+x.usd), tout ? part(+x.usd, tout) : "", nb(x.remboursements)]),
+    "comptes des stores, brut ; pays enregistré depuis le 27 nov. à midi (jours entiers à partir du 28) ; le net est dans Data, Argent");
 }
 
 // ───────── remboursements et courrier ─────────
@@ -274,7 +262,7 @@ function bugs(t) {
 }
 
 // ───────── les sections ─────────
-const ECRANS_OB = {
+export const ECRANS_OB = {
   g_floHello: "Bonjour", g_floClaim: "Promesse", g_whom: "Pour qui", g_name: "Prénom", g_hello: "Salutation",
   g_source: "Comment il a connu Zest", g_restrictions: "Choix des restrictions", g_gWelcome: "Introduction",
   g_pWelcome: "Introduction grossesse", g_question: "Question", g_feel: "Ressenti", g_answer: "Réponse de Zest",
@@ -316,7 +304,8 @@ function onboarding(t, d) {
     cartes(...marches.map(([titre, k], x) => i && [titre, nb(d.v("tous", k)), x ? dec((100 * d.v("tous", k)) / i) + " % des installs" : "première session vue"])),
     i ? barresH("De l'install au paiement", marches.map(([titre, k], x) => {
       const n = d.v("tous", k), avant = x ? d.v("tous", marches[x - 1][1]) : 0;
-      return [titre, n / i, part(n, i), nb(n) + (x && avant ? ` · ${part(n, avant)} de la marche d'avant` : ""), i < MINIMUM];
+      // le paywall se voit aussi sans finir l'onboarding : une marche plus haute que la précédente n'en est pas une part
+      return [titre, n / i, part(n, i), nb(n) + (x && avant && n <= avant ? ` · ${part(n, avant)} de la marche d'avant` : ""), i < MINIMUM];
     })) : null,
     courbes("Installs et actifs par jour", t, [["installs", "Installs", "var(--accent)"], ["actifs", "Actifs", "var(--bleu)"]]),
     table("Ce qui convertit le mieux et le moins bien", ["Critère", "Résultat"], pal, `groupes d'au moins ${MINIMUM} installs`),
@@ -478,12 +467,12 @@ function abonnements(t, d, vue) {
   const rc = vue.revenuecat ?? {};
   return [
     cartes(
-      rc.mrr != null && ["MRR (RevenueCat)", euros(rc.mrr), "tous pays, en direct"],
-      rc.mrr != null && rc.abonnes && ["Revenu mensuel par abonné", euros(rc.mrr / rc.abonnes, 2), nb(rc.abonnes) + " abonnés actifs"],
+      rc.mrr != null && ["MRR brut (RevenueCat)", euros(rc.mrr), "tous pays, en direct"],
+      rc.mrr != null && rc.abonnes && ["Revenu mensuel brut par abonné", euros(rc.mrr / rc.abonnes, 2), nb(rc.abonnes) + " abonnés actifs"],
       rc.mrr != null && ["Objectif 1 M€ par mois", dec((100 * rc.mrr) / 1e6, 2) + " %", "du MRR visé"],
       i && ["Revenu par install", eur(revenu / i, 2), "encaissé à ce jour sur ces installs, encore partiel"],
       rc.churn != null && ["Abonnés perdus par mois (churn)", dec(rc.churn) + " %", "dernier mois complet, RevenueCat"],
-      rc.ltv30 != null && ["Encaissé par client payant", euros(rc.ltv30, 2), "dans ses 30 premiers jours, RevenueCat"],
+      rc.ltv30 != null && ["Encaissé brut par client payant", euros(rc.ltv30, 2), "dans ses 30 premiers jours, RevenueCat"],
       rc.remboursements != null && ["Remboursements", dec(rc.remboursements) + " %", "des transactions des 3 derniers mois, RevenueCat"],
     ),
     table("Retour jour par jour", ["Jour après l'install", "Personnes revenues", "Temps passé par personne revenue"],
@@ -551,7 +540,7 @@ function dessinerDirect(el, v, erreur) {
     ["Onboarding aujourd'hui", nb(j.onboarding_fini), `terminé, ${nb(j.onboarding_debut)} commencé`],
     ["Paywall aujourd'hui", nb(j.paywall), `${nb(j.achats_lances)} achats lancés, ${nb(j.achats_reussis)} réussis`],
     ["Essais aujourd'hui", nb(j.essais), "d'après les stores"],
-    ["Ventes aujourd'hui", nb(j.ventes), `${dec(+j.ventes_usd, 2)} $`],
+    ["Ventes aujourd'hui", nb(v.ventes_euros?.nombre ?? j.ventes), v.ventes_euros?.detail ?? "montant en euros pas encore relevé"],
     ["Scans aujourd'hui", nb(j.scans), `${nb(j.scans_rates)} ratés`],
     ["Plantages aujourd'hui", nb(j.plantages), `${nb(j.achats_rates)} achats ratés`],
   ];
@@ -613,26 +602,25 @@ const RENDUS = { remboursements, courrier, onboarding, paywall, app: dansLapp, b
 
 /** La page New data. `relire` la redessine après un changement de filtre. */
 export async function nouveau(ctx, relire) {
-  const vue = await ctx.appeler("new_data", { business: ctx.business, pays: choix.pays, plateforme: choix.plateforme, jours: choix.jours });
+  // le pays envoyé par l'app est faux (toujours « FR ») : seul le pays des stores filtre, sur les remboursements
+  const pays = choix.section === "remboursements" ? choix.pays : null;
+  const vue = await ctx.appeler("new_data", { business: ctx.business, pays, plateforme: choix.plateforme, jours: choix.jours });
   relireCourant = relire;
   const regler = (cle) => (valeur) => { choix[cle] = valeur; rendu.calme = true; relire(); };
   const filtre = (liste, cle) => segmente(liste.map(([id, libelle]) => ({ id, libelle })), choix[cle], regler(cle));
   const vuePays = filtre(PAYS, "pays");
   vuePays.classList.add("nd-vues");
-  const barreFiltres = h("div", { class: "nd-filtres" }, vuePays, filtre(SECTIONS, "section"), h("div", { class: "nd-filtres-ligne" }, filtre(PERIODES, "jours"), filtre(PLATEFORMES, "plateforme")));
+  const barreFiltres = h("div", { class: "nd-filtres" }, choix.section === "remboursements" ? vuePays : null, filtre(SECTIONS, "section"), h("div", { class: "nd-filtres-ligne" }, filtre(PERIODES, "jours"), filtre(PLATEFORMES, "plateforme")));
   const t = vue.tableau;
   const heure = (v) => new Date(v).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (usage toutes les 20 minutes, entonnoirs et retour toutes les 3 heures). Une période plus longue ne remonte pas avant.`);
+  const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}${t.debut_mesures === "2026-11-25" ? " (jours entiers à partir du 26)" : ""}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (usage toutes les 20 minutes, entonnoirs et retour toutes les 3 heures). Une période plus longue ne remonte pas avant.`);
   const installs = Object.values(t.pays ?? {}).reduce((x, y) => x + y, 0);
   const section = choix.section;
-  const paysUtile = !["courrier", "remboursements"].includes(section);
-  const limite = choix.pays && paysUtile ? h("div", { class: "nd-limite" }, h("b", null, "Pays de l'app pas encore fiable. "),
-    "L'app envoie presque toujours « FR », même pour des comptes d'autres pays : les mesures d'usage d'une vue pays sont donc à prendre avec réserve jusqu'à la prochaine version. Le pays des stores (essais, paiements, remboursements) est le vrai.") : null;
-  const stores = paysUtile && (choix.pays || ["paywall", "abos"].includes(section)) ? parPaysStores(t, vue) : null;
-  const sansApp = paysUtile && !t.jours.length && !installs;
-  const contenu = sansApp ? [tropPeu("L'app n'a envoyé aucune mesure avec ce pays, cette période et cette plateforme.")]
+  const stores = ["paywall", "abos"].includes(section) ? parPaysStores(t, vue) : null;
+  const sansApp = !["courrier", "remboursements"].includes(section) && !t.jours.length && !installs;
+  const contenu = sansApp ? [tropPeu("L'app n'a envoyé aucune mesure sur cette période et cette plateforme.")]
     : RENDUS[section](t, lire(t), vue) ?? [];
-  const tete = paysUtile && installs > 0 && installs < MINIMUM ? tropPeu(`${nb(installs)} installs seulement dans cette vue : les taux ci-dessous ne permettent pas de conclure.`) : null;
+  const tete = installs > 0 && installs < MINIMUM ? tropPeu(`${nb(installs)} installs seulement dans cette vue : les taux ci-dessous ne permettent pas de conclure.`) : null;
   rafraichirLaPage(barreFiltres, relire);
-  return [barreFiltres, enDirect(ctx), entete, limite, stores, tete, contenu].flat(Infinity).filter(Boolean);
+  return [barreFiltres, enDirect(ctx), entete, stores, tete, contenu].flat(Infinity).filter(Boolean);
 }

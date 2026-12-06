@@ -1,5 +1,5 @@
-// Équipe : un invité entre son e-mail, reçoit un code à usage unique et voit les chiffres du propriétaire,
-// en lecture seule. Le même formulaire sert au premier lancement et dans Réglages, onglet Équipe.
+// Équipe : un invité voit les chiffres du propriétaire en lecture seule, par l'accès intégré de son installeur ou en
+// entrant son e-mail puis un code à usage unique. Le même formulaire sert au premier lancement et dans Réglages, onglet Équipe.
 
 import { h, surtitre } from "../composants.js";
 import { toast } from "../pont.js";
@@ -17,6 +17,9 @@ function carte(titre, ...enfants) {
 /** Les blocs du formulaire ; `redessiner` les reconstruit après une étape. */
 export async function blocsEquipe(ctx, redessiner) {
   const etat = await ctx.appeler("equipe_etat");
+  if (etat.integre) {
+    return [carte("Équipe", h("p", null, "Accès invité intégré à ce Cockpit. Lecture seule, les chiffres sont ceux du propriétaire."))];
+  }
   if (etat.invite) {
     return [
       carte("Équipe",

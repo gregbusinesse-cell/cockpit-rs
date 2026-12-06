@@ -6,11 +6,31 @@ Ce n'est pas une source de collecte. Code : `crates/noyau/src/equipe/` (`mod.rs`
 
 | | Propriétaire | Invité |
 |---|---|---|
-| Reconnu à | pas de session d'équipe | une session `equipe.session` dans le gestionnaire d'identifiants (e-mail et jeton de rafraîchissement) |
+| Reconnu à | ni jeton ni session d'équipe | un jeton `equipe.jeton` (accès intégré) ou une session `equipe.session` (e-mail et jeton de rafraîchissement) dans le gestionnaire d'identifiants ; le jeton passe devant |
 | Base | `cockpit.sqlite` | `invite.sqlite`, à côté : la base du propriétaire n'est jamais touchée |
 | Collecte | oui | coupée (`Collecteur::couper`) |
 | Clés | les siennes | aucune ; seule la clé publique anon (`equipe/cle_publique.txt`) |
 | Écrans | tous | Accueil, Data, Santé, Équipe. Les autres commandes sont refusées (`ecrans::INVITE`) |
+
+## Accès intégré (installeur privé « invité Zest »)
+
+Rien à saisir : l'app s'ouvre sur l'Accueil. `powershell -ExecutionPolicy Bypass -File outils\construire_invite.ps1` construit l'installeur et le pose sur le Bureau (`Cockpit-Zest-invite-setup.exe`).
+
+- Le jeton (32 octets aléatoires) vit dans `%USERPROFILE%\.cockpit-cles\invite-zest.jeton`, hors du dépôt ; il entre dans le binaire par la variable `COCKPIT_JETON_INVITE` à la compilation, dans un dossier de compilation à part (`%LOCALAPPDATA%\cockpit-invite-build`). `publier.ps1` retire la variable : les releases, publiques, ne le contiennent jamais.
+- **Qui a le fichier a l'accès** (lecture seule) : ne le donner qu'aux personnes prévues.
+- Au lancement, le jeton est rangé dans le gestionnaire d'identifiants : après une mise à jour par la release publique (qui ne l'embarque pas), le poste reste invité. La release doit être construite avec ce code.
+- Sur le PC du propriétaire (clé `SUPABASE_KEY` au coffre), le jeton n'est ni rangé ni suivi.
+- Le serveur ne garde que l'empreinte SHA-256 (`cockpit_stats.jeton_invite`). Script : `outils/supabase/cockpit_equipe_jeton.sql`, retour arrière `cockpit_equipe_jeton_retour.sql`. Porte : `public.cockpit_equipe_lire_jeton` (rôle anon), la liste blanche de `cockpit_equipe_lire` (changer les deux ensemble) plus `live` (jour en cours, ventes, scans : chaque minute, sans dépendre de l'ordinateur du propriétaire), `direct`, `segments` (recalculés toutes les 30 min sur le serveur), `suivi` (toutes les heures) et `argent` (brut et net RevenueCat, recopiés par l'ordinateur du propriétaire). Un invité par e-mail ne les a que par l'instantané du propriétaire.
+
+Couper tous les postes à leur lecture suivante (leur base se vide) :
+
+```sql
+update cockpit_stats.jeton_invite set actif = false;
+```
+
+Redonner un accès : supprimer le fichier du jeton, reconstruire, ajouter l'empreinte affichée par le script, réinstaller sur chaque poste.
+
+## Code par e-mail
 
 Connexion : Réglages, onglet Équipe (proposé au premier lancement), e-mail puis code à usage unique (Supabase Auth, `/auth/v1/otp` puis `/auth/v1/verify`). La connexion et la déconnexion redémarrent l'app. L'invité relit à l'ouverture, toutes les minutes et sur ↻ ; la barre du haut dit « Mis à jour il y a X » (l'âge de la dernière publication).
 
@@ -70,6 +90,8 @@ Côté invité, seules ces tables et colonnes sont écrites : un morceau reçu n
 En direct et New data viennent de Supabase directement : ils marchent même quand le Cockpit du propriétaire est éteint.
 
 ## Connecter une personne
+
+Le plus simple : lui envoyer l'installeur privé (§ Accès intégré). Sinon, par e-mail :
 
 1. Le propriétaire ajoute son adresse dans `cockpit_stats.membre` (SQL ci-dessus).
 2. La personne installe Cockpit (lien de la dernière release GitHub), choisit Équipe, tape son adresse puis le code reçu par e-mail. Aucune clé à saisir, lecture seule.

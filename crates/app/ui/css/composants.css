@@ -778,6 +778,14 @@ html:has(.page-barre), .page-barre { margin: 0; overflow: hidden; }
 .courbe-rang svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .courbe-rang polyline { fill: none; stroke: var(--accent); stroke-width: var(--trait); vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .point-rang { position: absolute; width: var(--t-point); height: var(--t-point); margin: calc(var(--t-point) / -2) 0 0 calc(var(--t-point) / -2); border-radius: 50%; background: var(--accent); }
+.point-rang.hors-top { background: var(--fond, #050506); box-shadow: inset 0 0 0 2px var(--secondaire); }
+.courbe-rang .viseur-rang { position: absolute; width: calc(var(--t-point) * 2); height: calc(var(--t-point) * 2); margin: calc(var(--t-point) * -1) 0 0 calc(var(--t-point) * -1); border-radius: 50%; box-shadow: 0 0 0 2px var(--texte); opacity: 0; pointer-events: none; }
+.courbe-rang .bulle-rang { position: absolute; translate: 12px -130%; padding: var(--e-s) var(--e-m); border-radius: var(--r-bloc, 8px); background: var(--releve); color: var(--texte); font: var(--f-mini-gras); white-space: nowrap; pointer-events: none; opacity: 0; z-index: 2; }
+.courbe-rang .bulle-rang.a-gauche { translate: calc(-100% - 12px) -130%; }
+.courbe-rang .dessin.survol .viseur-rang, .courbe-rang .dessin.survol .bulle-rang { opacity: 1; }
+.rang-actuel { display: flex; align-items: baseline; gap: var(--e-m); }
+.rang-actuel .grand { font: var(--f-titre); color: var(--texte); }
+.rang-actuel .note { font: var(--f-petit); color: var(--secondaire); }
 .courbe-rang .axe-x { grid-column: 2; position: relative; height: 1lh; margin: 0 var(--e-panneau); font: var(--f-axe); color: var(--tertiaire); }
 .courbe-rang .axe-x span { position: absolute; translate: -50% 0; white-space: nowrap; }
 .genre-app { font: var(--f-mini); color: var(--secondaire); white-space: nowrap; }

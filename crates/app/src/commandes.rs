@@ -124,6 +124,19 @@ pub async fn pause(etat: State<'_, Etat>, oui: bool) -> Rep<()> {
     Ok(())
 }
 
+/// Le bouton « Agrandir » : maximise, ou restaure la taille d'avant (jamais un petit carré : voir `verifier_taille_restauree`).
+#[tauri::command]
+pub async fn agrandir(fenetre: tauri::WebviewWindow) -> Rep<()> {
+    if fenetre.is_maximized().map_err(texte)? {
+        fenetre.unmaximize().map_err(texte)?;
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        crate::verifier_taille_restauree(&fenetre);
+    } else {
+        fenetre.maximize().map_err(texte)?;
+    }
+    Ok(())
+}
+
 /// Le bouton « Actualiser » de la barre : met l'app à jour sans réinstaller (voir `maj::actualiser`).
 #[tauri::command]
 pub async fn mise_a_jour(app: AppHandle) -> Rep<String> {

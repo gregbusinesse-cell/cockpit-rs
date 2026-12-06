@@ -2,6 +2,7 @@
 // et tous les classements de l'app choisie ; l'ajout et l'arrêt du suivi. Tout arrive formaté de la commande `apps` ;
 // le champ d'ajout est gardé d'un rafraîchissement à l'autre.
 
+import { trace, plusProche, texteBulle, rangActuel } from "./courbe_rang.js";
 import { h, s, panneau, rangee, segmente, pastille, vide } from "../composants.js";
 
 const v = (nom) => `var(--${nom})`;
@@ -87,30 +88,39 @@ function ajoutApp(vue) {
 
 // courbe
 
-/** La meilleure place du jour sur 30 jours, 1er en haut ; un jour hors top coupe la courbe. */
+/** Le rang de chaque jour sur 30 jours, 1er en haut : une ligne continue, un jour hors top posé en bas (point creux), le curseur
+ *  s'accroche au point le plus proche et sa bulle donne la date et le rang. */
 function courbeRang(c) {
   if (!c.points.length) return h("div", { class: "courbe-vide" }, vide("Hors top 200 ces 30 derniers jours."));
   const pc = (f) => f * 100 + "%";
-  const troncons = Object.values(Object.groupBy(c.points, (p) => p.troncon));
+  const points = c.points.map((p) => h("i", { class: "point-rang" + (p.horsTop ? " hors-top" : ""), style: { left: pc(p.x), top: pc(p.y) } }));
+  const viseur = h("i", { class: "viseur-rang" });
+  const bulle = h("div", { class: "bulle-rang" });
+  const dessin = h(
+    "div",
+    { class: "dessin" },
+    s("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none" }, s("polyline", { points: trace(c.points) })),
+    points,
+    viseur,
+    bulle,
+  );
+  dessin.addEventListener("pointermove", (e) => {
+    const r = dessin.getBoundingClientRect();
+    const i = plusProche(c.points, (e.clientX - r.left) / r.width);
+    if (i < 0) return;
+    const p = c.points[i];
+    viseur.style.cssText = `left:${pc(p.x)};top:${pc(p.y)}`;
+    bulle.textContent = texteBulle(p);
+    bulle.style.cssText = `left:${pc(p.x)};top:${pc(p.y)}`;
+    bulle.classList.toggle("a-gauche", p.x > 0.7);
+    dessin.classList.add("survol");
+  });
+  dessin.addEventListener("pointerleave", () => dessin.classList.remove("survol"));
   return h(
     "div",
     { class: "courbe-rang" },
     h("div", { class: "axe-y" }, c.reperes.map((r) => h("span", { style: { top: pc(r.position) } }, r.texte))),
-    h(
-      "div",
-      { class: "trace" },
-      c.reperes.map((r) => h("i", { class: "repere", style: { top: pc(r.position) } })),
-      h(
-        "div",
-        { class: "dessin" },
-        s(
-          "svg",
-          { viewBox: "0 0 100 100", preserveAspectRatio: "none" },
-          troncons.map((t) => s("polyline", { points: t.map((p) => `${p.x * 100},${p.y * 100}`).join(" ") })),
-        ),
-        c.points.map((p) => h("i", { class: "point-rang", title: `${p.jour} : ${p.rang}`, style: { left: pc(p.x), top: pc(p.y) } })),
-      ),
-    ),
+    h("div", { class: "trace" }, c.reperes.map((r) => h("i", { class: "repere", style: { top: pc(r.position) } })), dessin),
     h("div", { class: "axe-x" }, c.axe.map((r) => h("span", { style: { left: pc(r.position) } }, r.texte))),
   );
 }
@@ -125,7 +135,7 @@ function panneauCourbe(d, recharger) {
       recharger();
     },
   );
-  return panneau({ titre: "Rang sur 30 jours", accessoire: choix }, h("div", { class: "legende-courbe" }, c.legende), courbeRang(c));
+  return panneau({ titre: "Rang sur 30 jours", accessoire: choix }, h("div", { class: "rang-actuel" }, h("span", { class: "grand" }, rangActuel(c)), h("span", { class: "note" }, "rang actuel")), h("div", { class: "legende-courbe" }, c.legende), courbeRang(c));
 }
 
 function panneauDetail(d, vue) {

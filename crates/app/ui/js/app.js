@@ -109,7 +109,7 @@ function construireBarre() {
   // le dernier bouton d'un invité mène à l'Équipe : il n'a rien d'autre à régler
   if (invite) outils[outils.length - 1] = h("button", { class: "bouton-capsule verre capsule", onclick: () => aller("equipe") }, h("span", { class: "tag" }, "Équipe"));
   if (!mac) {
-    outils.push(h("button", { class: "bouton-capsule verre capsule agrandir", title: "Agrandir la fenêtre, ou la remettre à sa taille", onclick: () => fenetre().toggleMaximize().catch(signaler) }, icone("agrandir"), h("span", { class: "tag" }, "Agrandir")));
+    outils.push(h("button", { class: "bouton-capsule verre capsule agrandir", title: "Agrandir la fenêtre, ou la remettre à sa taille", onclick: () => appeler("agrandir").catch(signaler) }, icone("agrandir"), h("span", { class: "tag" }, "Agrandir")));
     outils.push(boutonsFenetre());
   }
   return h(
@@ -128,7 +128,7 @@ function boutonsFenetre() {
     "div",
     { class: "fenetre" },
     h("button", { title: "Réduire", onclick: () => geste(w.minimize()) }, icone("reduire")),
-    h("button", { title: "Agrandir", onclick: () => geste(w.toggleMaximize()) }, icone("agrandir")),
+    h("button", { title: "Agrandir", onclick: () => geste(appeler("agrandir")) }, icone("agrandir")),
     h("button", { class: "fermer", title: "Fermer", onclick: () => geste(w.close()) }, icone("fermer")),
   );
 }
@@ -376,7 +376,8 @@ function actualiserApp() {
   const dire = (t, ms) => { tag.textContent = t; if (ms) setTimeout(() => (tag.textContent = "Actualiser"), ms); };
   barre.maj.disabled = true;
   dire("Recherche…");
-  appeler("mise_a_jour").then((t) => dire(t, 4000), (e) => { signaler(e); dire("Échec de la mise à jour", 4000); }).finally(() => { barre.maj.disabled = false; });
+  // une mise à jour installée ferme puis rouvre l'app (côté Rust) ; sans mise à jour, on rafraîchit seulement les données, sans rien fermer
+  appeler("mise_a_jour").then((t) => { dire(t, 4000); relancer(); }, (e) => { signaler(e); dire("Échec de la mise à jour", 4000); }).finally(() => { barre.maj.disabled = false; });
 }
 
 function relancer(source = null) {

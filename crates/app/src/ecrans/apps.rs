@@ -72,15 +72,20 @@ pub struct Courbe {
     points: Vec<Point>,
     reperes: Vec<Repere>,
     axe: Vec<Repere>,
+    /// Le rang du dernier jour, en gros à côté du titre : « 12e », ou « Hors top 200 » s'il n'est pas classé.
+    actuel: String,
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Point {
     x: f64,
     y: f64,
     rang: String,
     jour: String,
     troncon: usize,
+    /// Faux : un jour classé. Vrai : un jour hors top, posé tout en bas pour que la ligne reste continue.
+    hors_top: bool,
 }
 
 /// Une graduation : son texte et sa position en fraction.
@@ -261,33 +266,49 @@ fn cellule(ligne: &LigneApp, cle: &CleRang) -> Cellule {
     }
 }
 
-/// La meilleure place du jour, 1er en haut, avec au moins `MARGE` places de part et d'autre ; un jour hors top coupe
-/// la courbe. Sans aucun jour classé, pas de points (l'écran dit « hors top »).
+/// La meilleure place du jour, 1er en haut, avec au moins `MARGE` places de part et d'autre. Un jour hors top reste sur la
+/// courbe : il est posé sur une ligne « hors top 200 » tout en bas, pour que la ligne continue relie tous les jours.
+/// Sans aucun jour classé, pas de points (l'écran dit « hors top »).
 fn courbe(valeurs: &[Option<f64>], jours: &[String], pays: String, legende: String) -> Courbe {
     let n = valeurs.len().max(2) - 1;
     let classes = valeurs.iter().flatten().copied();
     let (bas, haut) = classes.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
-    let (debut, fin) = if bas <= haut { ((bas - MARGE).max(1.0), haut + MARGE) } else { (1.0, 1.0 + 2.0 * MARGE) };
+    let (debut, mut fin) = if bas <= haut { ((bas - MARGE).max(1.0), haut + MARGE) } else { (1.0, 1.0 + 2.0 * MARGE) };
+    let a_des_jours_hors_top = bas <= haut && valeurs.iter().any(Option::is_none);
+    // la ligne « hors top 200 » est un cran sous le plus mauvais rang classé
+    let hors_top = fin + ((fin - debut) / 4.0).max(MARGE);
+    if a_des_jours_hors_top {
+        fin = hors_top;
+    }
     let pas = pas_rond((fin - debut) / 4.0);
     let y = |v: f64| (v - debut) / (fin - debut);
 
     let mut points = vec![];
-    let mut troncon = 0;
     for (i, (v, j)) in valeurs.iter().zip(jours).enumerate() {
+        let x = i as f64 / n as f64;
         match v {
-            Some(v) => points.push(Point { x: i as f64 / n as f64, y: y(*v), rang: F::rang(*v as i64), jour: F::jour_court_cle(j), troncon }),
-            None => troncon += 1,
+            Some(v) => points.push(Point { x, y: y(*v), rang: F::rang(*v as i64), jour: F::jour_court_cle(j), troncon: 0, hors_top: false }),
+            None if bas <= haut => points.push(Point { x, y: 1.0, rang: "hors top 200".into(), jour: F::jour_court_cle(j), troncon: 0, hors_top: true }),
+            None => {}
         }
     }
     let premier = (debut / pas).ceil() * pas;
-    let reperes = (0..)
+    let mut reperes: Vec<Repere> = (0..)
         .map(|k| premier + k as f64 * pas)
-        .take_while(|&r| r <= fin)
+        .take_while(|&r| r <= fin && (!a_des_jours_hors_top || r < fin - pas / 2.0))
         .filter(|&r| r >= 1.0)
         .map(|r| Repere { texte: F::rang(r as i64), position: y(r) })
         .collect();
+    if a_des_jours_hors_top {
+        reperes.push(Repere { texte: "hors top 200".into(), position: 1.0 });
+    }
     let axe = jours.iter().enumerate().step_by(PAS_AXE).map(|(i, j)| Repere { texte: F::jour_court_cle(j), position: i as f64 / n as f64 }).collect();
-    Courbe { pays, legende, points, reperes, axe }
+    let actuel = match valeurs.last() {
+        Some(Some(v)) => F::rang(*v as i64),
+        Some(None) if bas <= haut => "Hors top 200".into(),
+        _ => String::new(),
+    };
+    Courbe { pays, legende, points, reperes, axe, actuel }
 }
 
 /// Un pas de graduation rond (1, 2, 2,5 ou 5 × 10ⁿ), une place entière, au moins une.
@@ -304,10 +325,12 @@ mod tests {
     fn une_courbe_coupee_par_un_jour_hors_top() {
         let jours: Vec<String> = (1..=4).map(|d| format!("2026-11-0{d}")).collect();
         let c = courbe(&[Some(12.0), None, Some(10.0), Some(14.0)], &jours, "fr".into(), String::new());
-        assert_eq!(c.points.iter().map(|p| p.troncon).collect::<Vec<_>>(), vec![0, 1, 1]);
-        // 5e en haut, 19e en bas : le 1er tout en haut n'entre pas
-        assert_eq!(c.points[1].y, (10.0 - 5.0) / 14.0);
-        assert_eq!(c.reperes.iter().map(|r| r.texte.as_str()).collect::<Vec<_>>(), vec!["5e", "10e", "15e"]);
+        // les quatre jours restent sur la courbe : le jour hors top est posé tout en bas, la ligne reste continue
+        assert_eq!(c.points.len(), 4);
+        assert_eq!(c.points.iter().map(|p| p.hors_top).collect::<Vec<_>>(), vec![false, true, false, false]);
+        assert_eq!(c.points[1].y, 1.0);
+        assert_eq!(c.reperes.last().map(|r| r.texte.as_str()), Some("hors top 200"));
+        assert_eq!(c.actuel, "14e");
         assert_eq!(c.axe.len(), 1);
     }
 

@@ -14,6 +14,40 @@ const GRAINE_ZEST: &str = include_str!("../graine_zest.json");
 
 static EN_COURS: AtomicBool = AtomicBool::new(false);
 
+/// Un updater qui, sous Windows, prépare la réouverture de l'app juste avant que l'installeur la ferme : le plugin quitte le
+/// processus après avoir lancé l'installeur (`app.restart()` n'est alors jamais atteint), et la relance par l'installeur (`/R`)
+/// ne suffit pas toujours. Ce relais attend la fin de l'installeur, puis rouvre Cockpit seulement s'il n'est pas déjà rouvert.
+fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, tauri_plugin_updater::Error> {
+    app.updater_builder().on_before_exit(relance_de_secours).build()
+}
+
+#[cfg(windows)]
+fn relance_de_secours() {
+    use std::os::windows::process::CommandExt;
+    let Ok(exe) = std::env::current_exe() else { return };
+    let Some(nom) = exe.file_stem().and_then(|s| s.to_str()).map(str::to_string) else { return };
+    let guillemet = |t: &str| t.replace('\'', "''");
+    let script = format!(
+        "$exe='{}';$n='{}';$t=Get-Date;Start-Sleep 3;\
+         while(((Get-Date)-$t).TotalSeconds -lt 150){{\
+           if(Get-Process -Name $n -ErrorAction SilentlyContinue){{exit}};\
+           if(-not (Get-Process | Where-Object {{$_.ProcessName -like ($n+'*') -and $_.ProcessName -like '*setup*'}})){{\
+             Start-Sleep 4;\
+             if(-not (Get-Process -Name $n -ErrorAction SilentlyContinue)){{Start-Process -FilePath $exe}};exit}};\
+           Start-Sleep 2}}",
+        guillemet(&exe.display().to_string()),
+        guillemet(&nom)
+    );
+    // sans fenêtre (CREATE_NO_WINDOW) et détaché (DETACHED_PROCESS) : il survit à la fermeture de l'app
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+        .creation_flags(0x0800_0008)
+        .spawn();
+}
+
+#[cfg(not(windows))]
+fn relance_de_secours() {}
+
 pub fn graine_par_defaut() {
     let chemin = noyau::chemins::graine();
     if chemin.exists() {
@@ -58,7 +92,7 @@ pub async fn actualiser(app: &AppHandle) -> Result<String, String> {
     }
     let r = async {
         let courante = app.package_info().version.to_string();
-        let Some(maj) = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())? else {
+        let Some(maj) = updater(app).map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())? else {
             return Ok(format!("À jour, version {courante}"));
         };
         maj.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
@@ -69,7 +103,7 @@ pub async fn actualiser(app: &AppHandle) -> Result<String, String> {
 }
 
 async fn installer(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    let Some(maj) = app.updater()?.check().await? else {
+    let Some(maj) = updater(app)?.check().await? else {
         return Ok(());
     };
     maj.download_and_install(|_, _| {}, || {}).await?;

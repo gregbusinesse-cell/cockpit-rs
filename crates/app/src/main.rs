@@ -149,11 +149,36 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
 /// La hauteur d'écran, en points, sous laquelle la fenêtre de 920 points ne tient pas, barre des tâches comprise.
 const ECRAN_TROP_BAS: f64 = 980.0;
 
+/// Une taille « normale » sensée pour l'écran (celle de la config, réduite si l'écran est petit) et centrée.
+fn forcer_taille_normale(fenetre: &tauri::WebviewWindow) {
+    let Ok(Some(ecran)) = fenetre.current_monitor() else { return };
+    let echelle = ecran.scale_factor();
+    let (ew, eh) = (f64::from(ecran.size().width) / echelle, f64::from(ecran.size().height) / echelle);
+    let largeur = 1320_f64.min(ew * 0.92).max(1080_f64.min(ew));
+    let hauteur = 920_f64.min(eh - 80.0).max(720_f64.min(eh));
+    let _ = fenetre.set_size(tauri::LogicalSize::new(largeur, hauteur));
+    let _ = fenetre.center();
+}
+
+/// Après « restaurer » : si Windows rend un petit carré (fenêtre ouverte agrandie, jamais vue à sa taille normale), on la remet à
+/// une taille normale ; sinon on laisse la taille d'avant.
+pub fn verifier_taille_restauree(fenetre: &tauri::WebviewWindow) {
+    let (Ok(Some(ecran)), Ok(taille)) = (fenetre.current_monitor(), fenetre.inner_size()) else { return };
+    let echelle = ecran.scale_factor();
+    let (l, h) = (f64::from(taille.width) / echelle, f64::from(taille.height) / echelle);
+    let (ew, eh) = (f64::from(ecran.size().width) / echelle, f64::from(ecran.size().height) / echelle);
+    if l < 1080_f64.min(ew) - 1.0 || h < 600_f64.min(eh) - 1.0 || l > ew + 1.0 || h > eh + 1.0 {
+        forcer_taille_normale(fenetre);
+    }
+}
+
 /// Sur un portable (1080 pixels à 125 % : 864 points) le bas de la fenêtre sortait de l'écran : elle s'ouvre agrandie.
 fn tenir_dans_l_ecran(app: &tauri::AppHandle) {
     let Some(fenetre) = app.get_webview_window("main") else { return };
     if let Ok(Some(ecran)) = fenetre.current_monitor() {
         if f64::from(ecran.size().height) / ecran.scale_factor() < ECRAN_TROP_BAS {
+            // d'abord une taille normale sensée : c'est elle que « restaurer » rendra plus tard
+            forcer_taille_normale(&fenetre);
             if let Err(e) = fenetre.maximize() {
                 eprintln!("fenêtre : {e}");
             }

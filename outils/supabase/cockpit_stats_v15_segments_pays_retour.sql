@@ -1,0 +1,2 @@
+-- Retour de v15 : remet le regroupement « autres » de la v8. Rejouer la fonction cockpit_stats.segments_calculer() de
+-- cockpit_stats_v8_segments.sql (create or replace function ... jusqu'au $f$;), puis select cockpit_stats.segments_calculer();

@@ -5,6 +5,7 @@
 import { h, bloc, enTetePanneau, segmente, rendu } from "../../composants.js";
 import { piluleMenu } from "../app/outils.js";
 import { tableauArgent } from "./argent.js";
+import { lignesPays } from "./pays.js";
 import { nb, dec, euros, duree, lisible, table, barre, barresH, cartes, note, ECRANS_OB, MINIMUM } from "./nouveau.js";
 
 // assez d'installs pour classer des groupes entre eux
@@ -53,13 +54,12 @@ function globale(s, g) {
 
 function pays(s) {
   const l = s.pays ?? [];
-  const ordre = ["FR", "US", "BE", "CH", "autres"];
-  const tries = l.slice().sort((a, b) => ordre.indexOf(a.pays) - ordre.indexOf(b.pays)).filter((x) => x.essais || x.ventes || +x.rembourse);
+  const tries = lignesPays(l); // un pays réel par ligne, du plus gros au plus petit, les États-Unis toujours là
   return [
     note(`Pays du store (celui du compte qui paie), le seul fiable. Essais et ventes depuis le 27 nov. à midi (jours entiers à partir du 28). Les montants brut et net par pays sont dans le tableau au-dessus.`),
     table("Essais et ventes par pays", ["Pays", "Essais démarrés", "Essais résiliés", "Essais devenus payants", "Ventes"],
-      tries.map((x) => [PAYS[x.pays] ?? x.pays, nb(x.essais), nb(x.essais_resilies), nb(x.conversions), nb(x.ventes)])),
-    tries.some((x) => x.pays === "US") ? null : note("États-Unis : aucun essai ni vente vu par les stores sur la période."),
+      tries.map((x) => [x.nom, nb(x.essais), nb(x.essais_resilies), nb(x.conversions), nb(x.ventes)])),
+    tries.some((x) => x.pays === "US" && (x.essais || x.ventes)) ? null : note("États-Unis : aucun essai ni vente vu par les stores sur la période (la ligne reste affichée à zéro)."),
     note("Installs, onboarding et usage par pays : pas disponibles. L'app envoie « FR » pour tout le monde (bug en cours de correction) ; ces vues arriveront avec la prochaine version de l'app."),
   ];
 }

@@ -3,7 +3,7 @@
 // de données », jamais un bloc vide. Ce que la base voit et que la liste ne connaît pas est ajouté sous son nom brut.
 
 import { h, segmente, rendu } from "../../composants.js";
-import { nb, lisible, table, cartes, note, ECRANS_OB } from "./nouveau.js";
+import { nb, lisible, table, tri, cartes, note, ECRANS_OB } from "./nouveau.js";
 
 const RIEN = "0, pas encore de données";
 const choix = { section: "onboarding" };
@@ -48,7 +48,7 @@ function index(s) {
   return { de: (e, c = "*") => m.get(`${e}|${c}`), cles };
 }
 
-const zero = (texte) => h("small", { class: "nd-peu", title: "Pas encore de données" }, texte);
+const zero = (texte) => tri(h("small", { class: "nd-peu", title: "Pas encore de données" }, texte), 0);
 /** La première colonne chiffrée d'une ligne : le zéro est dit en toutes lettres. */
 const principal = (c) => (!c ? zero(RIEN) : c.n === null ? zero("moins de 5") : nb(c.n));
 const autre = (c, champ = "n") => (!c ? zero("0") : c[champ] === null ? zero("moins de 5") : nb(c[champ]));

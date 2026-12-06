@@ -2,6 +2,10 @@
 // (Global, France, États-Unis...), huit sections, des croisements, un filtre période et plateforme. Jamais de bloc vide : ce qui n'a pas de chiffre n'est pas affiché.
 
 import { h, kpi, grilleKpi, bloc, enTetePanneau, segmente, courbe, legende, rendu } from "../../composants.js";
+import { table, tableArbre, tri } from "./tableau.js";
+
+// les tableaux (colonnes triables, lignes dépliables) vivent dans tableau.js ; les écrans de Data les prennent ici
+export { table, tableArbre, tri };
 
 // en dessous, un taux est grisé et marqué « peu de données »
 export const MINIMUM = 30;
@@ -26,19 +30,8 @@ export const lisible = (s) => {
 function taux(n, base) {
   if (!base) return "";
   const peu = base < MINIMUM;
-  return h("span", { class: peu ? "nd-peu" : null, title: peu ? "Trop peu de données pour conclure" : null },
-    h("b", null, dec((100 * n) / base) + " %"), h("small", null, ` ${nb(n)}/${nb(base)}${peu ? " · peu de données" : ""}`));
-}
-
-/** Un tableau : titres, puis une ligne par entrée ; la première colonne est à gauche. Null sans ligne. */
-export function table(titre, colonnes, lignes, note) {
-  if (!lignes.length) return null;
-  return bloc(
-    enTetePanneau(titre, note && h("span", { class: "accessoire-texte" }, note)),
-    h("div", { class: "nd-table", style: { "--nd-colonnes": `minmax(0, 2fr) repeat(${colonnes.length - 1}, minmax(0, 1fr))` } },
-      colonnes.map((c, i) => h("span", { class: i ? "entete-table" : "entete-table nd-g" }, c)),
-      lignes.map((l) => l.map((c, i) => h("span", { class: i ? null : "nd-g", title: typeof c === "string" ? c : null }, c ?? "")))),
-  );
+  return tri(h("span", { class: peu ? "nd-peu" : null, title: peu ? "Trop peu de données pour conclure" : null },
+    h("b", null, dec((100 * n) / base) + " %"), h("small", null, ` ${nb(n)}/${nb(base)}${peu ? " · peu de données" : ""}`)), (100 * n) / base);
 }
 
 /** Une barre proportionnelle derrière un nombre. */
@@ -348,8 +341,13 @@ function paywall(t, d) {
       const total = l.reduce((s, x) => s + x.n, 0);
       return l.map((x) => [x.cle, nb(x.n), taux(x.n, total)]);
     })()),
-    table("Étapes du paywall", ["Design, entrée, étape, sortie", "Passages", "Temps moyen"],
-      etapes.map((e) => [`${e.cle} · ${e.sous.replace("|", " → ")}`, nb(e.n), duree(e.somme / e.n / 1000)])),
+    tableArbre("Étapes du paywall", ["Design, entrée, étape, sortie", "Passages", "Temps moyen"],
+      [...new Set(etapes.map((e) => e.cle))].map((design) => {
+        const mes = etapes.filter((e) => e.cle === design);
+        const n = mes.reduce((s, e) => s + e.n, 0), somme = mes.reduce((s, e) => s + e.somme, 0);
+        return { cases: [design, tri(h("span", null, nb(n)), n), n ? tri(h("span", null, duree(somme / n / 1000)), somme / n) : ""],
+          enfants: mes.map((e) => ({ cases: [e.sous.replace("|", " → "), tri(h("span", null, nb(e.n)), e.n), tri(h("span", null, duree(e.somme / e.n / 1000)), e.somme / e.n)] })) };
+      }), "un design se déplie par entrée et étape"),
     etapes.length ? null : note("Le détail étape par étape (design DA1 ou DA2, temps, sortie) arrivera avec la prochaine version de l'app : l'événement paywall_step n'est pas encore envoyé."),
     a.total ? cartes(["Essais démarrés", nb(a.essais), "vus par les stores"], a.essais_a_terme ? ["Essai devenu payant", dec((100 * a.essais_payants) / a.essais_a_terme) + " %", `${nb(a.essais_payants)} sur ${nb(a.essais_a_terme)} essais terminés`] : ["Essais pas encore terminés", nb(a.essais_en_cours), "aucun n'est compté comme perdu"], ["Essais résiliés", nb(a.essais_resilies), a.essais ? dec((100 * a.essais_resilies) / a.essais) + " % des essais, accès gardé jusqu'à la fin" : null]) : null,
     table("Offres de relance (winback)", ["Étape", "Fois", "Appareils (par jour)"], relances.map((r) => [lisible(r.cle.replace("winback_", "")), nb(r.n), nb(r.appareils)])),

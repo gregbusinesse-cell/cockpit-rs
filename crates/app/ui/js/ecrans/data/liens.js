@@ -4,7 +4,7 @@
 // Jamais de bloc vide : une section sans ligne dit pourquoi et ce qu'il faut faire.
 
 import { h, segmente, rendu } from "../../composants.js";
-import { nb, dec, table, cartes, note, MINIMUM } from "./nouveau.js";
+import { nb, dec, tableArbre, table, tri, cartes, note, MINIMUM } from "./nouveau.js";
 
 const PREFIXE_UGC = "ugc-";
 const choix = { section: "liens", pays: null };
@@ -34,13 +34,25 @@ const somme = (liste, k) => liste.reduce((t, c) => t + c[k], 0);
 
 /** « 12 (34 %) » : le nombre, puis sa part de l'étape d'avant ; grisé sous MINIMUM d'étape d'avant. */
 function etape(n, base) {
-  if (!base) return n ? nb(n) : h("small", { class: "nd-peu" }, "0");
+  if (!base) return tri(n ? h("span", null, nb(n)) : h("small", { class: "nd-peu" }, "0"), n);
   const peu = base < MINIMUM;
-  return h("span", { class: peu ? "nd-peu" : null, title: peu ? `Peu de données : ${nb(base)} à l'étape d'avant` : null },
-    nb(n), h("small", null, ` ${dec((100 * n) / base, 0)} %`));
+  return tri(h("span", { class: peu ? "nd-peu" : null, title: peu ? `Peu de données : ${nb(base)} à l'étape d'avant` : null },
+    nb(n), h("small", null, ` ${dec((100 * n) / base, 0)} %`)), n);
 }
 
-const jour = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
+const jour = (iso) => (iso ? tri(h("span", null, new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })), Date.parse(iso)) : "");
+const nd = () => tri(h("small", { class: "nd-peu" }, "n.d."), null);
+
+const NOMS_PAYS = { FR: "France", US: "États-Unis", BE: "Belgique", CH: "Suisse", "??": "Pays non enregistré (clics)" };
+
+/** Les lignes d'un lien, une par pays du filtre : les sous-lignes du lien. */
+function sous_lignes(lignes, lien, cases) {
+  return lignes.filter((l) => l[0] === lien && dansLePays(l[1])).map((l) => {
+    const c = Object.fromEntries(CHAMPS.map((k, i) => [k, l[2 + i] ?? 0]));
+    c.dernier = l[10];
+    return { cases: cases({ ...c, lien }, NOMS_PAYS[l[1]] ?? l[1]) };
+  });
+}
 
 const nom_ugc = (lien) => lien.slice(PREFIXE_UGC.length);
 const est_ugc = (c) => c.lien.startsWith(PREFIXE_UGC) && c.lien.length > PREFIXE_UGC.length;
@@ -60,6 +72,19 @@ function totaux(liste, sans_clics) {
   );
 }
 
+/** Les cases d'une ligne de lien ou de compte : clics, installations, paywall vu, essais, payants, relances, dernier clic. */
+const ligne_lien = (c, filtre, nom) => [
+  nom,
+  filtre ? nd() : tri(h("span", null, nb(c.clics)), c.clics),
+  filtre ? tri(h("span", null, nb(c.installs)), c.installs) : etape(c.installs, c.clics),
+  etape(c.paywall, c.installs), etape(c.essais, c.paywall), etape(c.payants, c.essais),
+  etape(c.relances, c.paywall), jour(c.dernier),
+];
+
+/** Une ligne de compte UGC : celles d'un lien, sans dernier clic, avec les payants rapportés aux installations. */
+const ligne_ugc = (c, filtre, nom) => [...ligne_lien(c, filtre, nom).slice(0, 7),
+  c.installs ? tri(h("b", null, pct(taux(c.payants, c.installs))), 100 * c.payants / c.installs) : tri(h("small", { class: "nd-peu" }, "pas encore"), null)];
+
 function liens(lignes) {
   const liste = par_lien(lignes).filter((c) => CHAMPS.some((k) => c[k])).sort((a, b) => b.installs - a.installs || b.clics - a.clics);
   const filtre = choix.pays !== null;
@@ -67,13 +92,10 @@ function liens(lignes) {
   return [
     totaux(liste, filtre),
     filtre && note("Le pays d'un clic n'est pas encore enregistré par le lien : les clics n'apparaissent que dans « Tous ». Les installations, elles, portent le pays de la boutique ou, à défaut, celui envoyé par l'app."),
-    table("Lien par lien", colonnes, liste.map((c) => [
-      c.lien,
-      filtre ? h("small", { class: "nd-peu" }, "n.d.") : nb(c.clics),
-      filtre ? nb(c.installs) : etape(c.installs, c.clics),
-      etape(c.paywall, c.installs), etape(c.essais, c.paywall), etape(c.payants, c.essais),
-      etape(c.relances, c.paywall), jour(c.dernier),
-    ]), "chaque pourcentage compte l'étape d'avant ; relances sur paywall vu"),
+    tableArbre("Lien par lien", colonnes, liste.map((c) => ({
+      cases: ligne_lien(c, filtre, c.lien),
+      enfants: sous_lignes(lignes, c.lien, (x, pays) => ligne_lien(x, filtre, pays)),
+    })), "un lien se déplie par pays ; chaque pourcentage compte l'étape d'avant"),
   ];
 }
 
@@ -101,22 +123,16 @@ function ugc(lignes) {
     const m = ok[0];
     return m && [titre, nom_ugc(m.lien), pct(f(m)), h("small", { class: base(m) < MINIMUM ? "nd-peu" : null }, `${nb(base(m))} à l'étape d'avant${base(m) < MINIMUM ? " · peu de données" : ""}`)];
   }).filter(Boolean);
-  const pays = [...new Map(lignes.filter((l) => l[0].startsWith(PREFIXE_UGC) && l[1] !== "??" && (l[3] || l[4] || l[5] || l[6])).map((l) => [l[0] + "|" + l[1], l])).values()]
-    .sort((a, b) => a[0].localeCompare(b[0]) || b[3] - a[3]);
   return [
     totaux(liste, filtre),
     filtre && note("Le pays d'un clic n'est pas encore enregistré par le lien : sans « Tous », les clics sont masqués et les taux partent des installations."),
-    table("Classement des comptes UGC", ["Compte", "Clics", "Installations", "Paywall vu", "Essais", "Payants", "Relances", "Payants / installations"],
-      classe.map((c, i) => [`${i + 1}. ${nom_ugc(c.lien)}`,
-        filtre ? h("small", { class: "nd-peu" }, "n.d.") : nb(c.clics),
-        filtre ? nb(c.installs) : etape(c.installs, c.clics),
-        etape(c.paywall, c.installs), etape(c.essais, c.paywall), etape(c.payants, c.essais), etape(c.relances, c.paywall),
-        pct(taux(c.payants, c.installs)) || h("small", { class: "nd-peu" }, "pas encore")]),
-      "trié sur les abonnés payants, puis les essais ; chaque pourcentage compte l'étape d'avant"),
+    tableArbre("Classement des comptes UGC", ["Compte", "Clics", "Installations", "Paywall vu", "Essais", "Payants", "Relances", "Payants / installations"],
+      classe.map((c) => ({
+        cases: ligne_ugc(c, filtre, nom_ugc(c.lien)),
+        enfants: sous_lignes(lignes, c.lien, (x, pays) => ligne_ugc(x, filtre, pays)),
+      })),
+      "classés sur les payants puis les essais ; un compte se déplie par pays"),
     table("Le meilleur compte à chaque étape", ["Étape", "Compte", "Taux", "Base"], meilleurs),
-    table("Comptes UGC par pays", ["Compte et pays", "Installations", "Paywall vu", "Essais", "Payants"],
-      pays.map((l) => [`${nom_ugc(l[0])} · ${l[1]}`, nb(l[3]), etape(l[4], l[3]), etape(l[5], l[4]), etape(l[6], l[5])]),
-      "pays de la boutique, ou celui envoyé par l'app"),
   ];
 }
 

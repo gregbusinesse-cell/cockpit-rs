@@ -57,7 +57,7 @@ async function rendre(racine, ctx) {
   }
   if (onglet === "liens") {
     ctx.page.sousTitre("Ce que ramène chaque lien");
-    ctx.page.outils(onglets(), vues());
+    ctx.page.outils(onglets());
     const contenu = await liens_page(ctx, () => rendre(racine, ctx));
     if (onglet === "liens") racine.replaceChildren(...contenu);
     return;

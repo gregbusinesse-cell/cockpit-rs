@@ -1,12 +1,12 @@
 // node --test crates/app/ui/js/ecrans/en_bref.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { brefSav, brefVeille, brefVideos, brefApps, brefLiens } from "./en_bref.js";
+import { brefSav, brefVeille, brefVideos, brefApps } from "./en_bref.js";
 
 const valeurs = (b) => b.map((x) => x[1]);
 
 test("sans données : trois chiffres à zéro partout, jamais de bloc vide", () => {
-  for (const f of [brefSav, brefVeille, brefVideos, brefApps, brefLiens]) {
+  for (const f of [brefSav, brefVeille, brefVideos, brefApps]) {
     const b = f(undefined);
     assert.equal(b.length, 3);
     assert.deepEqual(valeurs(b), ["0", "0", "0"]);
@@ -26,7 +26,6 @@ test("Veille, Vidéos et Apps", () => {
 });
 
 test("Liens : clics, installs, payants", () => {
-  assert.deepEqual(valeurs(brefLiens({ clics: 1200, installs: 30, payants: 2 })).map((x) => x.replace(/\s/g, "")), ["1200", "30", "2"]);
 });
 
 test("New data, Suivi et Santé : zéro écrit, jamais inventé", async () => {

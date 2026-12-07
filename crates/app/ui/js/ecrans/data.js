@@ -56,7 +56,7 @@ async function rendre(racine, ctx) {
     return;
   }
   if (onglet === "liens") {
-    ctx.page.sousTitre("D'où viennent les gens : liens de bio, de story et comptes UGC");
+    ctx.page.sousTitre("Ce que ramène chaque lien");
     ctx.page.outils(onglets(), vues());
     const contenu = await liens_page(ctx, () => rendre(racine, ctx));
     if (onglet === "liens") racine.replaceChildren(...contenu);

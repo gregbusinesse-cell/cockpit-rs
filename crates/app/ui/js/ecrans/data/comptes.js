@@ -1,8 +1,8 @@
-// Le tableau « Liens de bio » (bloc `comptes` de cockpit_stats_v14_liens_comptes.sql).
-// Fonctions pures, sans page : une ligne par lien tracké, les 24 toujours là même à zéro, les anciens liens à part et un
-// Total. Les lignes du serveur : [source, periode, clics, installs, essais, payants], periode = 1, 2, 3, 7, 30 ou 0 (tout).
+// Les chiffres de l'écran « Liens » (blocs `comptes` et `downloads` de cockpit_stats_v18_liens_downloads.sql).
+// Fonctions pures, sans page : une ligne par lien de l'équipe, les 24 toujours là même à zéro, les comptes UGC à part.
+// Les lignes du serveur : [source, periode, clics, installs, essais, payants], periode = 1, 7, 30 ou 0 (tout).
 
-export const PERIODES = [[1, "J1"], [2, "J2"], [3, "J3"], [7, "J7"], [30, "J30"], [0, "Tout"]];
+export const PERIODES = [[1, "J1"], [7, "J7"], [30, "J30"], [0, "Tout"]];
 
 // [plateforme, compte, code court, source] : les mêmes codes et sources que la fonction serveur `go`, qui range les clics.
 export const LIENS = [
@@ -33,39 +33,39 @@ export const LIENS = [
 ];
 
 export const DOMAINE = "zestzerostress.com";
+export const PREFIXE_UGC = "ugc-";
 
 const CH = ["clics", "installs", "essais", "payants"];
 const zero = () => ({ clics: 0, installs: 0, essais: 0, payants: 0 });
 const ajoute = (a, l) => CH.forEach((k, i) => { a[k] += Number(l[2 + i]) || 0; });
+const meilleurs_d_abord = (a, b) => b.installs - a.installs || b.clics - a.clics;
 
-/** Les lignes d'une période, rangées par lien.
- *  @returns {{lignes: Array, anciens: Array, totalAnciens: object, total: object}}
- *  lignes = les 24 liens dans l'ordre de LIENS ; anciens = les autres sources avec des chiffres ; total = tout. */
+export const somme = (liste) => liste.reduce((t, c) => { CH.forEach((k) => { t[k] += c[k]; }); return t; }, zero());
+
+/** Les lignes d'une période, rangées par lien, le meilleur d'abord.
+ *  @returns {{equipe: Array, ugc: Array, anciens: object}}
+ *  equipe = les 24 liens ; ugc = les sources « ugc-… » ; anciens = la somme des autres sources, qui ne sont plus listées. */
 export function parLien(rows, periode) {
-  const lignes = LIENS.map(([plateforme, compte, code, source]) => ({ nom: `${plateforme} · ${compte}`, lien: `${DOMAINE}/${code}`, source, ...zero() }));
-  const connus = new Map(lignes.map((l) => [l.source, l]));
-  const anciens = new Map();
-  const totalAnciens = zero();
-  const total = zero();
+  const equipe = LIENS.map(([plateforme, compte, code, source]) => ({ nom: `${plateforme} · ${compte}`, lien: `${DOMAINE}/${code}`, source, ...zero() }));
+  const connus = new Map(equipe.map((l) => [l.source, l]));
+  const ugc = new Map();
+  const anciens = zero();
   for (const l of Array.isArray(rows) ? rows : []) {
     if (!Array.isArray(l) || l[1] !== periode) continue;
-    ajoute(total, l);
-    let c = connus.get(l[0]);
-    if (!c) {
-      ajoute(totalAnciens, l);
-      c = anciens.get(l[0]) ?? { nom: String(l[0]), ...zero() };
-      anciens.set(l[0], c);
+    const source = String(l[0]);
+    let c = connus.get(source);
+    if (!c && source.startsWith(PREFIXE_UGC)) {
+      c = ugc.get(source) ?? { nom: source.slice(PREFIXE_UGC.length), lien: "", source, ...zero() };
+      ugc.set(source, c);
     }
-    ajoute(c, l);
+    ajoute(c ?? anciens, l);
   }
-  return {
-    lignes,
-    anciens: [...anciens.values()].filter((c) => CH.some((k) => c[k])).sort((a, b) => b.installs - a.installs || b.clics - a.clics),
-    totalAnciens,
-    total,
-  };
+  return { equipe: equipe.sort(meilleurs_d_abord), ugc: [...ugc.values()].sort(meilleurs_d_abord), anciens };
 }
 
-// [vert à partir de, orange à partir de] pour chaque marche d'un lien de bio ; en dessous : rouge.
-export const SEUILS = { installs: [0.3, 0.1], essais: [0.1, 0.04], payants: [0.4, 0.2] };
-export const tonConversion = (part, [vert, orange]) => (part >= vert ? "ok" : part >= orange ? "moyen" : "mauvais");
+/** Les téléchargements d'une période, avec et sans lien. Null tant que le serveur ne les calcule pas. */
+export function telechargements(d, periode) {
+  if (!Array.isArray(d?.periodes)) return null;
+  const [, total = 0, avec = 0] = d.periodes.find((p) => p[0] === periode) ?? [];
+  return { total, avec, sans: total - avec };
+}

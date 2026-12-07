@@ -42,16 +42,6 @@ export function brefApps(d) {
   ];
 }
 
-/** Les trois chiffres des liens de bio (bloc `comptes`, periode 0 = tout). */
-export function brefLiens(total) {
-  const t = total ?? {};
-  return [
-    ["Clics", nb(t.clics), "sur les liens de bio"],
-    ["Installations", nb(t.installs), "venues d'un lien"],
-    ["Abonnés payants", nb(t.payants), "venus d'un lien"],
-  ];
-}
-
 export function brefNouveau({ installs, essais, payants } = {}) {
   return [
     ["Installations", nb(installs), "sur la période choisie"],

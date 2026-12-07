@@ -11,6 +11,7 @@ import { nouveau } from "./data/nouveau.js";
 import { segments } from "./data/segments.js";
 import { suivi } from "./data/suivi.js";
 import { liens_page } from "./data/liens.js";
+import { inapp } from "./data/inapp.js";
 import { tableauArgent } from "./data/argent.js";
 import { choisirVue, vueChoisie } from "./data/tableau.js";
 import { categories } from "../composants.js";
@@ -20,6 +21,7 @@ let onglet = "segments";
 const ONGLETS = [
   { id: "segments", libelle: "Segments" },
   { id: "nouveau", libelle: "New data" },
+  { id: "inapp", libelle: "In-app" },
   { id: "suivi", libelle: "Suivi" },
   { id: "liens", libelle: "Liens" },
   { id: "argent", libelle: "Argent" },
@@ -53,6 +55,13 @@ async function rendre(racine, ctx) {
     ctx.page.outils(onglets(), vues());
     const contenu = await suivi(ctx, () => rendre(racine, ctx));
     if (onglet === "suivi") racine.replaceChildren(...contenu);
+    return;
+  }
+  if (onglet === "inapp") {
+    ctx.page.sousTitre("L'usage dans l'app, comparé à la veille et à la semaine d'avant");
+    ctx.page.outils(onglets(), vues());
+    const contenu = await inapp(ctx, () => rendre(racine, ctx));
+    if (onglet === "inapp") racine.replaceChildren(...contenu);
     return;
   }
   if (onglet === "liens") {

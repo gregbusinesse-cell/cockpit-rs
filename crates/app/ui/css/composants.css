@@ -1735,3 +1735,13 @@ button.etape:hover { background: var(--blanc-survol); }
 .entete .outils .outils { flex-wrap: wrap; justify-content: flex-end; }
 .entete > .outils, .entete > .outils > .outils { flex: 0 1 auto; min-width: 0; }
 .nd-filtres .segmente { flex-wrap: wrap; max-width: 100%; }
+/* Data > In-app : cartes comparées à la veille et à la semaine d'avant, panneaux */
+.ia-groupe { display: flex; flex-direction: column; gap: var(--e-m); }
+.ia-grille { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--e-m); }
+.ia-carte .valeur { font-variant-numeric: tabular-nums; }
+.ia-ecarts { display: flex; flex-wrap: wrap; gap: var(--e-s); margin-top: var(--e-s); }
+.ia-ecart { display: inline-flex; align-items: center; gap: var(--e-xs); }
+.ia-ecart small { font: var(--f-petit); color: var(--secondaire); }
+.ia-panneaux { margin-top: var(--e-m); }
+.ia-podium { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-m); }
+.ia-podium ol { margin: 0; padding-left: var(--e-xl); display: flex; flex-direction: column; gap: var(--e-s); }

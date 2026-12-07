@@ -133,6 +133,7 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         data::segments,
         data::suivi,
         data::liens,
+        data::inapp,
         argent::argent,
         equipe::equipe_etat,
         equipe::equipe_demander_code,

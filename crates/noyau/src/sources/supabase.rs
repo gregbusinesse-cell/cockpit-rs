@@ -137,6 +137,13 @@ pub async fn liens(b: &Business, ctx: &Contexte) -> Res<Value> {
     crate::collecte::http::decoder(&data)
 }
 
+/// Les chiffres de l'onglet « In-app » (cockpit_stats_v19_inapp.sql), précalculés toutes les heures : global et par pays.
+pub async fn inapp(b: &Business, ctx: &Contexte) -> Res<Value> {
+    let cle = ctx.secrets.valeur(NOM_CLE, b).await?;
+    let data = ctx.http.donnees(&appel(b, &cle, "cockpit_stats_inapp", &json!({}))?).await?;
+    crate::collecte::http::decoder(&data)
+}
+
 /// Le brut et le net lus chez RevenueCat, recopiés pour les invités.
 pub async fn ecrire_argent(b: &Business, ctx: &Contexte, argent: &Value) -> Res<()> {
     let cle = ctx.secrets.valeur(NOM_CLE, b).await?;

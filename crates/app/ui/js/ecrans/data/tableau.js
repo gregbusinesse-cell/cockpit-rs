@@ -133,13 +133,13 @@ function dessinerBarres(titre, colonnes, noeuds, zone) {
   return true;
 }
 
-function fabrique(titre, colonnes, noeuds, note) {
+function fabrique(titre, colonnes, noeuds, note, imposees) {
   if (!noeuds.length) return null;
   // une colonne de longues phrases prend la place qu'il lui faut
   const longue = colonnes.map((_, i) => i > 0 && noeuds.some((n) => typeof n.cases[i] === "string" && n.cases[i].length > 60));
-  const largeurs = colonnes.length === 2 && longue[1]
+  const largeurs = imposees ?? (colonnes.length === 2 && longue[1]
     ? "minmax(0, 1fr) minmax(0, 2fr)"
-    : colonnes.map((_, i) => `minmax(0, ${longue[i] ? 3 : i ? 1 : 2}fr)`).join(" ");
+    : colonnes.map((_, i) => `minmax(0, ${longue[i] ? 3 : i ? 1 : 2}fr)`).join(" "));
   const grille = h("div", { class: "nd-table", style: { "--nd-colonnes": largeurs } });
   const refaire = () => construire(titre, colonnes, noeuds, grille, accessoires);
   const regler = (tout) => {
@@ -178,9 +178,10 @@ export function table(titre, colonnes, lignes, note) {
   return fabrique(titre, colonnes, lignes.map((cases) => ({ cases })), note);
 }
 
-/** Un tableau à lignes dépliables. Chaque noeud : { cases, enfants? } ; les cases du parent sont ses totaux. */
-export function tableArbre(titre, colonnes, noeuds, note) {
-  return fabrique(titre, colonnes, noeuds, note);
+/** Un tableau à lignes dépliables. Chaque noeud : { cases, enfants? } ; les cases du parent sont ses totaux.
+ *  `largeurs` : colonnes CSS, quand les largeurs par défaut ne suffisent pas. */
+export function tableArbre(titre, colonnes, noeuds, note, largeurs) {
+  return fabrique(titre, colonnes, noeuds, note, largeurs);
 }
 
 export const choisirMode = (titre, mode) => vues.set(titre, { ...vues.get(titre), mode });

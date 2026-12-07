@@ -1,49 +1,69 @@
-// Le tableau « Comptes de bio » de l'écran Liens (bloc `comptes` de cockpit_stats_v14_liens_comptes.sql).
-// Fonctions pures, sans page : une ligne par compte (plateformes cumulées, détail par plateforme), les 11 comptes toujours
-// présents même à zéro, plus une ligne Total. Les lignes du serveur : [lien, periode, clics, installs, essais, payants],
-// lien = « <compte>-<plateforme> », periode = 1, 7, 30 ou 0 (tout).
+// Le tableau « Liens de bio » (bloc `comptes` de cockpit_stats_v14_liens_comptes.sql).
+// Fonctions pures, sans page : une ligne par lien tracké, les 24 toujours là même à zéro, les anciens liens à part et un
+// Total. Les lignes du serveur : [source, periode, clics, installs, essais, payants], periode = 1, 2, 3, 7, 30 ou 0 (tout).
 
 export const PERIODES = [[1, "J1"], [2, "J2"], [3, "J3"], [7, "J7"], [30, "J30"], [0, "Tout"]];
 
-export const COMPTES = [
-  ["brothers", "Brothers Diet"], ["noam", "Noam"], ["adam", "Adam"], ["adam2", "Adam 2"], ["zestapps", "Zest Apps"],
-  ["zest1", "Zest 1"], ["zest2", "Zest 2"], ["zest3", "Zest 3"], ["zestus", "Zest US"], ["ines", "Inès Wellness"], ["lea", "Léa"],
+// [plateforme, compte, code court, source] : les mêmes codes et sources que la fonction serveur `go`, qui range les clics.
+export const LIENS = [
+  ["Instagram", "brothers.diet", "z26zvb", "brothers-insta"],
+  ["TikTok", "brothers.diet", "zx5k9s", "brothers-tiktok"],
+  ["YouTube", "Brothers Diet", "zuugsd", "brothers-youtube"],
+  ["Facebook", "Brothers Diet", "zw3zx3", "brothers-facebook"],
+  ["TikTok", "noam.diet", "zabwaq", "noam-tiktok"],
+  ["TikTok", "adam.brothersdiet", "zxxv5k", "adam-tiktok"],
+  ["TikTok", "adam.diet2", "z2b53c", "adam2-tiktok"],
+  ["Instagram", "zest.apps", "zmwhkd", "zestapps-insta"],
+  ["TikTok", "zest.apps", "ze6kqy", "zestapps-tiktok"],
+  ["Instagram", "zest.en.france", "zxppyk", "zest1-insta"],
+  ["TikTok", "zest.fr", "z7g85j", "zest1-tiktok"],
+  ["YouTube", "@zest_fr", "zpn7aj", "zest1-youtube"],
+  ["TikTok", "i.love.zest", "zn38zz", "zest2-tiktok"],
+  ["YouTube", "@zestapp_fr", "zxhx9s", "zest2-youtube"],
+  ["TikTok", "zestappfr", "z2n65w", "zest3-tiktok"],
+  ["YouTube", "@zestappfr", "ze9vf8", "zest3-youtube"],
+  ["Instagram", "zestapp.us", "zx6wrv", "zestus-insta"],
+  ["TikTok", "zestusapp", "zhq6ay", "zestus-tiktok"],
+  ["YouTube", "Zest Nutrition", "zp2kta", "zestus-youtube"],
+  ["Facebook", "Zest Nutrition", "z4qthm", "zestus-facebook"],
+  ["Instagram", "inesswellness", "zckf53", "ines-insta"],
+  ["TikTok", "ines.hayes.us", "zpppa9", "ines-tiktok"],
+  ["Instagram", "lea.mangesain", "zx7yys", "lea-insta"],
+  ["TikTok", "levrai.pere.noel", "zm6xhh", "lea-tiktok"],
 ];
 
-const PLATEFORMES = { insta: "Instagram", tiktok: "TikTok", youtube: "YouTube", facebook: "Facebook" };
+export const DOMAINE = "zestzerostress.com";
+
 const CH = ["clics", "installs", "essais", "payants"];
 const zero = () => ({ clics: 0, installs: 0, essais: 0, payants: 0 });
-
-/** « brothers-tiktok » devient { compte: "brothers", plateforme: "tiktok" } ; sans tiret, pas de plateforme. */
-export function decouper(lien) {
-  const s = String(lien ?? "");
-  const i = s.lastIndexOf("-");
-  return i > 0 ? { compte: s.slice(0, i), plateforme: s.slice(i + 1) } : { compte: s, plateforme: "" };
-}
-
 const ajoute = (a, l) => CH.forEach((k, i) => { a[k] += Number(l[2 + i]) || 0; });
 
-/** Les lignes d'une période, rangées par compte. Les 11 comptes sont toujours là ; un compte inconnu n'apparaît que s'il a des chiffres.
- *  @returns {{lignes: Array, total: object}} total = somme de TOUS les liens de la période (comptes inconnus et « direct » compris) */
-export function agreger(rows, periode) {
-  const comptes = new Map(COMPTES.map(([id, libelle]) => [id, { id, libelle, ...zero(), plateformes: new Map() }]));
+/** Les lignes d'une période, rangées par lien.
+ *  @returns {{lignes: Array, anciens: Array, totalAnciens: object, total: object}}
+ *  lignes = les 24 liens dans l'ordre de LIENS ; anciens = les autres sources avec des chiffres ; total = tout. */
+export function parLien(rows, periode) {
+  const lignes = LIENS.map(([plateforme, compte, code, source]) => ({ nom: `${plateforme} · ${compte}`, lien: `${DOMAINE}/${code}`, source, ...zero() }));
+  const connus = new Map(lignes.map((l) => [l.source, l]));
+  const anciens = new Map();
+  const totalAnciens = zero();
   const total = zero();
   for (const l of Array.isArray(rows) ? rows : []) {
     if (!Array.isArray(l) || l[1] !== periode) continue;
     ajoute(total, l);
-    const { compte, plateforme } = decouper(l[0]);
-    if (!comptes.has(compte)) comptes.set(compte, { id: compte, libelle: compte, ...zero(), plateformes: new Map(), inconnu: true });
-    const c = comptes.get(compte);
+    let c = connus.get(l[0]);
+    if (!c) {
+      ajoute(totalAnciens, l);
+      c = anciens.get(l[0]) ?? { nom: String(l[0]), ...zero() };
+      anciens.set(l[0], c);
+    }
     ajoute(c, l);
-    const nom = PLATEFORMES[plateforme] ?? (plateforme || "Sans plateforme");
-    const p = c.plateformes.get(nom) ?? { nom, ...zero() };
-    ajoute(p, l);
-    c.plateformes.set(nom, p);
   }
-  const lignes = [...comptes.values()]
-    .filter((c) => !c.inconnu || CH.some((k) => c[k]))
-    .map((c) => ({ ...c, plateformes: [...c.plateformes.values()].sort((a, b) => b.installs - a.installs || b.clics - a.clics) }));
-  return { lignes, total };
+  return {
+    lignes,
+    anciens: [...anciens.values()].filter((c) => CH.some((k) => c[k])).sort((a, b) => b.installs - a.installs || b.clics - a.clics),
+    totalAnciens,
+    total,
+  };
 }
 
 // [vert à partir de, orange à partir de] pour chaque marche d'un lien de bio ; en dessous : rouge.

@@ -1,10 +1,10 @@
-// Le tableau « Comptes de bio » (Vidéos et Liens) : une ligne par compte, plateformes dépliables, ligne Total, et le sélecteur
-// J1, J2, J3, J7, J30, Tout qui filtre tout le tableau. Les chiffres viennent de la commande `liens` (bloc `comptes`, SQL v14),
-// calculés par comptes.js. Jamais de bloc vide : les comptes sont toujours là, à zéro s'il le faut.
+// Le tableau « Liens de bio » (Vidéos et Liens) : une ligne par lien tracké, les anciens liens regroupés, ligne Total, et le
+// sélecteur J1, J2, J3, J7, J30, Tout qui filtre tout le tableau. Les chiffres viennent de la commande `liens` (bloc `comptes`,
+// SQL v14), calculés par comptes.js. Jamais de bloc vide : les 24 liens sont toujours là, à zéro s'il le faut.
 
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, dec, tableArbre, tri, note, MINIMUM } from "./nouveau.js";
-import { agreger, PERIODES, SEUILS, tonConversion } from "./comptes.js";
+import { parLien, PERIODES, SEUILS, tonConversion } from "./comptes.js";
 
 const choix = { periode: 0 };
 
@@ -21,16 +21,20 @@ export function etape(n, base, seuils) {
 export async function tableau_comptes(ctx, relire, s) {
   const donnees = s ?? (await ctx.appeler("liens", { business: ctx.business }));
   const rows = donnees?.comptes;
-  const { lignes, total } = agreger(rows, choix.periode);
-  const cases = (c, nom) => [nom, tri(h("span", null, nb(c.clics)), c.clics), etape(c.installs, c.clics, SEUILS.installs), etape(c.essais, c.installs, SEUILS.essais), etape(c.payants, c.essais, SEUILS.payants)];
-  const liste = [...lignes.map((c) => ({ cases: cases(c, c.libelle), enfants: c.plateformes.map((p) => ({ cases: cases(p, p.nom) })) })),
-    { cases: cases(total, h("b", null, "Total")) }];
+  const { lignes, anciens, totalAnciens, total } = parLien(rows, choix.periode);
+  const cases = (c, nom, lien) => [nom, lien, tri(h("span", null, nb(c.clics)), c.clics), etape(c.installs, c.clics, SEUILS.installs), etape(c.essais, c.installs, SEUILS.essais), etape(c.payants, c.essais, SEUILS.payants)];
+  const liste = [
+    ...lignes.map((c) => ({ cases: cases(c, c.nom, c.lien) })),
+    anciens.length && { cases: cases(totalAnciens, "Anciens liens et tests", ""), enfants: anciens.map((c) => ({ cases: cases(c, c.nom, "") })) },
+    { cases: cases(total, h("b", null, "Total"), "") },
+  ].filter(Boolean);
   const periodes = segmente(PERIODES.map(([id, libelle]) => ({ id: String(id), libelle })), String(choix.periode),
     (v) => { choix.periode = Number(v); rendu.calme = true; relire(); });
   return [
     h("div", { class: "nd-filtres" }, periodes),
-    tableArbre("Comptes de bio", ["Compte", "Clics", "Installs", "Essais", "Convertis"], liste,
-      "chaque pourcentage compte l'étape d'avant (installs sur clics, essais sur installs, convertis sur essais) ; un compte se déplie par plateforme ; JN = les N derniers jours, Tout = depuis le premier lien ; vert = bon, orange = moyen, rouge = faible"),
-    !rows?.length && note("Pas encore de chiffres par compte : ils arrivent après la mise à jour v14 du serveur et le prochain calcul (toutes les heures)."),
+    tableArbre("Liens de bio", ["Compte", "Lien", "Clics", "Installs", "Essais", "Convertis"], liste,
+      "chaque pourcentage compte l'étape d'avant (installs sur clics, essais sur installs, convertis sur essais) ; JN = les N derniers jours, Tout = depuis le premier lien ; vert = bon, orange = moyen, rouge = faible",
+      "minmax(0, 2fr) minmax(0, 2fr) repeat(4, minmax(0, 1fr))"),
+    !rows?.length && note("Pas encore de chiffres par lien : ils arrivent après la mise à jour v14 du serveur et le prochain calcul (toutes les heures)."),
   ].filter(Boolean);
 }

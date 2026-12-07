@@ -14,7 +14,7 @@ const A_CLASSER = 100;
 const choix = { section: "global", groupe: "tous|" };
 const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"], ["manque", "Pas encore mesuré"]];
 const GROUPES = { "tous|": "Tous les installs", "chemin|general": "Chemin général", "chemin|grossesse": "Chemin grossesse", "chemin|avant_choix": "Arrêté avant le choix du chemin",
-  "paywall|freemium": "Freemium", "paywall|hard": "Paywall bloquant", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
+  "paywall|freemium": "Avec accès gratuit (freemium)", "paywall|hard": "Sans accès gratuit (bloquant)", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
   "classement|inscrit": "Inscrits au classement", "classement|non_inscrit": "Pas au classement", "store|ios": "iPhone", "store|android": "Android" };
 const QUESTIONS = [["g_feel", "Ce qui pèse le plus (douleur principale)"], ["g_worry", "Objectifs choisis (chemin grossesse ou général, plusieurs réponses)"], ["g_gWorry", "Objectifs choisis, second écran (plusieurs réponses)"], ["g_source", "Comment ils ont connu Zest"], ["g_whom", "Pour qui"]];
 const SOURCES = { auto: "Fin d'onboarding", daily: "Rappel du jour", user: "Ouvert par la personne", manage: "Gestion de l'abonnement", "gate:scans_illimites": "Limite de scans atteinte", "gate:scan_menu": "Scan de menu" };
@@ -124,8 +124,16 @@ function paywalls(s, g) {
   const ligne = (x) => [nom(x.type, x.cle), nb(x.installs), t(x.paywall, x.installs), t(x.lances, x.paywall), t(x.annules, x.lances), t(x.essais, x.paywall), t(x.essais_resilies, x.essais), x.essais_finis ? t(x.essais_payes, x.essais_finis) : "essais en cours", t(x.payants, x.paywall)];
   const colonnes = ["Variante", "Installs", "Paywall vu", "Achat lancé", "Annulé", "En essai", "Essai résilié", "Essai fini puis payé", "A payé"];
   const classees = variantes.filter((x) => x.paywall >= A_CLASSER && x.essais != null).sort((a, b) => b.essais / b.paywall - a.essais / a.paywall);
+  // 2.2.10 : deux tests croisés = 4 paywalls (design DA1/DA2 × accès gratuit ou non)
+  const NOMS4 = { "freemium|da1": "Design 1 « Choisis ton plan », avec accès gratuit", "freemium|da2": "Design 2 « personnalisé », avec accès gratuit",
+    "hard|da1": "Design 1 « Choisis ton plan », sans accès gratuit", "hard|da2": "Design 2 « personnalisé », sans accès gratuit" };
+  const quatre = Object.keys(NOMS4).map((c) => g("paywall4", c)).filter(Boolean);
+  const designs = [["da1", "Design 1 « Choisis ton plan »"], ["da2", "Design 2 « personnalisé selon les restrictions »"]].map(([c, n]) => [g("design", c), n]).filter(([x]) => x);
+  const ligneNommee = (x, n) => [n, ...ligne(x).slice(1)];
   return [
-    table("Par variante de paywall", colonnes, variantes.map(ligne), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),
+    quatre.length ? table("Les 4 paywalls de la 2.2.10", ["Paywall", ...colonnes.slice(1)], quatre.map((x) => ligneNommee(x, NOMS4[x.cle])), "installs de la 2.2.10 qui ont vu un des deux designs ; accès gratuit = freemium, sans = paywall bloquant") : null,
+    designs.length ? table("Par design de paywall", ["Design", ...colonnes.slice(1)], designs.map(([x, n]) => ligneNommee(x, n))) : null,
+    table("Avec ou sans accès gratuit", colonnes, variantes.map(ligne), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),
     classees.length > 1 ? cartes(["Met le plus en essai", nom("paywall", classees[0].cle), dec((100 * classees[0].essais) / classees[0].paywall) + " % des vus"], ["Met le moins en essai", nom("paywall", classees.at(-1).cle), dec((100 * classees.at(-1).essais) / classees.at(-1).paywall) + " % des vus"]) : null,
     table("D'où le paywall s'ouvre", ["Source", "L'ont vu", "Ont réussi un achat ensuite"],
       (s.sources ?? []).map((x) => [SOURCES[x.source] ?? x.source, nb(x.vus), t(x.achats, x.vus)]), "une personne peut compter dans plusieurs sources"),
@@ -172,11 +180,10 @@ function restrictions(s) {
 
 const MANQUE = [
   ["Pays réel à l'install", "app_events.country vaut « FR » pour tout le monde : corriger la détection (pays du store ou de l'appareil)"],
-  ["Paywall réussi par design et par source", "purchase_started, purchase_cancelled, purchase_completed : ajouter paywall_variant, paywall_design et paywall_source"],
+  ["Achat rattaché à un des 4 paywalls", "purchase_started, purchase_cancelled, purchase_completed : ajouter paywall_variant (freemium ou hard), paywall_design (da1 ou da2) et paywall_source"],
   ["Réponses aux écrans à choix multiples « Fini les doutes »", "onboarding_answered (g_noMore, g_no_more) : envoyer le libellé choisi, pas seulement son numéro"],
   ["Choix « Autre »", "aucun écran n'envoie de valeur « autre » : l'ajouter à onboarding_answered (la valeur « autre » seulement, jamais le texte saisi)"],
   ["Écran passé ou fermé", "onboarding_tap element=skip n'existe que sur quelques écrans : l'envoyer partout où « Passer » existe"],
-  ["Détail du paywall étape par étape", "paywall_step (design, entry, step, exit, ms) : pas encore envoyé par les versions en magasin"],
   ["Abonnement relié à l'install", "poser l'identifiant RevenueCat sur les événements de l'app (rc_app_user_id) pour rattacher tous les essais et paiements"],
   ["Classement consulté", "engagement_leaderboard_viewed : à vérifier dans la prochaine version, aucun envoi sur les 7 derniers jours"],
 ];

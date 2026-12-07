@@ -507,6 +507,8 @@ function lettre(b, mini) {
 export function avatar(b, { mini = false } = {}) {
   const t = mini ? "var(--t-avatar-mini)" : null;
   if (b == null) return h("span", { class: "avatar marque doux", style: { "--t": t } }, marque());
+  // Zest a son icône d'app embarquée (l'icône normale, pas celle des fêtes)
+  if (/^zest$/i.test(String(b.nom ?? "").trim()) || b.id === "zest") return h("span", { class: "avatar image", style: { "--t": t } }, h("img", { src: "img/zest.png", alt: "" }));
   if (!b.appStoreId) return lettre(b, mini);
   const el = h("span", { class: "avatar image", style: { "--t": t } });
   const img = h("img", { src: image(rendu.miniatures, "icone:" + b.appStoreId), alt: "" });

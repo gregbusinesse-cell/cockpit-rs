@@ -144,6 +144,13 @@ pub async fn inapp(b: &Business, ctx: &Contexte) -> Res<Value> {
     crate::collecte::http::decoder(&data)
 }
 
+/// Les ventes des stores par offre réelle (cockpit_stats_v20_offres_paywalls.sql), jours de Paris inclus.
+pub async fn offres(b: &Business, ctx: &Contexte, du: &str, au: &str) -> Res<Value> {
+    let cle = ctx.secrets.valeur(NOM_CLE, b).await?;
+    let data = ctx.http.donnees(&appel(b, &cle, "cockpit_stats_offres", &json!({"p_depuis": du, "p_jusqua": au}))?).await?;
+    crate::collecte::http::decoder(&data)
+}
+
 /// Le brut et le net lus chez RevenueCat, recopiés pour les invités.
 pub async fn ecrire_argent(b: &Business, ctx: &Contexte, argent: &Value) -> Res<()> {
     let cle = ctx.secrets.valeur(NOM_CLE, b).await?;

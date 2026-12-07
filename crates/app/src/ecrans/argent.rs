@@ -46,11 +46,47 @@ fn francais(nom: &str) -> String {
         "P1Y" => "Annuel".into(),
         "P1M" => "Mensuel".into(),
         "P1W" => "Hebdomadaire".into(),
-        "Unknown" => "Inconnu".into(),
-        n if n.ends_with("(default)") => "Offre standard".into(),
-        n if n.ends_with("(winback)") => "Offre de retour".into(),
+        "Stripe" => "Site web (Stripe)".into(),
+        "Unknown" => "Sans offre affichée (anciennes versions, site web, renouvellements)".into(),
+        n if n.ends_with("(default)") => "Prix normal (mensuel ou annuel)".into(),
+        n if n.ends_with("(winback)") => "Annuel à −50 %, relance après le paywall".into(),
         n => n.into(),
     }
+}
+
+/// Le nom clair d'une offre réelle de cockpit_stats_offres.
+fn nom_offre(cle: &str) -> String {
+    match cle {
+        "mensuel" => "Mensuel, prix normal".into(),
+        "annuel" => "Annuel, prix normal".into(),
+        "relance" => "Annuel à −50 %, relance après le paywall".into(),
+        "web" => "Abonnement sur le site (Stripe)".into(),
+        c => match c.split_once(':') {
+            Some(("code", x)) => format!("Code promo « {x} »"),
+            Some((_, p)) => format!("Autre produit : {p}"),
+            None => c.into(),
+        },
+    }
+}
+
+/// Par offre : les ventes des stores rangées par offre réelle (produit et code d'offre), net estimé ; None sans données.
+fn par_offre(a: &Argent, offres: &serde_json::Value, du: &str) -> Option<(Vec<Ligne>, String)> {
+    let part = part_nette(a, TOTAL)?;
+    let lignes: Vec<Ligne> = offres.get("lignes")?.as_array()?.iter().filter_map(|x| {
+        let n = x.get(1)?.as_i64()?;
+        let avant = x.get(3)?.as_f64()?;
+        let rembourse = x.get(4).and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let nom = format!("{} ({} paiement{})", nom_offre(x.get(0)?.as_str()?), n, if n > 1 { "s" } else { "" });
+        Some(estimee(&nom, (avant, avant - rembourse), part))
+    }).collect();
+    if lignes.is_empty() {
+        return None;
+    }
+    let mut note = "Par offre : paiements reçus des stores (jours de Paris), rangés selon le produit acheté et le code d'offre ; net estimé (≈) avec la part nette des 30 derniers jours. La somme peut différer un peu du total RevenueCat (jours UTC).".to_string();
+    if let Some(depuis) = offres.get("mesure_depuis").and_then(|v| v.as_str()).filter(|d| *d > du) {
+        note.push_str(&format!(" Enregistré depuis le {} seulement.", fmt::jour_court_cle(depuis)));
+    }
+    Some((lignes, note))
 }
 
 fn euros(v: Option<f64>) -> String { v.map(|v| format!("{} €", fmt::decimal(v, 2))).unwrap_or_else(|| VIDE.into()) }
@@ -195,7 +231,7 @@ fn aujourdhui(l: &Lectures, a: &Argent, f: &Fenetre) -> Option<TableauArgent> {
     })
 }
 
-fn tableau(l: &Lectures, a: &Argent, f: &Fenetre) -> Option<TableauArgent> {
+fn tableau(l: &Lectures, a: &Argent, f: &Fenetre, offres: Option<&serde_json::Value>) -> Option<TableauArgent> {
     if f.jour() {
         return aujourdhui(l, a, f);
     }
@@ -211,7 +247,13 @@ fn tableau(l: &Lectures, a: &Argent, f: &Fenetre) -> Option<TableauArgent> {
     let total = a.somme(TOTAL, &du, &au).filter(|t| t[BRUT].is_some())?;
     let mut lignes = vec![ligne("Total".into(), total)];
     let mut stripe = false;
+    let offres = offres.and_then(|o| par_offre(a, o, &du));
     for (prefixe, titre) in [("boutique", "Par boutique"), ("offre", "Par offre"), ("duree", "Par durée")] {
+        if let (true, Some((o, _))) = (prefixe == "offre", &offres) {
+            lignes.push(groupe("Par offre"));
+            lignes.extend(o.iter().map(|x| Ligne { cases: x.cases.clone(), groupe: false }));
+            continue;
+        }
         let debut = format!("{prefixe}|");
         let mut vues: Vec<(String, [Option<f64>; 4])> = a.lignes.keys().filter_map(|k| {
             let nom = k.strip_prefix(&debut)?;
@@ -233,8 +275,11 @@ fn tableau(l: &Lectures, a: &Argent, f: &Fenetre) -> Option<TableauArgent> {
         format!("RevenueCat, en euros, jours UTC, lu le {} (relu toutes les 30 min par l'ordinateur du propriétaire).", heure(a)),
         "Brut payé : payé par les clients, taxes comprises, remboursements déduits. Hors taxes : TVA et taxes retirées. Net : taxes et commission Apple ou Google retirées, calculées par RevenueCat (ce n'est pas un relevé de versement).".into(),
         NOTE_PAYS.into(),
-        "Par paywall : RevenueCat ne rattache aucune vente à un paywall ; voir Segments, Paywalls, pour les abonnés par variante.".into(),
+        "Par paywall : les achats ne disent pas encore de quel paywall ils viennent ; voir Data, Segments, Paywalls, pour les essais et abonnés de chacun des 4 paywalls.".into(),
     ];
+    if let Some((_, note)) = &offres {
+        notes.insert(2, note.clone());
+    }
     if stripe {
         notes.push("Stripe : la part retirée dans le net est une estimation de RevenueCat, pas le relevé Stripe.".into());
     }
@@ -248,7 +293,20 @@ fn tableau(l: &Lectures, a: &Argent, f: &Fenetre) -> Option<TableauArgent> {
 
 #[tauri::command]
 pub async fn argent(etat: State<'_, Etat>, business: Option<String>, periode: Periode) -> Rep<Option<TableauArgent>> {
+    // les offres réelles viennent de Supabase ; sans réseau ou sans clé, on garde les offres RevenueCat
+    let (b, du, au, jour) = {
+        let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+        let f = Fenetre { periode, maintenant: l.maintenant };
+        (l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned(), f.debut(), f.fin(), f.jour())
+    };
+    let offres = match (b, jour) {
+        (Some(b), false) => match etat.collecteur.contexte() {
+            Ok(ctx) => noyau::sources::supabase::offres(&b, &ctx, &du, &au).await.ok(),
+            Err(_) => None,
+        },
+        _ => None,
+    };
     let mut l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
     (l.boutique, l.pays) = (None, None);
-    Ok(lu(&l).and_then(|a| tableau(&l, &a, &Fenetre { periode, maintenant: l.maintenant })))
+    Ok(lu(&l).and_then(|a| tableau(&l, &a, &Fenetre { periode, maintenant: l.maintenant }, offres.as_ref())))
 }

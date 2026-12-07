@@ -43,39 +43,22 @@ async function rendre(racine, ctx) {
     rendu.calme = true;
     rendre(racine, ctx);
   });
-  if (onglet === "segments") {
-    ctx.page.sousTitre("Global, par pays, puis par segment");
-    ctx.page.outils(onglets(), vues());
-    const contenu = await segments(ctx, () => rendre(racine, ctx));
-    if (onglet === "segments") racine.replaceChildren(...contenu);
-    return;
-  }
-  if (onglet === "suivi") {
-    ctx.page.sousTitre("Tout ce que l'app sait mesurer, même à zéro");
-    ctx.page.outils(onglets(), vues());
-    const contenu = await suivi(ctx, () => rendre(racine, ctx));
-    if (onglet === "suivi") racine.replaceChildren(...contenu);
-    return;
-  }
-  if (onglet === "inapp") {
-    ctx.page.sousTitre("L'usage dans l'app, comparé à la veille et à la semaine d'avant");
-    ctx.page.outils(onglets(), vues());
-    const contenu = await inapp(ctx, () => rendre(racine, ctx));
-    if (onglet === "inapp") racine.replaceChildren(...contenu);
-    return;
-  }
-  if (onglet === "liens") {
-    ctx.page.sousTitre("Ce que ramène chaque lien");
-    ctx.page.outils(onglets());
-    const contenu = await liens_page(ctx, () => rendre(racine, ctx));
-    if (onglet === "liens") racine.replaceChildren(...contenu);
-    return;
-  }
-  if (onglet === "nouveau") {
-    ctx.page.sousTitre("Ce que l'app mesure dans Supabase");
-    ctx.page.outils(onglets(), vues());
-    const contenu = await nouveau(ctx, () => rendre(racine, ctx));
-    if (onglet === "nouveau") racine.replaceChildren(...contenu);
+  // Une seule ligne de boutons, en haut et sur toute la largeur (8 déc, Grégoire) : les onglets de Data, puis les choix de
+  // l'onglet ouvert (qui changent avec lui), puis « Stats | Graphiques ». Rien dans l'en-tête à droite, jamais de deuxième ligne.
+  ctx.page.outils();
+  const PAGES = {
+    segments: ["Global, par pays, puis par segment", segments, true],
+    suivi: ["Tout ce que l'app sait mesurer, même à zéro", suivi, true],
+    inapp: ["L'usage dans l'app, comparé à la veille et à la semaine d'avant", inapp, true],
+    liens: ["Ce que ramène chaque lien", liens_page, false],
+    nouveau: ["Ce que l'app mesure dans Supabase", nouveau, true],
+  };
+  if (PAGES[onglet]) {
+    const [texte, page, avecVues] = PAGES[onglet];
+    const ouvert = onglet;
+    ctx.page.sousTitre(texte);
+    const contenu = await page(ctx, () => rendre(racine, ctx));
+    if (onglet === ouvert) racine.replaceChildren(...uneLigne([onglets()], contenu, avecVues ? [vues()] : []));
     return;
   }
   const vue = await ctx.appeler("data", { business: ctx.business, periode: etat.periode, build: etat.build });
@@ -83,13 +66,11 @@ async function rendre(racine, ctx) {
   // un build absent de ce business retombe sur la période
   etat.build = vue.build;
   ctx.page.sousTitre(vue.sousTitre);
-  ctx.page.outils(
-    onglets(),
-    vues(),
+  const reglages = [
     choixPays(ctx, vue.pays, vue.paysVus),
     choixBoutique(ctx, vue.boutique),
     segmente(vue.periodes, vue.periode, (p) => choisir(p, null)),
-  );
+  ];
   const ancien = onglet === "ancien";
   const arbreSection = ancien || vue.build ? [titreSection("Arbre des installs", vue.arbre.texte), await arbre(ctx, vue.arbre)] : [];
   const avertissement = h("div", { class: "nd-note" }, "Ancien suivi PostHog, gardé comme archive : les versions récentes de l'app ne l'alimentent presque plus, ces chiffres ne décrivent donc plus les nouveaux utilisateurs. Les mesures à jour sont dans New data.");
@@ -103,7 +84,17 @@ async function rendre(racine, ctx) {
     const acquisition = section(vue.acquisition);
     contenu = [categories("argent", [["Revenu", revenu], ["Brut et net", net], ["Acquisition", acquisition]]), revenu, net, acquisition];
   }
-  racine.replaceChildren(...contenu.flat(Infinity).filter(Boolean));
+  racine.replaceChildren(...uneLigne([onglets(), ...reglages], contenu, [vues()]));
+}
+
+/** La ligne unique de boutons : `avant`, puis les rangées de filtres de premier niveau du contenu (classe `nd-filtres`, sorties
+ *  du contenu pour ne jamais faire de deuxième ligne), puis `apres` calé à droite. */
+function uneLigne(avant, contenu, apres) {
+  const liste = contenu.flat(Infinity).filter(Boolean);
+  const filtres = liste.filter((el) => el.classList?.contains("nd-filtres"));
+  const reste = liste.filter((el) => !filtres.includes(el));
+  const fin = apres.length ? [h("div", { class: "barre-unique-fin" }, ...apres)] : [];
+  return [h("div", { class: "barre-unique" }, ...avant, ...filtres, ...fin), ...reste];
 }
 
 function choisir(periode, build) {

@@ -47,6 +47,12 @@ export function piluleMenu(libelle, aide, items) {
   return b;
 }
 
+/** Un choix parmi beaucoup en un seul bouton menu (« Général ⇕ ») : la ligne de boutons d'un écran reste une seule ligne. */
+export function menuChoix(options, choisi, quandChoisi, aide) {
+  const courant = options.find((o) => o.id === choisi) ?? options[0];
+  return piluleMenu(courant?.libelle ?? "", aide, () => options.map((o) => ({ libelle: o.libelle, actif: o.id === choisi, faire: () => quandChoisi(o.id) })));
+}
+
 /** Total, App Store ou Play Store, gardé dans le réglage `boutique` ; la base change de version, les écrans se relisent. */
 export function choixBoutique(ctx, boutique) {
   return segmente(

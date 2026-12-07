@@ -1747,3 +1747,11 @@ button.etape:hover { background: var(--blanc-survol); }
 .ia-podium ol { margin: 0; padding-left: var(--e-xl); display: flex; flex-direction: column; gap: var(--e-s); }
 .segmente > button.ia-indispo { opacity: .45; cursor: not-allowed; }
 .segmente > button small { font: var(--f-petit); }
+
+/* Data : une seule ligne de boutons par écran (8 déc). Les rangées de filtres déplacées dedans s'effacent (display: contents),
+   tout reste sur une ligne ; si la fenêtre est trop étroite, la ligne défile de côté au lieu de passer à la ligne. */
+.barre-unique { display: flex; flex-direction: row; align-items: center; gap: var(--e-m); flex-wrap: nowrap; width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.barre-unique::-webkit-scrollbar { display: none; }
+.barre-unique > *, .barre-unique .segmente, .barre-unique .nd-filtres .segmente { flex: none; flex-wrap: nowrap; max-width: none; }
+.barre-unique .nd-filtres, .barre-unique .nd-filtres-ligne { display: contents; }
+.barre-unique-fin { margin-left: auto; display: flex; align-items: center; gap: var(--e-m); padding-left: var(--e-m); }

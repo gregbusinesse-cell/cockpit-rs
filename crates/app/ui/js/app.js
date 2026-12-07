@@ -278,12 +278,32 @@ function construirePage(module) {
       contenu,
     ),
   );
+  // Une seule ligne de boutons par écran (8 déc, Grégoire) : quand le contenu a sa rangée de boutons (« Tout voir | … »), les
+  // réglages de l'en-tête (pays, boutique…) la rejoignent, calés à droite, au lieu de faire une deuxième ligne en haut à droite.
+  let enTete = [];
+  const fin = h("div", { class: "barre-unique-fin" });
+  const ranger = () => {
+    const rangee = [...contenu.children].find((el) => el.classList.contains("nd-filtres") || el.classList.contains("barre-unique"));
+    if (rangee && enTete.length) {
+      rangee.classList.add("barre-unique");
+      if (fin.parentNode !== rangee || rangee.lastElementChild !== fin) rangee.append(fin);
+      fin.replaceChildren(...enTete);
+      outils.replaceChildren();
+    } else {
+      fin.remove();
+      outils.replaceChildren(...enTete);
+    }
+  };
+  new MutationObserver(ranger).observe(contenu, { childList: true });
   return {
     el,
     contenu,
     page: {
       sousTitre: (texte) => (sousTitre.textContent = texte),
-      outils: (...noeuds) => outils.replaceChildren(...noeuds),
+      outils: (...noeuds) => {
+        enTete = noeuds.flat(Infinity).filter(Boolean);
+        ranger();
+      },
     },
   };
 }

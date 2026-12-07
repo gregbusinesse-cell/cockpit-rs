@@ -5,6 +5,7 @@
 import { h, bloc, enTetePanneau, segmente, courbe, barres, legende, pastille, couleurTon, surtitre, entree, rendu } from "../../composants.js";
 import { table, tri, barresH, nb, dec, duree, lisible, note, MINIMUM } from "./nouveau.js";
 import { nomPays } from "./pays.js";
+import { menuChoix } from "../app/outils.js";
 
 const choix = { pays: "global", panneau: "retention", compare: "7" };
 const PANNEAUX = [["retention", "Ils reviennent ?"], ["engagement", "Utilisation"], ["fonctions", "Fonctionnalités"], ["frustration", "Frustration"], ["temps", "Temps passé"]];
@@ -213,8 +214,7 @@ export async function inapp(ctx, relire) {
   const portees = (t.portees ?? [null]).map((p) => p ?? "global");
   if (!portees.includes(choix.pays)) choix.pays = "global";
   const v = t.vues?.[choix.pays] ?? {};
-  const pays = segmente(portees.map((p) => ({ id: p, libelle: p === "global" ? "Global" : nomPays(p) })), choix.pays, regler("pays"));
-  pays.classList.add("nd-vues");
+  const pays = menuChoix(portees.map((p) => ({ id: p, libelle: p === "global" ? "Global" : nomPays(p) })), choix.pays, regler("pays"), "Pays réglé sur le téléphone");
   const panneaux = segmente(PANNEAUX.map(([id, libelle]) => ({ id, libelle })), choix.panneau, regler("panneau"));
   const calc = t.calcule ? new Date(t.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "…";
   const k = v.kpis ?? {};

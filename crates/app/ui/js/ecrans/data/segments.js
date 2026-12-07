@@ -3,7 +3,7 @@
 // jamais de bloc vide : ce qui n'a pas de chiffre n'est pas affiché. Les cases « moins de 5 » sont masquées au serveur.
 
 import { h, bloc, enTetePanneau, segmente, rendu } from "../../composants.js";
-import { piluleMenu } from "../app/outils.js";
+import { piluleMenu, menuChoix } from "../app/outils.js";
 import { tableauArgent } from "./argent.js";
 import { lignesPays } from "./pays.js";
 import { parcoursDisponibles, ecransDuParcours, enBref, nomParcours } from "./parcours.js";
@@ -69,7 +69,7 @@ function boutonsParcours(s, relire) {
   const dispo = parcoursDisponibles(s.groupes, s.etapes, MINIMUM);
   if (!dispo.some((x) => x.id === choix.groupe)) choix.groupe = dispo[0]?.id ?? "chemin|general";
   const el = dispo.length
-    ? segmente(dispo.map((x) => ({ id: x.id, libelle: x.libelle })), choix.groupe, (v) => { choix.groupe = v; rendu.calme = true; relire(); })
+    ? menuChoix(dispo.map((x) => ({ id: x.id, libelle: x.libelle })), choix.groupe, (v) => { choix.groupe = v; rendu.calme = true; relire(); }, "Parcours de l'onboarding")
     : null;
   const [type, cle] = choix.groupe.split("|");
   return { type, cle, el: el && h("div", { class: "nd-filtres" }, el) };
@@ -195,7 +195,7 @@ const RENDUS = { global: globale, pays, onboarding, paywalls, app: dansLapp, res
 export async function segments(ctx, relire) {
   const s = await ctx.appeler("segments", { business: ctx.business });
   const sections = segmente(SECTIONS.map(([id, libelle]) => ({ id, libelle })), choix.section, (v) => { choix.section = v; rendu.calme = true; relire(); });
-  if (!s?.groupes) return [sections, note("Les segments ne sont pas encore calculés sur le serveur.")];
+  if (!s?.groupes) return [h("div", { class: "nd-filtres" }, sections), note("Les segments ne sont pas encore calculés sur le serveur.")];
   const g = (type, cle) => s.groupes.find((x) => x.type === type && x.cle === cle);
   const heure = new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   // les montants : 30 jours comme les installs ; par pays 7 jours, les seuls dont le pays est enregistré en entier

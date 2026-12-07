@@ -6,6 +6,7 @@ import { table, tableArbre, tri } from "./tableau.js";
 import { tonPassage } from "./parcours.js";
 import { nomPays, boutonsPays } from "./pays.js";
 import { brefNouveau } from "../en_bref.js";
+import { menuChoix } from "../app/outils.js";
 import { enBref } from "../../composants.js";
 
 // les tableaux (colonnes triables, lignes dépliables) vivent dans tableau.js ; les écrans de Data les prennent ici
@@ -621,9 +622,9 @@ export async function nouveau(ctx, relire) {
   const filtre = (liste, cle) => segmente(liste.map(([id, libelle]) => ({ id, libelle })), choix[cle], regler(cle));
   for (const x of vue.tableau.stores ?? []) paysVus.add(x.pays);
   for (const l of vue.tableau.remboursements?.lignes ?? []) if (l[1] === "pays") paysVus.add(l[2]);
-  const vuePays = filtre(boutonsPays([...paysVus], "Global"), "pays");
-  vuePays.classList.add("nd-vues");
-  const barreFiltres = h("div", { class: "nd-filtres" }, choix.section === "remboursements" ? vuePays : null, filtre(SECTIONS, "section"), h("div", { class: "nd-filtres-ligne" }, filtre(PERIODES, "jours"), filtre(PLATEFORMES, "plateforme")));
+  const menuDe = (liste, cle, aide) => menuChoix(liste.map(([id, libelle]) => ({ id, libelle })), choix[cle], regler(cle), aide);
+  const vuePays = menuDe(boutonsPays([...paysVus], "Global"), "pays", "Pays du store");
+  const barreFiltres = h("div", { class: "nd-filtres" }, filtre(SECTIONS, "section"), choix.section === "remboursements" ? vuePays : null, menuDe(PERIODES, "jours", "Période"), menuDe(PLATEFORMES, "plateforme", "Plateforme"));
   const t = vue.tableau;
   const heure = (v) => new Date(v).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}${t.debut_mesures === "2026-11-25" ? " (jours entiers à partir du 26)" : ""}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (usage toutes les 20 minutes, entonnoirs et retour toutes les 3 heures). Une période plus longue ne remonte pas avant.`);

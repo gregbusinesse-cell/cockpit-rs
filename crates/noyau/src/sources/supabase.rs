@@ -305,7 +305,8 @@ async fn veiller(b: &Business, cle: &str, ctx: &Contexte) -> Res<()> {
     let (liste, reperes) = alertes::evaluer(&faits, &seuils);
     let (liste, nouvelles) = alertes::suivre(&avant, liste, &jour::iso(&maintenant));
     let historique = alertes::historique(&avant, &liste, &jour::iso(&maintenant));
-    let etat = alertes::Etat { lu: jour::iso(&maintenant), alertes: liste, reperes, historique };
+    let reglees = alertes::reglees(&avant, &liste);
+    let etat = alertes::Etat { lu: jour::iso(&maintenant), alertes: liste, reperes, historique, reglees };
     ctx.store.regler(alertes::REGLAGE_ETAT, serde_json::to_string(&etat).ok().as_deref())?;
     for a in nouvelles.iter().take(3) {
         ctx.hote.alerter(&format!("Cockpit · {}", a.titre), &a.message, &format!("alerte:{}", a.cle));

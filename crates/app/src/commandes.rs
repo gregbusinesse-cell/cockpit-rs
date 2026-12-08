@@ -93,7 +93,7 @@ pub async fn etat(etat: State<'_, Etat>) -> Rep<EtatFenetre> {
         sources,
         a_traiter: crate::ecrans::resume_tray(&etat.store).a_traiter,
         alertes: etat.store.reglage(noyau::alertes::REGLAGE_ETAT).map_err(texte)?
-            .and_then(|s| serde_json::from_str::<noyau::alertes::Etat>(&s).ok()).map_or(0, |e| e.alertes.len()),
+            .and_then(|s| serde_json::from_str::<noyau::alertes::Etat>(&s).ok()).map_or(0, |e| e.a_regler()),
         miniatures: noyau::collecte::miniatures::dossier().to_string_lossy().into_owned(),
         invite: if etat.invite {
             let lu = |cle: &str| etat.store.reglage(cle).map_err(texte);

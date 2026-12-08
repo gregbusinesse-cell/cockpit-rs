@@ -55,8 +55,11 @@ export function brefSante(d) {
   const sources = d?.sources ?? [];
   const jours = d?.cout?.jours ?? [];
   const cout = jours[jours.length - 1];
+  const configurees = sources.filter((x) => x.etat?.texte !== "à régler" && x.etat?.texte !== "jamais lue");
+  const quiMarche = sources.filter((x) => x.etat?.couleur === "succes");
+  const texteSource = configurees.length === 0 ? "aucune configurée" : `${nb(quiMarche.length)} sur ${nb(configurees.length)}`;
   return [
-    ["Sources qui marchent", `${nb(sources.filter((x) => x.etat?.couleur === "succes").length)} sur ${nb(sources.length)}`, "les données arrivent bien"],
+    ["Sources qui marchent", texteSource, "les données arrivent bien"],
     ["Alertes", nb(n(d?.alertes)), "à régler, détail juste en dessous"],
     ["Coût IA du jour", cout?.valeur == null ? "pas relevé" : cout.valeur.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €", "texte et voix"],
   ];

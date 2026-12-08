@@ -99,6 +99,7 @@ input, textarea, [contenteditable] { user-select: text; }
 .attention {
   margin-left: var(--e-s);
   padding: var(--e-compteur);
+  font-weight: 700;
   border-radius: var(--r-capsule);
   font: var(--f-mini-gras);
   color: var(--fond);

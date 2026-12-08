@@ -40,7 +40,7 @@ function erreur(e) {
 
 const SEUILS = [["quotaPct", "Quota base et stockage (%)"], ["baseGo", "Base incluse (Go)"], ["stockageGo", "Stockage inclus (Go)"], ["croissanceMo", "Croissance de la base par jour (Mo)"], ["connexionsPct", "Connexions (%)"], ["cacheMinPct", "Lectures en mémoire, minimum (%)"], ["iaPct", "Plafond IA consommé (%)"], ["erreurs", "Erreurs d'une fonction (nombre)"], ["erreursPct", "Erreurs d'une fonction (% des appels)"], ["reseauAppHeure", "Erreurs réseau de l'app par heure"]];
 
-/** La liste des alertes, les contrôles passés et les seuils réglables. */
+/** La liste des alertes et les seuils réglables. */
 function alertes(d, ctx) {
   const regler = (cle, valeur) => {
     if (!Number.isFinite(valeur)) return;
@@ -49,16 +49,25 @@ function alertes(d, ctx) {
   return panneau(
     { titre: `Alertes (${d.alertes.length})`, accessoire: d.alertesLues && h("span", { class: "accessoire-texte" }, "Supabase relu " + d.alertesLues + ", toutes les 15 minutes") },
     d.alertes.length
-      ? h("div", { class: "nd-alertes" }, d.alertes.map((a) => h("div", { class: a.grave ? "nd-alerte grave" : "nd-alerte" },
-          h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message), a.conseil && h("span", { class: "nd-conseil" }, "Quoi faire : " + a.conseil))))
-      : vide("Aucune alerte."),
-    d.reperes.length > 0 && h("div", { class: "nd-conseil" }, d.reperes.join("  ·  ")),
-    d.historique.length > 0 && h("details", { class: "nd-seuils" }, h("summary", null, `Historique (${d.historique.length}) : alertes terminées, sur 30 jours`),
-      h("div", { class: "nd-alertes" }, d.historique.map((a) => h("div", { class: "nd-alerte passee" },
-        h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message))))),
-    h("div", { class: "nd-conseil" }, "Non lisibles d'ici, donc non surveillés : egress, crédits Serper, plafond Gemini (seul son refus 402 est vu), quotas des fonctions."),
+      ? h("div", { class: "nd-alertes" }, d.alertes.map((a) => h("div", { class: ["nd-alerte", a.grave && "grave", a.reglee && "reglee"].filter(Boolean).join(" ") },
+          h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message), a.conseil && h("span", { class: "nd-conseil" }, "Quoi faire : " + a.conseil),
+          a.cle && !ctx.invite && h("label", { class: "nd-reglee" },
+            h("input", { type: "checkbox", checked: a.reglee, onchange: (e) => ctx.appeler("regler_alerte", { cle: a.cle, reglee: e.currentTarget.checked }) }),
+            a.reglee ? "Réglé : le triangle ⚠ de Santé est éteint. L'alerte part toute seule au prochain relevé si le problème a disparu." : "Réglé (éteint le triangle ⚠ de Santé)"))))
+      : vide("Tout est bon, aucun problème."),
     !ctx.invite && h("details", { class: "nd-seuils" }, h("summary", null, "Régler les seuils (pris en compte au prochain relevé)"),
       h("div", null, SEUILS.map(([cle, nom]) => h("label", null, nom, h("input", { class: "champ", type: "number", value: String(d.seuils[cle]), onchange: (e) => regler(cle, parseFloat(e.currentTarget.value)) }))))),
+  );
+}
+
+/** L'historique des alertes et les relevés de contrôle. */
+function historique(d, ctx) {
+  return panneau(
+    { titre: `Historique (${(d.historique ?? []).length})` },
+    d.reperes && d.reperes.length > 0 && h("div", { class: "nd-conseil" }, h("b", null, "Derniers relevés :"), h("br"), d.reperes.join("  ·  ")),
+    d.historique && d.historique.length > 0 && h("div", { class: "nd-alertes" }, d.historique.map((a) => h("div", { class: "nd-alerte passee" },
+      h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message)))),
+    (!d.historique || !d.historique.length) && (!d.reperes || !d.reperes.length) && vide("Aucun historique ni relevé sur 30 jours."),
   );
 }
 
@@ -237,13 +246,14 @@ async function dessiner(racine, ctx) {
     kpi({ titre: k.titre, valeur: k.valeur, format: FORMATS[k.format], delta: k.delta, ton: k.ton, serie: k.serie, cle: "sante." + k.titre }),
   )) : null;
   const lesAlertes = alertes(d, ctx);
+  const lesHistoriques = historique(d, ctx);
   const sources = panneauSources(d, ctx, redessiner);
   // sans aucun appel IA ni coût relevé, ces deux panneaux ne s'affichent pas
   // le journal des passages et le détail IA restent chez le propriétaire : jamais un panneau vide chez un invité
   const ia = !ctx.invite && (d.ia.length || d.cout.jours.some((j) => j.valeur != null)) ? rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)]) : null;
   const journal = ctx.invite ? null : panneauJournal(d, ctx);
-  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]]]);
-  racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, sources, ia, journal].filter(Boolean));
+  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]], ["Historique", [lesHistoriques]]]);
+  racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, lesHistoriques, sources, ia, journal].filter(Boolean));
 }
 
 export default {

@@ -99,6 +99,7 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         barre::quitter,
         palette::chercher,
         sante::sante,
+        sante::regler_alerte,
         sav::sav,
         sav::sav_repondre,
         sav::sav_fermer,

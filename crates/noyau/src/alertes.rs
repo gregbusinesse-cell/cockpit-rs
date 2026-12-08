@@ -59,6 +59,15 @@ pub struct Etat {
     /// Les alertes terminées d'elles-mêmes ou réglées, de la plus récente à la plus ancienne (30 jours, 100 au plus).
     #[serde(default)]
     pub historique: Vec<Passee>,
+    /// Les clés des alertes cochées « Réglé » dans Santé : elles n'allument plus la pastille. Une clé part d'ici
+    /// quand son alerte disparaît d'elle-même.
+    #[serde(default)]
+    pub reglees: Vec<String>,
+}
+
+impl Etat {
+    /// Les alertes en cours que personne n'a cochées : ce que compte la pastille de l'onglet Santé.
+    pub fn a_regler(&self) -> usize { self.alertes.iter().filter(|a| !self.reglees.contains(&a.cle)).count() }
 }
 
 /// Une alerte qui a duré de `debut` à `fin` (ISO), pour voir après coup ce qui s'est passé.
@@ -207,6 +216,11 @@ pub fn suivre(avant: &Etat, mut alertes: Vec<Alerte>, maintenant: &str) -> (Vec<
     (alertes, nouvelles)
 }
 
+/// Les coches gardées : seulement celles dont l'alerte dure encore.
+pub fn reglees(avant: &Etat, actuelles: &[Alerte]) -> Vec<String> {
+    avant.reglees.iter().filter(|c| actuelles.iter().any(|a| &a.cle == *c)).cloned().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,6 +249,10 @@ mod tests {
         let h = historique(&avant, &[], "2026-12-08T11:00:00Z");
         assert_eq!(h.len(), 1);
         assert_eq!((h[0].cle.as_str(), h[0].debut.as_deref(), h[0].fin.as_str()), ("cache", Some("2026-12-08T10:00:00Z"), "2026-12-08T11:00:00Z"));
+        let coche = Etat { alertes: avant.alertes.clone(), reglees: vec!["cache".into()], ..Default::default() };
+        assert_eq!(coche.a_regler(), 0);
+        assert_eq!(reglees(&coche, &coche.alertes), ["cache"]);
+        assert!(reglees(&coche, &[]).is_empty());
         let vieux = Etat { historique: h, ..Default::default() };
         assert!(historique(&vieux, &[], "2027-02-01T00:00:00Z").is_empty());
     }

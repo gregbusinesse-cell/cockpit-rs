@@ -49,8 +49,11 @@ function alertes(d, ctx) {
   return panneau(
     { titre: `Alertes (${d.alertes.length})`, accessoire: d.alertesLues && h("span", { class: "accessoire-texte" }, "Supabase relu " + d.alertesLues + ", toutes les 15 minutes") },
     d.alertes.length
-      ? h("div", { class: "nd-alertes" }, d.alertes.map((a) => h("div", { class: a.grave ? "nd-alerte grave" : "nd-alerte" },
-          h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message), a.conseil && h("span", { class: "nd-conseil" }, "Quoi faire : " + a.conseil))))
+      ? h("div", { class: "nd-alertes" }, d.alertes.map((a) => h("div", { class: ["nd-alerte", a.grave && "grave", a.reglee && "reglee"].filter(Boolean).join(" ") },
+          h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message), a.conseil && h("span", { class: "nd-conseil" }, "Quoi faire : " + a.conseil),
+          a.cle && !ctx.invite && h("label", { class: "nd-reglee" },
+            h("input", { type: "checkbox", checked: a.reglee, onchange: (e) => ctx.appeler("regler_alerte", { cle: a.cle, reglee: e.currentTarget.checked }) }),
+            a.reglee ? "Réglé : le triangle ⚠ de Santé est éteint. L'alerte part toute seule au prochain relevé si le problème a disparu." : "Réglé (éteint le triangle ⚠ de Santé)"))))
       : vide("Aucune alerte."),
     d.reperes.length > 0 && h("div", { class: "nd-conseil" }, d.reperes.join("  ·  ")),
     d.historique.length > 0 && h("details", { class: "nd-seuils" }, h("summary", null, `Historique (${d.historique.length}) : alertes terminées, sur 30 jours`),

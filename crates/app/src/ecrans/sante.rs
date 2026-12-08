@@ -49,6 +49,9 @@ pub struct LigneHistorique {
 
 #[derive(Serialize)]
 pub struct LigneAlerte {
+    /// La clé d'une alerte Supabase, qu'on peut cocher « Réglé » ; None pour une source en panne.
+    cle: Option<String>,
+    reglee: bool,
     grave: bool,
     titre: String,
     message: String,
@@ -219,6 +222,8 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
             noyau::p![s.id(), s.id()]).map_err(texte)?.first().and_then(|l| l.texte("d")).and_then(|d| jour::depuis_iso(&d));
         let ok = succes.get(s.id()).map(|d| format!(", dernier succès {}", F::jour_heure(d))).unwrap_or_else(|| ", n'a jamais réussi".into());
         liste.push(LigneAlerte {
+            cle: None,
+            reglee: false,
             grave: true,
             titre: format!("Source en panne : {}", s.nom()),
             message: p.erreur.as_deref().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").chars().take(260).collect(),
@@ -230,6 +235,8 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
         .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let quand = |d: &Option<String>| d.as_deref().and_then(jour::depuis_iso).map(|d| F::jour_heure(&d));
     liste.extend(vues.alertes.iter().map(|a| LigneAlerte {
+        cle: Some(a.cle.clone()),
+        reglee: vues.reglees.contains(&a.cle),
         grave: a.grave,
         titre: a.titre.clone(),
         message: a.message.clone(),
@@ -401,3 +408,17 @@ fn erreur(p: &Passage) -> Option<Erreur> {
     })
 }
 
+
+/// Coche ou décoche « Réglé » sur une alerte Supabase : cochée, elle n'allume plus la pastille de l'onglet Santé.
+#[tauri::command]
+pub async fn regler_alerte(etat: State<'_, Etat>, cle: String, reglee: bool) -> Rep<()> {
+    let mut e: alertes::Etat = etat.store.reglage(alertes::REGLAGE_ETAT).map_err(texte)?
+        .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    e.reglees.retain(|c| *c != cle);
+    if reglee {
+        e.reglees.push(cle);
+    }
+    etat.store.regler(alertes::REGLAGE_ETAT, serde_json::to_string(&e).ok().as_deref()).map_err(texte)?;
+    etat.store.a_change();
+    Ok(())
+}

@@ -1698,6 +1698,8 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-alertes { display: flex; flex-direction: column; gap: var(--e-m); }
 .nd-alerte { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--e-xs) var(--e-xl); padding: var(--e-xl) var(--e-xxl); border-radius: var(--r-bloc); background: var(--blanc-bloc); border-left: 3px solid var(--ambre); font: var(--f-petit); color: var(--texte); }
 .nd-alerte.grave { border-left-color: var(--danger); }
+.nd-alerte.reglee { border-left-color: var(--succes); opacity: .75; }
+.nd-reglee { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--e-s); font: var(--f-petit); color: var(--secondaire); cursor: pointer; }
 .nd-alerte.passee { border-left-color: var(--secondaire); opacity: .8; }
 .nd-alerte small { color: var(--secondaire); text-align: right; }
 .nd-alerte > span { grid-column: 1 / -1; color: var(--secondaire); overflow-wrap: anywhere; }

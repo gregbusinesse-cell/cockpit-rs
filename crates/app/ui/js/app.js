@@ -82,7 +82,7 @@ function construireBarre() {
     h("button", { class: "item-nav", title: `${e.titre} (${raccourci(i + 1)})`, onclick: () => aller(e.id) }, e.titre),
   );
   barre.compteur = h("span", { class: "compteur" });
-  barre.attention = h("span", { class: "attention", title: "Une alerte de santé est en cours : voir Santé, Alertes" }, "⚠ Attention");
+  barre.attention = h("span", { class: "attention", title: "Une alerte de santé est en cours : voir Santé, Alertes. La cocher « Réglé » retire ce triangle.", "aria-label": "Attention, une alerte de santé" }, "⚠");
   // une pilule par groupe : le verre de chaque groupe isole son empilement
   const gauche = h("div", { class: "groupe gauche verre capsule" }, barre.items.slice(0, GAUCHE));
   const droite = h("div", { class: "groupe droite verre capsule" }, barre.items.slice(GAUCHE));

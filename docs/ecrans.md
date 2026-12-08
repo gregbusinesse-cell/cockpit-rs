@@ -79,7 +79,7 @@ Les sources répondent-elles, l'IA tient-elle, combien coûte la journée. Comma
 - **IA par fournisseur**, aujourd'hui ou hier (`hier`) : requêtes, part du total, part de 429, part d'erreurs, latence moyenne (`req_ia.*`, `q429_ia.*`, `err_ia.*`, `ms_ia.*`), et les requêtes par heure empilées par fournisseur.
 - **Coût IA sur 14 jours** : une barre par jour, texte et voix, coût et part de voix au survol, total du mois. La voix suit le jour UTC.
 - **Journal** : les 30 derniers passages, filtrables par source (`source`, menu `.menu-source`).
-- **Alertes** : celles en cours (sources en panne, puis Supabase), puis, replié, l'**historique** des alertes terminées « de … à … » sur 30 jours (`historique`). Tant qu'une alerte Supabase dure, l'onglet Santé de la barre du haut porte une pastille « ⚠ Attention » rouge qui pulse.
+- **Alertes** : celles en cours (sources en panne, puis Supabase), puis, replié, l'**historique** des alertes terminées « de … à … » sur 30 jours (`historique`). Tant qu'une alerte Supabase dure, l'onglet Santé de la barre du haut porte un triangle ⚠ rouge qui pulse. Chaque alerte Supabase a une case « Réglé » (`regler_alerte(cle, reglee)`, clés gardées dans `alertes.etat.reglees`) : cochée, elle n'allume plus le triangle ; la coche part avec l'alerte quand le problème disparaît au relevé suivant.
 
 Lit `collecte` (`l.derniers_passages`, `l.derniers_succes`, `l.journal`), `l.fournisseurs_ia` et les séries `cout_ia`, `cout_voix`, `echecs_ia`, `messages_ouverts`, `retours_nouveaux`. Seule action réseau : relancer une source, au clic.
 

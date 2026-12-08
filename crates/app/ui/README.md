@@ -15,7 +15,7 @@ js/app.js           la racine : barre, écrans, raccourcis, rafraîchissement
 js/ecrans/<id>.js   un module par écran, chargé à la demande
 ```
 
-Aucune couleur ni taille en dur hors de `theme.css`. Rien ne boucle, sauf le point d'une source en cours, l'icône d'actualisation pendant une collecte et la pastille « Attention » de l'onglet Santé tant qu'une alerte dure. `prefers-reduced-motion` coupe tout.
+Aucune couleur ni taille en dur hors de `theme.css`. Rien ne boucle, sauf le point d'une source en cours, l'icône d'actualisation pendant une collecte et le triangle ⚠ de l'onglet Santé tant qu'une alerte dure. `prefers-reduced-motion` coupe tout.
 
 ## Écrire un écran
 

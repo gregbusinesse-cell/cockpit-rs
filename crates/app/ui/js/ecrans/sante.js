@@ -60,15 +60,18 @@ function alertes(d, ctx) {
   );
 }
 
-/** L'historique des alertes et les relevés de contrôle. */
-function historique(d, ctx) {
-  return panneau(
-    { titre: `Historique (${(d.historique ?? []).length})` },
+/** L'historique des alertes et les relevés de contrôle. Replié par défaut dans Tout voir, ouvert dans l'onglet. */
+function historique(d, ctx, ouvert = false) {
+  const contenu = h("div", null,
     d.reperes && d.reperes.length > 0 && h("div", { class: "nd-conseil" }, h("b", null, "Derniers relevés :"), h("br"), d.reperes.join("  ·  ")),
     d.historique && d.historique.length > 0 && h("div", { class: "nd-alertes" }, d.historique.map((a) => h("div", { class: "nd-alerte passee" },
       h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message)))),
     (!d.historique || !d.historique.length) && (!d.reperes || !d.reperes.length) && vide("Aucun historique ni relevé sur 30 jours."),
   );
+  if (ouvert === "details") {
+    return h("details", { open: false }, h("summary", null, `Historique (${(d.historique ?? []).length})`), contenu);
+  }
+  return panneau({ titre: `Historique (${(d.historique ?? []).length})` }, contenu);
 }
 
 // graphiques
@@ -247,12 +250,13 @@ async function dessiner(racine, ctx) {
   )) : null;
   const lesAlertes = alertes(d, ctx);
   const lesHistoriques = historique(d, ctx);
+  const lesHistoriquesDetails = historique(d, ctx, "details");
   const sources = panneauSources(d, ctx, redessiner);
   // sans aucun appel IA ni coût relevé, ces deux panneaux ne s'affichent pas
   // le journal des passages et le détail IA restent chez le propriétaire : jamais un panneau vide chez un invité
   const ia = !ctx.invite && (d.ia.length || d.cout.jours.some((j) => j.valeur != null)) ? rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)]) : null;
   const journal = ctx.invite ? null : panneauJournal(d, ctx);
-  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]], ["Historique", [lesHistoriques]]]);
+  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]], ["Historique", [lesHistoriquesDetails]]]);
   racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, lesHistoriques, sources, ia, journal].filter(Boolean));
 }
 

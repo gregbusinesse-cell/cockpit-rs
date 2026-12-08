@@ -30,7 +30,7 @@ impl Source for Adapty {
             return Err(Erreur::NonConfigure("aucun business avec supabase_url".into()));
         }
         let mut lignes = 0;
-        let dernier = ctx.store.dernier_succes(self.id()).ok();
+        let dernier = ctx.store.dernier_succes(self.id()).ok().flatten();
         for b in configures {
             let cle = match ctx.secrets.valeur(NOM_CLE, b).await {
                 Ok(c) => c,

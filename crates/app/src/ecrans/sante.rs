@@ -171,7 +171,9 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
     let passages = l.derniers_passages().map_err(texte)?;
     let succes = l.derniers_succes().map_err(texte)?;
     // un invité ne collecte rien : seules les sources que le propriétaire a fait tourner ont quelque chose à dire
+    // Retirer: Contenu, Firebase, Notes, Veille
     let sources: Vec<_> = etat.collecteur.sources.iter()
+        .filter(|s| !matches!(s.id(), "contenu" | "firebase" | "notes" | "veille"))
         .filter(|s| !etat.invite || passages.contains_key(s.id())).cloned().collect();
     let sources = &sources;
 
@@ -210,7 +212,9 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
     }).collect();
 
     let noms: Vec<Choix> = sources.iter().map(|s| Choix { id: s.id(), nom: s.nom() }).collect();
-    let journal = l.journal(source.as_deref(), PASSAGES_JOURNAL).map_err(texte)?.iter().map(|p| LigneJournal {
+    let journal = l.journal(source.as_deref(), PASSAGES_JOURNAL).map_err(texte)?.iter()
+        .filter(|p| !matches!(p.source.as_str(), "contenu" | "firebase" | "notes" | "veille"))
+        .map(|p| LigneJournal {
         debut: F::jour_heure(&p.debut),
         source: noms.iter().find(|c| c.id == p.source).map(|c| c.nom.to_string()).unwrap_or_else(|| p.source.clone()),
         couleur: etat_source(Some(p), false).couleur,
@@ -294,6 +298,7 @@ fn conseil(id: &str) -> Option<&'static str> {
         "notes" => "Réservé au Mac : rien à faire sous Windows.",
         "posthog" => "Clés PostHog à vérifier dans Réglages, Clés. Les versions récentes de l'app n'y envoient presque plus rien : Supabase a pris le relais.",
         "revenuecat" => "Vérifier la clé secrète v2 dans Réglages, Clés.",
+        "adapty" => "Vérifier la clé service_role Supabase (même clé que Supabase) et l'adresse supabaseUrl du business.",
         "supabase" => "Vérifier la clé service_role dans Réglages, Clés, et l'adresse supabaseUrl du business.",
         _ => return None,
     })

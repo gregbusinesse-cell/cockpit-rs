@@ -5,7 +5,6 @@ use crate::collecte::http::{encoder, objet};
 use crate::collecte::{jwt, Contexte, Http, Requete, Source};
 use crate::erreur::{format_err, Erreur, Res};
 use crate::jour::{self, Date};
-use crate::metrique::Boutique;
 use async_trait::async_trait;
 use jsonwebtoken::EncodingKey;
 use serde::Serialize;
@@ -29,7 +28,7 @@ impl Source for PlayConsole {
     async fn collecte(&self, ctx: &Contexte) -> Res<usize> {
         let rempli = |v: &Option<String>| v.as_deref().is_some_and(|s| !s.is_empty());
         let suivis: Vec<&Business> =
-            ctx.businesses.iter().filter(|b| rempli(&b.config.play_bucket) && rempli(&b.config.play_package)).collect();
+            ctx.businesses.iter().filter(|b| (rempli(&b.config.play_bucket) || rempli(&b.config.play_bucket_nouveau)) && rempli(&b.config.play_package)).collect();
         if suivis.is_empty() {
             return Err(Erreur::NonConfigure("aucun business n'a de bucket Play".into()));
         }
@@ -45,9 +44,48 @@ impl Source for PlayConsole {
 }
 
 async fn collecte(b: &Business, ctx: &Contexte) -> Res<usize> {
-    let bucket = bucket(b.config.play_bucket.as_deref().unwrap_or_default());
     let paquet = b.config.play_package.as_deref().unwrap_or_default();
-    let compte = compte(&dossier_cles()?.join(format!("{}-play-publisher.json", b.id)))?;
+    let dossier = dossier_cles()?;
+    let mut lignes = 0;
+
+    // Ancien compte
+    if let Some(ref bu) = b.config.play_bucket {
+        if !bu.is_empty() {
+            let chemin = dossier.join(format!("{}-play-publisher.json", b.id));
+            if chemin.exists() {
+                lignes += collecte_compte(b, bu, paquet, &chemin, ctx, "ancien").await
+                    .unwrap_or_else(|_| 0);
+            }
+        }
+    }
+
+    // Nouveau compte (si configuré et clé existe)
+    if let Some(ref bu) = b.config.play_bucket_nouveau {
+        if !bu.is_empty() {
+            let chemin = dossier.join(format!("{}-play-publisher-nouveau.json", b.id));
+            if chemin.exists() {
+                lignes += collecte_compte(b, bu, paquet, &chemin, ctx, "nouveau").await
+                    .unwrap_or_else(|_| 0);
+            } else {
+                // Repli à la clé ancien
+                let chemin = dossier.join(format!("{}-play-publisher.json", b.id));
+                if chemin.exists() {
+                    lignes += collecte_compte(b, bu, paquet, &chemin, ctx, "nouveau").await
+                        .unwrap_or_else(|_| 0);
+                }
+            }
+        }
+    }
+
+    if lignes == 0 {
+        return Err(Erreur::NonConfigure("aucun compte Play n'a pu être collecté".into()));
+    }
+    Ok(lignes)
+}
+
+async fn collecte_compte(b: &Business, bucket_config: &str, paquet: &str, chemin_cle: &Path, ctx: &Contexte, suffixe: &str) -> Res<usize> {
+    let bucket = bucket(bucket_config);
+    let compte = compte(chemin_cle)?;
     let jeton = jeton(&compte, &ctx.http, &jour::maintenant()).await?;
     let prefixe = format!("stats/installs/installs_{paquet}_");
     // `/` reste tel quel dans la requête, comme l'écrit URLComponents
@@ -64,8 +102,18 @@ async fn collecte(b: &Business, ctx: &Contexte) -> Res<usize> {
         lus.extend(installs(&ctx.http.donnees(&r).await?)?);
     }
     ctx.store.lot(|| {
+        let metrique_suffixe = match suffixe {
+            "ancien" => "play_store_ancien",
+            "nouveau" => "play_store_nouveau",
+            _ => "play_store",
+        };
         for (jour, n) in &lus {
-            Boutique::PlayStore.telechargements(&ctx.store, &b.id, jour, *n)?;
+            ctx.store.serie(&b.id, &format!("telechargements.{metrique_suffixe}"), jour, -1, *n)?;
+        }
+        // Écrire aussi les totals pour les deux comptes
+        let parties = vec!["telechargements.play_store_ancien", "telechargements.play_store_nouveau"];
+        for jour in lus.keys() {
+            ctx.store.somme(&b.id, "telechargements", &parties.iter().map(|s| s.to_string()).collect::<Vec<_>>(), jour)?;
         }
         Ok(lus.len())
     })

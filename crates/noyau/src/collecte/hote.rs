@@ -9,6 +9,10 @@ pub trait Hote: Send + Sync {
     /// Une notification du système. Sans interface, elle ne part pas.
     fn notifier(&self, titre: &str, corps: &str, id: &str);
 
+    /// Une alerte de santé : une notification qui reste à l'écran jusqu'à ce qu'on la ferme (Windows). Ailleurs,
+    /// une notification ordinaire.
+    fn alerter(&self, titre: &str, corps: &str, id: &str) { self.notifier(titre, corps, id) }
+
     /// Les cookies de session d'un site (`tiktok.com`), par nom. Sur Mac, ceux de Safari ; l'app ajoute ceux de sa
     /// propre fenêtre de connexion (Windows). Rend `NonConfigure` sans session portant le cookie `requis`.
     fn cookies(&self, domaine: &str, requis: &str) -> Res<HashMap<String, String>> { super::safari::cookies(domaine, requis) }

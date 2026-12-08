@@ -27,7 +27,7 @@ async function rendre(racine, ctx) {
   };
   const argent = [heros(ctx, vue.heros, choisirPeriode), vue.kpis.length ? kpis(vue.kpis) : null];
   const semaineEtScore = paire([1, 1], [vue.semaine.chiffres.length ? semaine(vue.semaine) : null, vue.score.global != null && vue.score.axes.length >= 3 ? score(vue.score) : null]);
-  const activite = paire([3, 2], [vue.actifs.valeurs.some((v) => v != null) ? actifs(vue.actifs) : null, vue.fil.length ? fil(vue.fil) : null], { meneur: 0 });
+  const activite = paire([3, 2], [vue.actifs.valeurs.some((v) => v != null) ? actifs(vue.actifs) : null, vue.fil.length ? fil(ctx, vue.fil) : null], { meneur: 0 });
   const lesVideos = vue.videos.lignes.length ? videos(ctx, vue.videos) : null;
   const choix = categories("accueil", [["Argent", argent], ["Semaine", [semaineEtScore]], ["Activité", [activite]], ["Vidéos", [lesVideos]]]);
   racine.replaceChildren(...[choix, argent, semaineEtScore, activite, lesVideos].flat(Infinity).filter(Boolean));
@@ -73,13 +73,32 @@ function lateraux(racine, ctx, vue) {
 function semaine(s) {
   const b = s.barres;
   return bloc(
-    enTetePanneau("Cette semaine", legende(b.legende.map((nom, i) => ({ nom, couleur: LEGENDE[i] })))),
+    enTetePanneau("Cette semaine, du lundi au dimanche", legende(b.legende.map((nom, i) => ({ nom, couleur: LEGENDE[i] })))),
     h(
       "div",
-      { class: "mini-chiffres" },
-      s.chiffres.map((c) => h("div", { class: "mini-chiffre" }, surtitre(c.libelle), h("span", { class: "valeur" }, chiffre(c.valeur, { format: () => c.texte, cle: "accueil.semaine." + c.libelle })))),
+      { class: "mini-chiffres semaine-chiffres" },
+      s.chiffres.map((c) => h("div", { class: "mini-chiffre" }, surtitre(c.libelle), h("span", { class: "valeur" }, chiffre(c.valeur, { format: () => c.texte, cle: "accueil.semaine." + c.libelle })), h("span", { class: "mini-aide" }, c.aide))),
     ),
-    h("div", { class: "pousse" }, serie(b)),
+    h("div", { class: "pousse" }, barres(b.valeurs, { fantome: b.avant, courante: b.courante, axe: b.axe, textes: s.textes, hauteur: "var(--t-barres-semaine)" })),
+    tableJours(s.jours, s.chiffres.length > 1),
+  );
+}
+
+// le détail jour par jour, écrit en entier : rien à survoler
+function tableJours(jours, details) {
+  const tete = ["Jour", "Revenu brut", "Semaine d'avant", ...(details ? ["Essais gratuits", "Nouveaux payants"] : [])];
+  return h(
+    "div",
+    { class: "table-semaine" + (details ? "" : " courte") },
+    h("div", { class: "rang tete" }, tete.map((t) => h("span", null, t))),
+    jours.map((j) =>
+      h("div", { class: ["rang", j.courant && "courant", j.aVenir && "a-venir"].filter(Boolean).join(" ") },
+        h("span", null, j.nom + (j.courant ? " (aujourd'hui)" : "")),
+        h("span", null, j.revenu),
+        h("span", null, j.avant),
+        details && h("span", null, j.essais),
+        details && h("span", null, j.payants)),
+    ),
   );
 }
 
@@ -106,12 +125,31 @@ function actifs(b) {
   return bloc(enTetePanneau(b.titre, legende(b.legende.map((nom, i) => ({ nom, couleur: LEGENDE[i] })))), serie(b));
 }
 
-function fil(evenements) {
+// le nom de chaque type en clair, et la vidéo d'un événement « VIDEO » (id `tiktok:pub:<vidéo>` ou `tiktok:palier:<vidéo>:<palier>`)
+const TYPES_FIL = { ESSAI: "Essai gratuit", ACHAT: "Paiement", VIDEO: "Vidéo", AVIS: "Avis", MSG: "Message", RETOUR: "Retour", RANG: "Classement", VERSION: "Version" };
+function videoDe(e) {
+  if (e.type !== "VIDEO") return null;
+  return (e.id.match(/^[a-z]+:pub:(.+)$/) ?? e.id.match(/^[a-z]+:palier:(.+):\d+$/))?.[1] ?? null;
+}
+
+function fil(ctx, evenements) {
+  const types = new Set(evenements.map((e) => e.type));
+  const aide = [
+    types.has("ESSAI") && "Essai gratuit : quelqu'un a lancé l'essai, il ne paie pas encore",
+    types.has("ACHAT") && "Paiement : un abonnement payé, nouveau ou renouvelé, avec l'offre, le prix et le pays",
+    types.has("VIDEO") && "Vidéo : une vidéo publiée ou un palier de vues franchi ; un clic ouvre la vidéo dans Cockpit, ↗ l'ouvre sur TikTok",
+  ].filter(Boolean);
   return h(
     "div",
     { class: "panneau-fil verre" },
-    h("div", { class: "fil-tete" }, point("var(--succes)"), h("span", { class: "h2" }, "En direct"), h("div", { class: "espace" }), h("span", { class: "fil-compte" }, `${evenements.length} récents`)),
-    evenements.length ? h("div", { class: "fil" }, evenements.map((e) => ligneFil(e))) : vide("Rien sur la période : le fil se remplit à chaque collecte."),
+    h("div", { class: "fil-tete" }, point("var(--succes)"), h("span", { class: "h2" }, "En direct : ce qui vient de se passer"), h("div", { class: "espace" }), h("span", { class: "fil-compte" }, `${evenements.length} événements`)),
+    aide.length > 0 && h("div", { class: "fil-aide" }, aide.join(". ") + "."),
+    evenements.length
+      ? h("div", { class: "fil" }, evenements.map((e) => {
+          const video = videoDe(e);
+          return ligneFil(e, { etiquette: TYPES_FIL[e.type], entier: true, quandClic: video ? () => ctx.montrer("video", video) : undefined });
+        }))
+      : vide("Rien sur la période : le fil se remplit à chaque collecte."),
   );
 }
 

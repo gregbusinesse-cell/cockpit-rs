@@ -134,7 +134,8 @@ impl Source for TikTok {
 
         let titres: HashMap<String, String> = store.db.query("select id, titre from video where plateforme = 'tiktok' and titre is not null", p![])?
             .iter().filter_map(|l| l.texte("id").map(|id| (id, l.texte("titre").unwrap_or_default()))).collect();
-        let titre_de = |v: &Video| titre(v.legende.as_deref(), titres.get(&v.id).map(String::as_str));
+        // le fil de l'accueil montre le titre en entier (jusqu'à 200 signes)
+        let titre_de = |v: &Video| titre_long(v.legende.as_deref(), titres.get(&v.id).map(String::as_str), 200);
         let lignes = store.lot(|| {
             publier(store, &liste.videos, "tiktok", |v| {
                 format!("Nouvelle vidéo sur @{}{}", v.compte, titre_de(v).map(|t| format!(" : {t}")).unwrap_or_default())
@@ -240,7 +241,7 @@ pub(super) fn publier(store: &Store, videos: &[Video], source: &str, texte: impl
 
 /// « : » suivi des 60 premiers caractères de la légende, rien sans légende.
 pub(super) fn debut_legende(legende: &Option<String>) -> String {
-    legende.as_ref().map(|l| format!(" : {}", l.chars().take(60).collect::<String>())).unwrap_or_default()
+    legende.as_ref().map(|l| format!(" : {}", l.chars().take(200).collect::<String>())).unwrap_or_default()
 }
 
 /// Un passage avec des échecs échoue sur le premier, après avoir écrit le reste.
@@ -451,7 +452,10 @@ pub fn libelle(palier: i64) -> String {
 }
 
 /// Le titre de la fiche, sinon le début de la légende sans les hashtags.
-pub fn titre(legende: Option<&str>, fiche: Option<&str>) -> Option<String> {
+pub fn titre(legende: Option<&str>, fiche: Option<&str>) -> Option<String> { titre_long(legende, fiche, 60) }
+
+/// Le titre d'une vidéo coupé à `max` signes.
+pub fn titre_long(legende: Option<&str>, fiche: Option<&str>, max: usize) -> Option<String> {
     if let Some(f) = fiche.filter(|f| !f.is_empty()) {
         return Some(f.into());
     }
@@ -459,7 +463,7 @@ pub fn titre(legende: Option<&str>, fiche: Option<&str>) -> Option<String> {
     if mots.is_empty() {
         return None;
     }
-    Some(if mots.chars().count() > 60 { mots.chars().take(59).collect::<String>() + "…" } else { mots })
+    Some(if mots.chars().count() > max { mots.chars().take(max - 1).collect::<String>() + "…" } else { mots })
 }
 
 #[cfg(test)]

@@ -132,6 +132,7 @@ function panneauTaches(ctx, taches) {
     "section",
     { class: "panneau-taches verre" },
     h("div", { class: "marge-m tete-taches" }, enTetePanneau("À traiter", taches.length > 0 && pastille(String(taches.length), { couleur: "var(--ambre)" }))),
+    h("div", { class: "marge-m taches-aide" }, "Ce qui attend une action de notre part : avis clients et messages à répondre, tâches ajoutées. ↗ ouvre l'avis ou le message ; le rond le marque comme fait."),
     taches.length === 0
       ? vide("Rien à traiter.")
       : [

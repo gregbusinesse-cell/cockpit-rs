@@ -58,21 +58,39 @@ pub struct VueAccueil {
     taches: Vec<Tache>,
 }
 
-/// Le revenu de la période en héros, et sa courbe cumulée.
+/// Le revenu de la période en héros, et sa courbe cumulée. Tout est écrit en clair : aucun chiffre ne demande le
+/// survol pour être compris.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Heros {
     periode: Periode,
     periodes: Vec<Choix>,
+    /// « Revenu d'aujourd'hui, depuis minuit », « Revenu des 7 derniers jours ».
+    titre: String,
+    /// La boutique ou le pays affiché, s'il y a un filtre : « App Store seulement ».
+    portee: Option<String>,
     valeur: Option<f64>,
     texte: String,
+    /// Ce que veut dire le grand chiffre.
+    sens: String,
     delta: Option<String>,
+    /// Contre quoi l'écart se compare.
+    delta_sens: Option<String>,
     ton: &'static str,
-    detail: String,
-    pied: String,
-    /// Le net, hors taxes et brut de RevenueCat sur la période ; None quand il ne les dit pas.
-    net: Option<String>,
+    /// Les chiffres qui composent la période, chacun avec son explication.
+    faits: Vec<Fait>,
+    /// Au-dessus de la courbe : ce qu'elle cumule et son total.
+    courbe_titre: String,
     points: Vec<PointRevenu>,
+}
+
+/// Un chiffre du héros et sa phrase d'explication, toujours visible.
+#[derive(Serialize)]
+struct Fait {
+    libelle: String,
+    texte: String,
+    aide: String,
+    ton: &'static str,
 }
 
 #[derive(Serialize)]
@@ -108,6 +126,8 @@ struct MiniChiffre {
     libelle: &'static str,
     valeur: Option<f64>,
     texte: String,
+    /// La phrase qui dit ce que compte le chiffre, toujours visible.
+    aide: String,
 }
 
 #[derive(Serialize)]
@@ -115,6 +135,22 @@ struct MiniChiffre {
 struct Semaine {
     chiffres: Vec<MiniChiffre>,
     barres: Barres,
+    /// Le revenu de chaque jour écrit au-dessus de sa barre (vide pour un jour à venir).
+    textes: Vec<String>,
+    /// Le tableau jour par jour : tout est écrit, rien au survol.
+    jours: Vec<JourSemaine>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct JourSemaine {
+    nom: String,
+    revenu: String,
+    avant: String,
+    essais: String,
+    payants: String,
+    courant: bool,
+    a_venir: bool,
 }
 
 type Actifs = Barres;
@@ -266,49 +302,65 @@ pub async fn accueil(etat: State<'_, Etat>, business: Option<String>, periode: P
 /// Le revenu brut de la période en euros ; la courbe le cumule jour par jour, sur 30 jours pour aujourd'hui.
 fn heros(l: &Lectures, f: &Fenetre) -> noyau::Res<Heros> {
     let revenu = f.mesure(l, m::REVENU_EUR, None, Cumul::Somme)?;
-    let (delta, ton) = if f.jour() {
-        let hier = l.valeur(m::REVENU_EUR, &jour::decale(&f.fin(), -1), false)?;
-        (hier.map(|v| format!("hier {}", fmt::euros(v))), "neutre")
+    let (delta, delta_sens, ton_delta) = if f.jour() {
+        (None, None, "neutre")
     } else {
-        (revenu.couverture().or_else(|| fmt::evolution(revenu.valeur, revenu.avant)), ton(fmt::ecart(revenu.valeur, revenu.avant), false))
+        (revenu.couverture().or_else(|| fmt::evolution(revenu.valeur, revenu.avant)),
+         Some(format!("contre les {} jours d'avant", f.n())), ton(fmt::ecart(revenu.valeur, revenu.avant), false))
     };
     let n = if f.jour() { Periode::Mois.n() } else { f.n() };
-    let points = l.revenu_cumule(n, &f.fin())?.into_iter()
+    let points: Vec<PointRevenu> = l.revenu_cumule(n, &f.fin())?.into_iter()
         .map(|p| PointRevenu { texte: fmt::euros(p.euros), jour: fmt::jour_court_cle(&p.jour), euros: p.euros })
         .collect();
-    let essais = f.mesure(l, m::ESSAIS, Some(m::ESSAIS_J7), Cumul::Somme)?.valeur;
-    let achats = f.mesure(l, m::ACHATS, None, Cumul::Somme)?.valeur;
-    let mut detail: Vec<String> = [fmt::nombre(essais, "essai"), achats.map(|v| format!("{} {}", fmt::entier(v), mot_achat(l, v)))].into_iter().flatten().collect();
+    let quand = if f.jour() { "aujourd'hui".to_string() } else { format!("sur ces {} jours", f.n()) };
+    let titre = if f.jour() { "Revenu d'aujourd'hui, depuis minuit".to_string() } else { format!("Revenu des {} derniers jours (jusqu'à hier)", f.n()) };
+    let portee = [l.boutique.map(|b| if b == m::Boutique::AppStore { "App Store seulement" } else { "Play Store seulement" }.to_string()),
+                  l.pays.as_ref().map(|p| format!("pays : {p}"))].into_iter().flatten().collect::<Vec<_>>();
+
+    let mut faits = Vec::new();
     let ventes = if f.jour() { l.ventes_du_jour()? } else { None };
-    detail.extend(ventes.as_ref().map(|v| fmt::brut_rembourse(v.brut, v.rembourse)));
-    let pied = match (&l.pays, &ventes) {
-        (Some(_), _) => "Ventes des stores moins remboursements, avant commissions et TVA. Pays enregistré depuis le 27 nov. à midi (jours entiers à partir du 28)".into(),
-        (None, Some(_)) => format!("Brut payé sur {n} jours (taxes et commissions comprises, remboursements déduits). Aujourd'hui : ventes reçues des stores ; jours passés : RevenueCat, jours UTC"),
-        (None, None) => format!("Brut payé cumulé sur {n} jours, taxes et commissions des stores comprises, remboursements déduits (RevenueCat, jours UTC)"),
-    };
+    if let Some(v) = &ventes {
+        faits.push(Fait { libelle: "Ventes".into(), texte: fmt::euros(v.brut), ton: "neutre",
+                          aide: format!("payé par les clients {quand}, avant remboursements") });
+        if v.rembourse > 0.0 {
+            faits.push(Fait { libelle: "Remboursés".into(), texte: format!("− {}", fmt::euros(v.rembourse)), ton: "negatif",
+                              aide: "rendus aux clients par Apple ou Google, déjà retirés du grand chiffre".into() });
+        }
+    }
+    if let Some((net, estime)) = super::argent::net(l, f) {
+        faits.push(Fait { libelle: "Net pour nous".into(), texte: format!("{}{}", if estime { "≈ " } else { "" }, fmt::euros(net)), ton: "positif",
+                          aide: if estime { "ce qui nous reste après TVA et commission Apple / Google (estimé)".into() }
+                                else { "ce qui nous reste après TVA et commission Apple / Google (RevenueCat)".into() } });
+    }
+    let essais = f.mesure(l, m::ESSAIS, Some(m::ESSAIS_J7), Cumul::Somme)?.valeur;
+    if let Some(e) = essais {
+        faits.push(Fait { libelle: "Essais gratuits".into(), texte: fmt::entier(e), ton: "neutre",
+                          aide: format!("essais commencés {quand} : pas encore payants") });
+    }
+    if let Some(a) = f.mesure(l, m::ACHATS, None, Cumul::Somme)?.valeur {
+        let (libelle, aide) = if l.pays.is_some() {
+            ("Ventes", format!("paiements {quand}, renouvellements compris"))
+        } else {
+            ("Nouveaux abonnés", format!("personnes qui ont payé {quand} pour la première fois"))
+        };
+        faits.push(Fait { libelle: libelle.into(), texte: fmt::entier(a), ton: "neutre", aide });
+    }
+    let total = points.last().map(|p| p.euros);
     Ok(Heros {
         periode: f.periode,
         periodes: Periode::TOUTES.iter().map(|&p| Choix { id: p, libelle: p.texte() }).collect(),
+        titre,
+        portee: (!portee.is_empty()).then(|| portee.join(", ")),
         valeur: revenu.valeur,
         texte: euros(revenu.valeur),
+        sens: "Brut encaissé : ce que les clients ont payé, remboursements déduits, avant TVA et commission".into(),
         delta,
-        ton,
-        detail: if detail.is_empty() { VIDE.into() } else { detail.join(", ") },
-        pied,
-        net: super::argent::resume(l, f),
+        delta_sens,
+        ton: ton_delta,
+        faits,
+        courbe_titre: format!("Brut encaissé, cumulé sur les {n} derniers jours{}", total.map(|t| format!(" : {} au total", fmt::euros(t))).unwrap_or_default()),
         points,
     })
-}
-
-/// Les achats de RevenueCat sont des abonnements payants nouveaux ; par pays, les ventes des stores comptent aussi les
-/// renouvellements.
-fn mot_achat(l: &Lectures, n: f64) -> &'static str {
-    match (l.pays.is_some(), n.abs() >= 2.0) {
-        (true, false) => "vente",
-        (true, true) => "ventes",
-        (false, false) => "nouveau payant",
-        (false, true) => "nouveaux payants",
-    }
 }
 
 /// Abonnés, essais, installs, actifs, vues TikTok, et le rang de l'app quand elle a un classement. Une carte sans
@@ -378,6 +430,7 @@ fn six(l: &Lectures, f: &Fenetre) -> noyau::Res<Vec<Carte>> {
 
 /// Le revenu brut jour par jour du lundi au dimanche contre la semaine d'avant, et les cumuls depuis lundi.
 fn semaine(l: &Lectures, aujourdhui: &str) -> noyau::Res<Semaine> {
+    const NOMS: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
     let jours = accueil::semaine(aujourdhui);
     let courante = jours.iter().position(|j| j == aujourdhui).unwrap_or(jours.len().saturating_sub(1));
     let dimanche = jours.last().cloned().unwrap_or_else(|| aujourdhui.to_string());
@@ -387,28 +440,48 @@ fn semaine(l: &Lectures, aujourdhui: &str) -> noyau::Res<Semaine> {
     let depuis_lundi = |v: &[Option<f64>]| Cumul::Somme.de(&v[..(courante + 1).min(v.len())]);
     let a = revenu(&dimanche)?;
     let b = revenu(&jour::decale(&dimanche, -7))?;
-    let essais = depuis_lundi(&l.jours(m::ESSAIS, 7, &dimanche, false)?);
-    let achats = depuis_lundi(&l.jours(m::ACHATS, 7, &dimanche, false)?);
-    let libelle_achats = if l.pays.is_some() { "Ventes" } else { "Nouveaux payants" };
+    let essais_j = l.jours(m::ESSAIS, 7, &dimanche, false)?;
+    let achats_j = l.jours(m::ACHATS, 7, &dimanche, false)?;
+    let essais = depuis_lundi(&essais_j);
+    let achats = depuis_lundi(&achats_j);
+    let par_pays = l.pays.is_some();
+    let libelle_achats = if par_pays { "Ventes depuis lundi" } else { "Nouveaux abonnés payants depuis lundi" };
     let revenu_lundi = depuis_lundi(&a);
-    let aides = jours.iter().enumerate()
-        .map(|(i, j)| format!("{} : {}, semaine d'avant {}", fmt::jour_court_cle(j), euros(a[i]), euros(b[i])))
-        .collect();
+    let avant_lundi = Cumul::Somme.de(&b[..(courante + 1).min(b.len())]);
+    let lignes = jours.iter().enumerate().map(|(i, j)| {
+        let a_venir = i > courante;
+        let tiret = |s: String| if a_venir { VIDE.to_string() } else { s };
+        JourSemaine {
+            nom: format!("{} {}", NOMS[i % 7], fmt::jour_court_cle(j)),
+            revenu: tiret(euros(a[i])),
+            avant: euros(b[i]),
+            essais: tiret(entier(essais_j.get(i).copied().flatten())),
+            payants: tiret(entier(achats_j.get(i).copied().flatten())),
+            courant: i == courante,
+            a_venir,
+        }
+    }).collect();
+    let textes = a.iter().enumerate().map(|(i, v)| if i > courante { String::new() } else { euros(*v) }).collect();
     Ok(Semaine {
         chiffres: [
-            MiniChiffre { libelle: "Revenu brut", valeur: revenu_lundi, texte: euros(revenu_lundi) },
-            MiniChiffre { libelle: "Essais", valeur: essais, texte: entier(essais) },
-            MiniChiffre { libelle: libelle_achats, valeur: achats, texte: entier(achats) },
+            MiniChiffre { libelle: "Revenu brut depuis lundi", valeur: revenu_lundi, texte: euros(revenu_lundi),
+                          aide: format!("payé par les clients, remboursements déduits ; la semaine d'avant au même jour : {}", euros(avant_lundi)) },
+            MiniChiffre { libelle: "Essais gratuits commencés", valeur: essais, texte: entier(essais),
+                          aide: "personnes qui ont lancé l'essai depuis lundi (elles ne paient pas encore)".into() },
+            MiniChiffre { libelle: libelle_achats, valeur: achats, texte: entier(achats),
+                          aide: if par_pays { "paiements reçus, renouvellements compris".into() } else { "personnes qui ont payé pour la première fois depuis lundi".into() } },
         ].into_iter().filter(|c| c.valeur.is_some()).collect(),
         barres: Barres {
             titre: "Cette semaine".into(),
-            legende: ["Revenu".into(), "Semaine d'avant".into()],
+            legende: ["Cette semaine (brut)".into(), "Même jour, semaine d'avant".into()],
             valeurs: a,
             avant: b,
             courante: Some(courante),
-            axe: ["L", "M", "M", "J", "V", "S", "D"].map(String::from).to_vec(),
-            aides,
+            axe: NOMS.iter().zip(&jours).map(|(n, j)| format!("{} {}", &n[..3].to_lowercase(), j.get(8..10).unwrap_or("").trim_start_matches('0'))).collect(),
+            aides: Vec::new(),
         },
+        textes,
+        jours: lignes,
     })
 }
 
@@ -572,10 +645,12 @@ pub(crate) fn taches(l: &Lectures, tous: bool) -> noyau::Res<Vec<Tache>> {
     Ok(l.taches()?.into_iter().map(|t| {
         let nom = t.business.as_ref().filter(|_| plusieurs)
             .and_then(|id| l.businesses.iter().find(|b| &b.id == id)).map(|b| b.nom.clone());
-        let detail: Vec<String> = [nom, t.fait_le.map(|d| format!("fait {}", fmt::il_ya(&d, &l.maintenant)))]
+        let pastille = t.fait_le.is_none().then(|| t.pastille(&aujourdhui)).flatten();
+        // une note en étoiles : c'est un avis de l'App Store, à quoi elle correspond se lit sans deviner
+        let avis = pastille.as_deref().and_then(|p| p.strip_suffix('★')).map(|n| format!("Avis App Store noté {} sur 5 : à lire et répondre", n.trim()));
+        let detail: Vec<String> = [avis, nom, t.fait_le.map(|d| format!("fait {}", fmt::il_ya(&d, &l.maintenant)))]
             .into_iter().flatten().collect();
         let alerte = t.ton == Ton::Alerte;
-        let pastille = t.fait_le.is_none().then(|| t.pastille(&aujourdhui)).flatten();
         Tache {
             pastille_ambre: alerte || pastille.as_deref() == Some("retard"),
             faite: t.fait_le.is_some(),

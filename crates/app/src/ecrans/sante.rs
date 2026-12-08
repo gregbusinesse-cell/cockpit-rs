@@ -35,6 +35,16 @@ pub struct Sante {
     reperes: Vec<String>,
     alertes_lues: Option<String>,
     seuils: alertes::Seuils,
+    /// Les alertes terminées : de quand à quand.
+    historique: Vec<LigneHistorique>,
+}
+
+#[derive(Serialize)]
+pub struct LigneHistorique {
+    grave: bool,
+    titre: String,
+    message: String,
+    quand: String,
 }
 
 #[derive(Serialize)]
@@ -229,7 +239,18 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
     }));
     let seuils = etat.store.reglage(alertes::REGLAGE_SEUILS).map_err(texte)?
         .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let historique = vues.historique.iter().map(|p| LigneHistorique {
+        grave: p.grave,
+        titre: p.titre.clone(),
+        message: p.message.clone(),
+        quand: match (quand(&p.debut), quand(&Some(p.fin.clone()))) {
+            (Some(d), Some(f)) => format!("de {d} à {f}"),
+            (None, Some(f)) => format!("terminée {f}"),
+            _ => String::new(),
+        },
+    }).collect();
     Ok(Sante {
+        historique,
         alertes: liste,
         reperes: vues.reperes,
         alertes_lues: jour::depuis_iso(&vues.lu).map(|d| F::il_ya(&d, &maintenant)),

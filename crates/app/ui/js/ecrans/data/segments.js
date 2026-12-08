@@ -14,7 +14,7 @@ const A_CLASSER = 100;
 const choix = { section: "global", groupe: "tous|", versions: "maj" };
 const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"], ["manque", "Pas encore mesuré"]];
 const GROUPES = { "tous|": "Tous les installs", "chemin|general": "Chemin général", "chemin|grossesse": "Chemin grossesse", "chemin|avant_choix": "Arrêté avant le choix du chemin",
-  "paywall|freemium": "Avec accès gratuit (freemium)", "paywall|hard": "Sans accès gratuit (bloquant)", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
+  "paywall|freemium": "Avec accès gratuit (freemium)", "paywall|hard": "Hard paywall", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
   "classement|inscrit": "Inscrits au classement", "classement|non_inscrit": "Pas au classement", "store|ios": "iPhone", "store|android": "Android" };
 const QUESTIONS = [["g_feel", "Ce qui pèse le plus (douleur principale)"], ["g_worry", "Objectifs choisis (chemin grossesse ou général, plusieurs réponses)"], ["g_gWorry", "Objectifs choisis, second écran (plusieurs réponses)"], ["g_source", "Comment ils ont connu Zest"], ["g_whom", "Pour qui"]];
 const SOURCES = { auto: "Fin d'onboarding", flow_da1: "Nouveau paywall, design 1 « Choisis ton plan »", flow_da2: "Nouveau paywall, design 2 « personnalisé »",daily: "Rappel du jour", user: "Ouvert par la personne", manage: "Gestion de l'abonnement", "gate:scans_illimites": "Limite de scans atteinte", "gate:scan_menu": "Scan de menu", scan_close: "Fermeture d'un scan", first_scan: "Premier scan", family: "Famille" };
@@ -132,7 +132,7 @@ function paywalls(s, g, relire) {
   const classees = variantes.filter((x) => x.paywall >= A_CLASSER && x.essais != null).sort((a, b) => b.essais / b.paywall - a.essais / a.paywall);
   // 2.2.10 : deux tests croisés = 4 paywalls (design DA1/DA2 × accès gratuit ou non)
   const NOMS4 = { "freemium|da1": "Design 1 « Choisis ton plan », avec accès gratuit", "freemium|da2": "Design 2 « personnalisé », avec accès gratuit",
-    "hard|da1": "Design 1 « Choisis ton plan », sans accès gratuit", "hard|da2": "Design 2 « personnalisé », sans accès gratuit" };
+    "hard|da1": "Design 1 « Choisis ton plan », hard paywall", "hard|da2": "Design 2 « personnalisé », hard paywall" };
   const quatre = Object.keys(NOMS4).map((c) => g("paywall4", c)).filter(Boolean);
   const designs = [["da1", "Design 1 « Choisis ton plan »"], ["da2", "Design 2 « personnalisé selon les restrictions »"]].map(([c, n]) => [g("design", c), n]).filter(([x]) => x);
   const ligneNommee = (x, n) => [n, ...ligne(x).slice(1)];
@@ -141,9 +141,9 @@ function paywalls(s, g, relire) {
     maj ? note("Seulement les installs dont la première version est la 2.2.10 ou plus (arrivée le 7 déc.). Peu de recul : attendre quelques centaines de vues par paywall avant de conclure.") : null,
     total ? cartes(["Installs", nb(total.installs)], ["Paywall vu", nb(total.paywall), `${dec((100 * total.paywall) / total.installs)} % des installs`],
       ["Achat lancé", nb(total.lances), `${dec((100 * total.lances) / (total.paywall || 1))} % des vus`], ["Achat réussi dans l'app", nb(total.achats), `${dec((100 * total.achats) / (total.paywall || 1))} % des vus`]) : null,
-    quatre.length ? table("Les 4 paywalls de la 2.2.10", ["Paywall", ...colonnes.slice(1)], quatre.map((x) => ligneNommee(x, NOMS4[x.cle])), "installs de la 2.2.10 qui ont vu un des deux designs ; accès gratuit = freemium, sans = paywall bloquant") : null,
+    quatre.length ? table("Les 4 paywalls de la 2.2.10", ["Paywall", ...colonnes.slice(1)], quatre.map((x) => ligneNommee(x, NOMS4[x.cle])), "installs de la 2.2.10 qui ont vu un des deux designs ; accès gratuit = freemium") : null,
     designs.length ? table("Par design de paywall", ["Design", ...colonnes.slice(1)], designs.map(([x, n]) => ligneNommee(x, n))) : null,
-    table("Avec ou sans accès gratuit", colonnes, variantes.map(ligne), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),
+    table("Accès gratuit ou hard paywall", colonnes, variantes.map(ligne), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),
     classees.length > 1 ? cartes(["Met le plus en essai", nom("paywall", classees[0].cle), dec((100 * classees[0].essais) / classees[0].paywall) + " % des vus"], ["Met le moins en essai", nom("paywall", classees.at(-1).cle), dec((100 * classees.at(-1).essais) / classees.at(-1).paywall) + " % des vus"]) : null,
     table("D'où le paywall s'ouvre", ["Source", "L'ont vu", "Ont réussi un achat ensuite"],
       ((maj ? s.sources_maj : s.sources) ?? []).map((x) => [SOURCES[x.source] ?? x.source, nb(x.vus), t(x.achats, x.vus)]), "une personne peut compter dans plusieurs sources"),

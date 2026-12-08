@@ -120,7 +120,7 @@ select jsonb_build_object(
          from public.ai_budget_settings b limit 1),
   'crons', (select coalesce(jsonb_agg(to_jsonb(c)), '[]') from cron_ko c),
   'fonctions', (select coalesce(jsonb_agg(to_jsonb(f)), '[]') from fonctions f where erreurs > 0),
-  'reseau_app_1h', (select count(*) from public.app_events where event = 'network_error' and received_at > now() - interval '1 hour' and not is_test),
+  'reseau_app_1h', (select coalesce(sum(least(n, 30)), 0) from (select count(*) n from public.app_events where event = 'network_error' and received_at > now() - interval '1 hour' and not is_test group by coalesce(device_id::text, user_id::text, '?')) t),
   'mails', (select jsonb_build_object('at', ran_at, 'sain', healthy, 'problemes', report->'problems')
             from public.mail_watch_runs order by ran_at desc limit 1),
   'cumuls_calcul', (select valeur from cockpit_stats.etat where cle = 'calcul'));

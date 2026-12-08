@@ -11,13 +11,13 @@ import { nb, dec, euros, duree, lisible, table, barre, barresH, cartes, note, EC
 
 // assez d'installs pour classer des groupes entre eux
 const A_CLASSER = 100;
-const choix = { section: "global", groupe: "tous|" };
+const choix = { section: "global", groupe: "tous|", versions: "maj" };
 const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"], ["manque", "Pas encore mesuré"]];
 const GROUPES = { "tous|": "Tous les installs", "chemin|general": "Chemin général", "chemin|grossesse": "Chemin grossesse", "chemin|avant_choix": "Arrêté avant le choix du chemin",
   "paywall|freemium": "Avec accès gratuit (freemium)", "paywall|hard": "Sans accès gratuit (bloquant)", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
   "classement|inscrit": "Inscrits au classement", "classement|non_inscrit": "Pas au classement", "store|ios": "iPhone", "store|android": "Android" };
 const QUESTIONS = [["g_feel", "Ce qui pèse le plus (douleur principale)"], ["g_worry", "Objectifs choisis (chemin grossesse ou général, plusieurs réponses)"], ["g_gWorry", "Objectifs choisis, second écran (plusieurs réponses)"], ["g_source", "Comment ils ont connu Zest"], ["g_whom", "Pour qui"]];
-const SOURCES = { auto: "Fin d'onboarding", daily: "Rappel du jour", user: "Ouvert par la personne", manage: "Gestion de l'abonnement", "gate:scans_illimites": "Limite de scans atteinte", "gate:scan_menu": "Scan de menu" };
+const SOURCES = { auto: "Fin d'onboarding", flow_da1: "Nouveau paywall, design 1 « Choisis ton plan »", flow_da2: "Nouveau paywall, design 2 « personnalisé »",daily: "Rappel du jour", user: "Ouvert par la personne", manage: "Gestion de l'abonnement", "gate:scans_illimites": "Limite de scans atteinte", "gate:scan_menu": "Scan de menu", scan_close: "Fermeture d'un scan", first_scan: "Premier scan", family: "Famille" };
 const POUR_QUI = { me: "Pour soi", family: "Pour la famille", child: "Pour un enfant", relative: "Pour un proche" };
 
 const nom = (type, cle) => GROUPES[`${type}|${cle}`] ?? (type === "restriction" ? (cle === "aucune" ? "Aucune restriction" : lisible(cle)) : lisible(cle));
@@ -119,9 +119,15 @@ function onboarding(s, g, relire) {
   ];
 }
 
-function paywalls(s, g) {
-  const variantes = ["freemium", "hard"].map((c) => g("paywall", c)).filter(Boolean);
-  const ligne = (x) => [nom(x.type, x.cle), nb(x.installs), t(x.paywall, x.installs), t(x.lances, x.paywall), t(x.annules, x.lances), t(x.essais, x.paywall), t(x.essais_resilies, x.essais), x.essais_finis ? t(x.essais_payes, x.essais_finis) : "essais en cours", t(x.payants, x.paywall)];
+const VERSIONS = [["maj", "Depuis la 2.2.10"], ["tout", "Toutes les versions"]];
+
+function paywalls(s, g, relire) {
+  const maj = choix.versions === "maj";
+  const boutons = h("div", { class: "nd-filtres" }, segmente(VERSIONS.map(([id, libelle]) => ({ id, libelle })), choix.versions, (v) => { choix.versions = v; rendu.calme = true; relire(); }));
+  const total = maj ? g("maj", "") : g("tous", "");
+  if (maj && !total) return [boutons, note("Pas encore de chiffres depuis la 2.2.10 : ils arrivent au prochain calcul du serveur.")];
+  const variantes = ["freemium", "hard"].map((c) => g(maj ? "paywall_maj" : "paywall", c)).filter(Boolean);
+  const ligne = (x) => [nom("paywall", x.cle),nb(x.installs), t(x.paywall, x.installs), t(x.lances, x.paywall), t(x.annules, x.lances), t(x.essais, x.paywall), t(x.essais_resilies, x.essais), x.essais_finis ? t(x.essais_payes, x.essais_finis) : "essais en cours", t(x.payants, x.paywall)];
   const colonnes = ["Variante", "Installs", "Paywall vu", "Achat lancé", "Annulé", "En essai", "Essai résilié", "Essai fini puis payé", "A payé"];
   const classees = variantes.filter((x) => x.paywall >= A_CLASSER && x.essais != null).sort((a, b) => b.essais / b.paywall - a.essais / a.paywall);
   // 2.2.10 : deux tests croisés = 4 paywalls (design DA1/DA2 × accès gratuit ou non)
@@ -131,12 +137,16 @@ function paywalls(s, g) {
   const designs = [["da1", "Design 1 « Choisis ton plan »"], ["da2", "Design 2 « personnalisé selon les restrictions »"]].map(([c, n]) => [g("design", c), n]).filter(([x]) => x);
   const ligneNommee = (x, n) => [n, ...ligne(x).slice(1)];
   return [
+    boutons,
+    maj ? note("Seulement les installs dont la première version est la 2.2.10 ou plus (arrivée le 7 déc.). Peu de recul : attendre quelques centaines de vues par paywall avant de conclure.") : null,
+    total ? cartes(["Installs", nb(total.installs)], ["Paywall vu", nb(total.paywall), `${dec((100 * total.paywall) / total.installs)} % des installs`],
+      ["Achat lancé", nb(total.lances), `${dec((100 * total.lances) / (total.paywall || 1))} % des vus`], ["Achat réussi dans l'app", nb(total.achats), `${dec((100 * total.achats) / (total.paywall || 1))} % des vus`]) : null,
     quatre.length ? table("Les 4 paywalls de la 2.2.10", ["Paywall", ...colonnes.slice(1)], quatre.map((x) => ligneNommee(x, NOMS4[x.cle])), "installs de la 2.2.10 qui ont vu un des deux designs ; accès gratuit = freemium, sans = paywall bloquant") : null,
     designs.length ? table("Par design de paywall", ["Design", ...colonnes.slice(1)], designs.map(([x, n]) => ligneNommee(x, n))) : null,
     table("Avec ou sans accès gratuit", colonnes, variantes.map(ligne), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),
     classees.length > 1 ? cartes(["Met le plus en essai", nom("paywall", classees[0].cle), dec((100 * classees[0].essais) / classees[0].paywall) + " % des vus"], ["Met le moins en essai", nom("paywall", classees.at(-1).cle), dec((100 * classees.at(-1).essais) / classees.at(-1).paywall) + " % des vus"]) : null,
     table("D'où le paywall s'ouvre", ["Source", "L'ont vu", "Ont réussi un achat ensuite"],
-      (s.sources ?? []).map((x) => [SOURCES[x.source] ?? x.source, nb(x.vus), t(x.achats, x.vus)]), "une personne peut compter dans plusieurs sources"),
+      ((maj ? s.sources_maj : s.sources) ?? []).map((x) => [SOURCES[x.source] ?? x.source, nb(x.vus), t(x.achats, x.vus)]), "une personne peut compter dans plusieurs sources"),
     note("Essais et payants : abonnements vus par les stores, rattachés à l'install par le compte ou par l'heure de l'achat. Environ un abonnement sur six ne se rattache à aucune install : ces taux sont un plancher."),
   ];
 }

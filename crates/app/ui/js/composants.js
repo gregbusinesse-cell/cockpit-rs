@@ -236,11 +236,12 @@ export function enBref(items) {
 
 const categorieChoisie = new Map(); // écran -> libellé choisi (gardé d'un rendu à l'autre)
 
-/** Les boutons « Tout | Alertes | ... » d'un écran. `groupes` = [[libellé, [éléments]]] ; une catégorie sans élément n'a pas de bouton. */
-export function categories(ecran, groupes) {
+/** Les boutons « Tout | Alertes | ... » d'un écran. `groupes` = [[libellé, [éléments]]] ; une catégorie sans élément n'a pas de bouton. `quand(libellé)` suit le choix. */
+export function categories(ecran, groupes, quand) {
   const gardes = groupes.map(([nom, els]) => [nom, els.flat(Infinity).filter(Boolean)]).filter(([, els]) => els.length);
   const montrer = (choisie) => {
     categorieChoisie.set(ecran, choisie);
+    quand?.(choisie);
     for (const [nom, els] of gardes) for (const el of els) el.classList.toggle("cat-cachee", choisie !== "" && choisie !== nom);
   };
   const voulue = categorieChoisie.get(ecran) ?? "";

@@ -71,7 +71,7 @@ async fn collecte(b: &Business, cle: &str, dernier: Option<Date>, ctx: &Contexte
     }
 
     let requete = crate::collecte::Requete::get(&format!(
-        "{}?provider=eq.adapty&environment=eq.production&event_at=gte.{}&order=event_at.asc&select=*",
+        "{}?provider=eq.adapty&environment=eq.PRODUCTION&event_at=gte.{}&order=event_at.asc&select=*",
         url_base, depuis
     ))
     .jeton(cle)
@@ -177,15 +177,15 @@ mod tests {
 
     #[test]
     fn postgrest_url_format() {
-        // Validate PostgREST query format: order not order_by, environment=eq.production
+        // Validate PostgREST query format: order not order_by, environment=eq.PRODUCTION
         let url_base = "https://example.supabase.co/rest/v1/store_events";
         let depuis = "2026-11-08";
         let query = format!(
-            "{}?provider=eq.adapty&environment=eq.production&event_at=gte.{}&order=event_at.asc&select=*",
+            "{}?provider=eq.adapty&environment=eq.PRODUCTION&event_at=gte.{}&order=event_at.asc&select=*",
             url_base, depuis
         );
         assert!(query.contains("order=event_at.asc"), "PostgREST order parameter");
-        assert!(query.contains("environment=eq.production"), "Environment filter");
+        assert!(query.contains("environment=eq.PRODUCTION"), "Environment filter");
         assert!(!query.contains("order_by="), "Should not use order_by");
     }
 }

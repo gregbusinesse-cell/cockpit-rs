@@ -60,18 +60,15 @@ function alertes(d, ctx) {
   );
 }
 
-/** L'historique des alertes et les relevés de contrôle. Replié par défaut dans Tout voir, ouvert dans l'onglet. */
-function historique(d, ctx, ouvert = false) {
-  const contenu = h("div", null,
+/** L'historique des alertes et les relevés de contrôle. Replié dans « Tout voir », ouvert dans son onglet. */
+function historique(d) {
+  return h("details", { class: "panneau verre" },
+    h("summary", null, `Historique (${(d.historique ?? []).length})`),
     d.reperes && d.reperes.length > 0 && h("div", { class: "nd-conseil" }, h("b", null, "Derniers relevés :"), h("br"), d.reperes.join("  ·  ")),
     d.historique && d.historique.length > 0 && h("div", { class: "nd-alertes" }, d.historique.map((a) => h("div", { class: "nd-alerte passee" },
       h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message)))),
     (!d.historique || !d.historique.length) && (!d.reperes || !d.reperes.length) && vide("Aucun historique ni relevé sur 30 jours."),
   );
-  if (ouvert === "details") {
-    return h("details", { open: false }, h("summary", null, `Historique (${(d.historique ?? []).length})`), contenu);
-  }
-  return panneau({ titre: `Historique (${(d.historique ?? []).length})` }, contenu);
 }
 
 // graphiques
@@ -249,15 +246,14 @@ async function dessiner(racine, ctx) {
     kpi({ titre: k.titre, valeur: k.valeur, format: FORMATS[k.format], delta: k.delta, ton: k.ton, serie: k.serie, cle: "sante." + k.titre }),
   )) : null;
   const lesAlertes = alertes(d, ctx);
-  const lesHistoriques = historique(d, ctx);
-  const lesHistoriquesDetails = historique(d, ctx, "details");
+  const passe = historique(d);
   const sources = panneauSources(d, ctx, redessiner);
   // sans aucun appel IA ni coût relevé, ces deux panneaux ne s'affichent pas
   // le journal des passages et le détail IA restent chez le propriétaire : jamais un panneau vide chez un invité
   const ia = !ctx.invite && (d.ia.length || d.cout.jours.some((j) => j.valeur != null)) ? rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)]) : null;
   const journal = ctx.invite ? null : panneauJournal(d, ctx);
-  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]], ["Historique", [lesHistoriquesDetails]]]);
-  racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, sources, ia, journal].filter(Boolean));
+  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]], ["Historique", [passe]]], (c) => { passe.open = c === "Historique"; });
+  racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, sources, ia, journal, passe].filter(Boolean));
 }
 
 export default {

@@ -5,6 +5,7 @@ use crate::collecte::http::{encoder, objet};
 use crate::collecte::{jwt, Contexte, Http, Requete, Source};
 use crate::erreur::{format_err, Erreur, Res};
 use crate::jour::{self, Date};
+use crate::metrique::Boutique;
 use async_trait::async_trait;
 use jsonwebtoken::EncodingKey;
 use serde::Serialize;
@@ -46,15 +47,15 @@ impl Source for PlayConsole {
 async fn collecte(b: &Business, ctx: &Contexte) -> Res<usize> {
     let paquet = b.config.play_package.as_deref().unwrap_or_default();
     let dossier = dossier_cles()?;
-    let mut lignes = 0;
+    let mut lus_ancien: HashMap<String, f64> = HashMap::new();
+    let mut lus_nouveau: HashMap<String, f64> = HashMap::new();
 
     // Ancien compte
     if let Some(ref bu) = b.config.play_bucket {
         if !bu.is_empty() {
             let chemin = dossier.join(format!("{}-play-publisher.json", b.id));
             if chemin.exists() {
-                lignes += collecte_compte(b, bu, paquet, &chemin, ctx, "ancien").await
-                    .unwrap_or_else(|_| 0);
+                lus_ancien = lire_compte(bu, paquet, &chemin, ctx).await?;
             }
         }
     }
@@ -63,27 +64,53 @@ async fn collecte(b: &Business, ctx: &Contexte) -> Res<usize> {
     if let Some(ref bu) = b.config.play_bucket_nouveau {
         if !bu.is_empty() {
             let chemin = dossier.join(format!("{}-play-publisher-nouveau.json", b.id));
-            if chemin.exists() {
-                lignes += collecte_compte(b, bu, paquet, &chemin, ctx, "nouveau").await
-                    .unwrap_or_else(|_| 0);
+            let chemin_cle = if chemin.exists() {
+                chemin
             } else {
                 // Repli à la clé ancien
-                let chemin = dossier.join(format!("{}-play-publisher.json", b.id));
-                if chemin.exists() {
-                    lignes += collecte_compte(b, bu, paquet, &chemin, ctx, "nouveau").await
-                        .unwrap_or_else(|_| 0);
-                }
+                dossier.join(format!("{}-play-publisher.json", b.id))
+            };
+            if chemin_cle.exists() {
+                lus_nouveau = lire_compte(bu, paquet, &chemin_cle, ctx).await?;
             }
         }
     }
 
-    if lignes == 0 {
+    if lus_ancien.is_empty() && lus_nouveau.is_empty() {
         return Err(Erreur::NonConfigure("aucun compte Play n'a pu être collecté".into()));
     }
-    Ok(lignes)
+
+    // Écrire les deux comptes séparément et le total
+    ctx.store.lot(|| {
+        let mut lignes = 0;
+
+        // Compte ancien
+        for (jour, n) in &lus_ancien {
+            ctx.store.serie(&b.id, "telechargements.play_store_ancien", jour, -1, *n)?;
+            lignes += 1;
+        }
+
+        // Compte nouveau
+        for (jour, n) in &lus_nouveau {
+            ctx.store.serie(&b.id, "telechargements.play_store_nouveau", jour, -1, *n)?;
+            lignes += 1;
+        }
+
+        // Total Play (somme des deux comptes)
+        let mut lus_total = lus_ancien.clone();
+        for (jour, n) in &lus_nouveau {
+            *lus_total.entry(jour.clone()).or_insert(0.0) += n;
+        }
+        for (jour, n) in &lus_total {
+            Boutique::PlayStore.telechargements(&ctx.store, &b.id, jour, *n)?;
+            lignes += 1;
+        }
+
+        Ok(lignes)
+    })
 }
 
-async fn collecte_compte(b: &Business, bucket_config: &str, paquet: &str, chemin_cle: &Path, ctx: &Contexte, suffixe: &str) -> Res<usize> {
+async fn lire_compte(bucket_config: &str, paquet: &str, chemin_cle: &Path, ctx: &Contexte) -> Res<HashMap<String, f64>> {
     let bucket = bucket(bucket_config);
     let compte = compte(chemin_cle)?;
     let jeton = jeton(&compte, &ctx.http, &jour::maintenant()).await?;
@@ -101,22 +128,7 @@ async fn collecte_compte(b: &Business, bucket_config: &str, paquet: &str, chemin
         let r = Requete::get(format!("{STOCKAGE}/{bucket}/o/{}?alt=media", alphanumerique(&nom))).jeton(&jeton);
         lus.extend(installs(&ctx.http.donnees(&r).await?)?);
     }
-    ctx.store.lot(|| {
-        let metrique_suffixe = match suffixe {
-            "ancien" => "play_store_ancien",
-            "nouveau" => "play_store_nouveau",
-            _ => "play_store",
-        };
-        for (jour, n) in &lus {
-            ctx.store.serie(&b.id, &format!("telechargements.{metrique_suffixe}"), jour, -1, *n)?;
-        }
-        // Écrire aussi les totals pour les deux comptes
-        let parties = vec!["telechargements.play_store_ancien", "telechargements.play_store_nouveau"];
-        for jour in lus.keys() {
-            ctx.store.somme(&b.id, "telechargements", &parties.iter().map(|s| s.to_string()).collect::<Vec<_>>(), jour)?;
-        }
-        Ok(lus.len())
-    })
+    Ok(lus)
 }
 
 /// Un nom d'objet dans un chemin d'URL : lettres et chiffres gardés, le reste en `%XX`.

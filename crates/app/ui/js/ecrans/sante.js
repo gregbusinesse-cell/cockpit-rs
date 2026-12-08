@@ -257,7 +257,7 @@ async function dessiner(racine, ctx) {
   const ia = !ctx.invite && (d.ia.length || d.cout.jours.some((j) => j.valeur != null)) ? rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)]) : null;
   const journal = ctx.invite ? null : panneauJournal(d, ctx);
   const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]], ["Historique", [lesHistoriquesDetails]]]);
-  racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, lesHistoriques, sources, ia, journal].filter(Boolean));
+  racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, sources, ia, journal].filter(Boolean));
 }
 
 export default {

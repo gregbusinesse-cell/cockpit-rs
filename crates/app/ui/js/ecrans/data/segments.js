@@ -156,25 +156,47 @@ function cartesAnimees(liste) {
   }));
 }
 
-/** Paiement abandonné : cadeau, puis offre -50 %. Une barre par étape, la plus grosse perte en rouge. */
-function parcoursCadeau(c) {
-  if (!c?.ouvert) return null;
-  const etapes = [["Cadeau ouvert", c.ouvert], ["Offre -50 % vue", c.vu], ["Achat lancé", c.lance], ["A payé", c.paye]];
-  const passages = etapes.map(([, n], i) => (i && etapes[i - 1][1] ? n / etapes[i - 1][1] : null));
-  const couleurs = tons(passages);
+const ETAPES_PW = {
+  page: { vus: "Voient la page", annuel: "Touchent la formule annuelle", mensuel: "Touchent la formule mensuelle", lance: "Lancent un achat", croix: "Touchent la croix", quitte: "Quittent la page sans acheter", gratuit: "Continuent en gratuit" },
+  croix: { cadeau: "Cadeau affiché", offre: "Offre -50 % vue", lance: "Achat lancé", paye: "A payé" },
+  app: { petit: "Petit cadeau affiché", touche: "L'ont touché", offre: "Offre -50 % vue", lance: "Achat lancé", paye: "A payé" },
+  sortie: { cadeau: "Cadeau affiché", offre: "Offre -50 % vue", lance: "Achat lancé", paye: "A payé" },
+};
+const CHEMINS = [["croix", "-50 % après la croix"], ["app", "-50 % : le petit cadeau dans l'app"], ["sortie", "-50 % : l'offre de sortie"]];
+const PERTES = ["croix", "quitte", "gratuit"]; // sur la page, ces gestes éloignent de l'achat
+
+/** Un bloc de barres animées : [{ cle, nom, n, base, ton, detail }]. */
+function blocBarres(titre, aide, lignes) {
   const b = bloc(
-    enTetePanneau("Paiement abandonné : cadeau puis -50 %", h("span", { class: "accessoire-texte" }, "le pourcentage = ceux passés de l'étape d'avant à celle-ci ; vert le mieux, rouge la plus grosse perte")),
-    h("div", { class: "nd-graphe nd-gros" }, etapes.map(([titre, n], i) => {
-      const ton = couleurs[i] ? `ton-${couleurs[i]}` : "";
-      return [
-        h("span", { class: "nd-nom" }, titre),
-        jauge("pw.cadeau.jauge." + titre, n / c.ouvert, couleurs[i]),
-        h("span", { class: `nd-valeur ${ton}` }, compteur("pw.cadeau." + titre, n, nb), h("small", null, passages[i] == null ? "départ" : dec(100 * passages[i], 0) + " %")),
-      ];
-    })),
+    enTetePanneau(titre, h("span", { class: "accessoire-texte" }, aide)),
+    h("div", { class: "nd-graphe nd-gros" }, lignes.map((l) => [
+      h("span", { class: "nd-nom", title: l.nom }, l.nom),
+      jauge(l.cle + ".jauge", l.base ? l.n / l.base : 0, l.ton),
+      h("span", { class: l.ton ? `nd-valeur ton-${l.ton}` : "nd-valeur" }, compteur(l.cle, l.n, nb), h("small", null, l.detail)),
+    ])),
   );
   b.classList.add("nd-bloc");
   return b;
+}
+
+/** Les gestes sur la page des abonnements, chacun en part de ceux qui la voient. */
+function gestesPage(rangs) {
+  const vus = rangs[0]?.n;
+  if (!vus) return null;
+  return blocBarres("Sur la page des abonnements", "en part de ceux qui voient la page (mesuré depuis la 2.2.10) ; vert : vers l'achat, rouge : s'en éloignent",
+    rangs.map((x, i) => ({ cle: "pw.page." + x.etape, nom: ETAPES_PW.page[x.etape], n: x.n, base: vus,
+      ton: !i ? null : PERTES.includes(x.etape) ? "mauvais" : "ok", detail: i ? dec((100 * x.n) / vus, 0) + " %" : "départ" })));
+}
+
+/** Un chemin vers le -50 % : une barre par étape, la plus grosse perte en rouge. */
+function chemin(id, titre, rangs) {
+  const depart = rangs[0]?.n;
+  if (!depart) return null;
+  const passages = rangs.map((x, i) => (i && rangs[i - 1].n ? x.n / rangs[i - 1].n : null));
+  const couleurs = tons(passages);
+  return blocBarres(titre, "le pourcentage = ceux passés de l'étape d'avant à celle-ci ; vert le mieux, rouge la plus grosse perte",
+    rangs.map((x, i) => ({ cle: `pw.${id}.${x.etape}`, nom: ETAPES_PW[id][x.etape], n: x.n, base: depart, ton: couleurs[i],
+      detail: passages[i] == null ? "départ" : dec(100 * passages[i], 0) + " %" })));
 }
 
 function paywalls(s, g, relire) {
@@ -194,6 +216,7 @@ function paywalls(s, g, relire) {
   const quatre = Object.keys(NOMS4).map((c) => g("paywall4", c)).filter(Boolean);
   const designs = [["da1", "Design 1 « Choisis ton plan »"], ["da2", "Design 2 « personnalisé selon les restrictions »"]].map(([c, n]) => [g("design", c), n]).filter(([x]) => x);
   const offres = (s.offres_paywall ?? []).filter((x) => x.v === choix.versions);
+  const rangs = (id) => (s.parcours_paywall ?? []).filter((x) => x.v === choix.versions && x.parcours === id);
   const meilleures = classees.length > 1 ? cartes(["Met le plus en essai", nom("paywall", classees[0].cle), dec((100 * classees[0].essais) / classees[0].paywall) + " % des vus"], ["Met le moins en essai", nom("paywall", classees.at(-1).cle), dec((100 * classees.at(-1).essais) / classees.at(-1).paywall) + " % des vus"]) : null;
   meilleures?.querySelectorAll(".valeur").forEach((v, i) => v.classList.add(i ? "ton-mauvais-texte" : "ton-ok-texte"));
   return [
@@ -204,7 +227,8 @@ function paywalls(s, g, relire) {
     tableColoree("Chaque offre", ["Offre", "Achat lancé", "Annulé", "En essai", "A payé"],
       offres.map((x) => [OFFRES[x.offre] ?? x.offre, { nombre: x.lances }, part(x.annules, x.lances, true), x.offre === "mensuel" ? part(x.essais, x.lances) : "pas d'essai", part(x.payants, x.lances)]),
       "en part des achats lancés ; vert le meilleur, rouge le pire, gris : trop peu pour juger"),
-    parcoursCadeau((s.cadeau ?? []).find((x) => x.v === choix.versions)),
+    gestesPage(rangs("page")),
+    CHEMINS.map(([id, titre]) => chemin(id, titre, rangs(id))),
     quatre.length ? tableColoree("Les 4 paywalls de la 2.2.10", ["Paywall", ...colonnes.slice(1)], quatre.map((x) => ligne(x, NOMS4[x.cle])), "installs de la 2.2.10 qui ont vu un des deux designs ; accès gratuit = freemium") : null,
     designs.length ? tableColoree("Par design de paywall", ["Design", ...colonnes.slice(1)], designs.map(([x, n]) => ligne(x, n))) : null,
     tableColoree("Accès gratuit ou hard paywall", colonnes, variantes.map((x) => ligne(x, nom("paywall", x.cle))), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),

@@ -4,7 +4,7 @@
 import { brefVideos } from "./en_bref.js";
 import { enBref, categories } from "../composants.js";
 import { avecGraphes, choisirMode } from "./data/tableau.js";
-import { barres, bloc, chiffre, couleurTon, courbe, enTetePanneau, h, logoPlateforme, miniature, pastille, rangee, rendu, segmente, sparkline, vide } from "../composants.js";
+import { barres, bloc, chiffre, couleurTon, courbe, enTetePanneau, h, logoPlateforme, miniature, pastille, rangee, rendu, segmente, sobre, sparkline, vide } from "../composants.js";
 import * as F from "../format.js";
 import { tableau_comptes } from "./data/comptes_bio.js";
 import { bouton, caseVideo, choixBusiness, menuContextuel, popover, remplacer } from "./videos/commun.js";
@@ -301,7 +301,8 @@ const ecran = {
   async rendre(racine, ctx) {
     if (!ctx.rafraichi) Object.assign(etat, { tri: "recentes", vue: "grille", plateforme: null, compte: null });
     // la vidéo choisie dans la palette, sans filtre qui la cacherait
-    if (ctx.choix?.genre === "video") Object.assign(etat, { choisie: ctx.choix.id, plateforme: null, compte: null });
+    const vientDeChoix = ctx.choix?.genre === "video";
+    if (vientDeChoix) Object.assign(etat, { choisie: ctx.choix.id, plateforme: null, compte: null });
     dernier = { racine, ctx: { ...ctx, choix: null } };
     const d = await ctx.appeler("videos", { business: ctx.business, tri: etat.tri, plateforme: etat.plateforme, compte: etat.compte, choisie: etat.choisie });
     Object.assign(etat, { plateforme: d.plateforme, compte: d.compte });
@@ -313,6 +314,8 @@ const ecran = {
     const liste = rangee([2, 1], [panneauVideos(d), detail(d, ctx)], { meneur: 1 });
     const choix = categories("videos", [["Nos comptes", [comptes]], ["Liens de bio", bio.length ? [liens] : []], ["Nos vidéos", [liste]]]);
     remplacer(racine, enBref(brefVideos(d)), choix, comptes, liens, liste);
+    // ouverte depuis l'accueil ou la palette : on descend jusqu'à la vidéo et son détail
+    if (vientDeChoix) requestAnimationFrame(() => liste.scrollIntoView({ block: "start", behavior: sobre() ? "auto" : "smooth" }));
   },
 };
 

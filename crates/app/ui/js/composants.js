@@ -463,7 +463,7 @@ export function courbe({ series, etiquettes = [], format = F.compact, hauteur })
 }
 
 /** textes : une étiquette écrite au-dessus de chaque barre (la valeur), pour tout lire sans survol. */
-export function barres(valeurs, { fantome = [], courante, axe = [], aide, hauteur, textes = [] } = {}) {
+export function barres(valeurs, { fantome = [], courante, axe = [], aide, hauteur, textes = [], textesFantome = [] } = {}) {
   const n = valeurs.length;
   const max = Math.max(0, ...valeurs.filter((v) => v != null), ...fantome.filter((v) => v != null)) || 1;
   const anime = !rendu.calme && !sobre();
@@ -475,6 +475,7 @@ export function barres(valeurs, { fantome = [], courante, axe = [], aide, hauteu
       fantome[i] != null && h("i", { class: "fantome", style: { height: (fantome[i] / max) * 100 + "%" } }),
       valeur,
       textes[i] && h("span", { class: "etiquette-barre", style: { bottom: ((v ?? 0) / max) * 100 + "%" } }, textes[i]),
+      !textes[i] && textesFantome[i] && h("span", { class: "etiquette-barre fantome", style: { bottom: ((fantome[i] ?? 0) / max) * 100 + "%" } }, textesFantome[i]),
     );
     if (anime) {
       valeur.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], {

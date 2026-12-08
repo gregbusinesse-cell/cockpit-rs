@@ -79,7 +79,7 @@ function semaine(s) {
       { class: "mini-chiffres semaine-chiffres" },
       s.chiffres.map((c) => h("div", { class: "mini-chiffre" }, surtitre(c.libelle), h("span", { class: "valeur" }, chiffre(c.valeur, { format: () => c.texte, cle: "accueil.semaine." + c.libelle })), h("span", { class: "mini-aide" }, c.aide))),
     ),
-    h("div", { class: "pousse" }, barres(b.valeurs, { fantome: b.avant, courante: b.courante, axe: b.axe, textes: s.textes, hauteur: "var(--t-barres-semaine)" })),
+    h("div", { class: "pousse" }, barres(b.valeurs, { fantome: b.avant, courante: b.courante, axe: b.axe, textes: s.textes, textesFantome: s.textesAvant, hauteur: "var(--t-barres-semaine)" })),
     tableJours(s.jours, s.chiffres.length > 1),
   );
 }

@@ -137,6 +137,8 @@ struct Semaine {
     barres: Barres,
     /// Le revenu de chaque jour écrit au-dessus de sa barre (vide pour un jour à venir).
     textes: Vec<String>,
+    /// Pour un jour à venir : le revenu du même jour la semaine d'avant, écrit en gris sur sa barre fantôme.
+    textes_avant: Vec<String>,
     /// Le tableau jour par jour : tout est écrit, rien au survol.
     jours: Vec<JourSemaine>,
 }
@@ -291,12 +293,30 @@ pub async fn accueil(etat: State<'_, Etat>, business: Option<String>, periode: P
         semaine: semaine(&l, &aujourdhui).map_err(texte)?,
         score: score(&l, &aujourdhui).map_err(texte)?,
         actifs: actifs(&l, &f).map_err(texte)?,
-        fil: l.fil(Some(&f.du()), fil_au.as_ref(), 40).map_err(texte)?,
+        fil: titres_entiers(&l, l.fil(Some(&f.du()), fil_au.as_ref(), 40).map_err(texte)?),
         videos: videos(&l, &f).map_err(texte)?,
         reseau: reseau(&l).map_err(texte)?,
         plan: plan(l.plan().map_err(texte)?, erreur_notes, &l.maintenant),
         taches: taches(&l, business.is_none()).map_err(texte)?,
     })
+}
+
+/// Les événements vidéo écrits avant que le fil garde le titre entier : leur titre coupé à 60 signes est remplacé par
+/// le titre complet relu dans la table `video` (id `<source>:pub:<vidéo>` ou `<source>:palier:<vidéo>:<palier>`).
+fn titres_entiers(l: &Lectures, mut fil: Vec<Evenement>) -> Vec<Evenement> {
+    use noyau::sources::tiktok::titre_long;
+    for e in fil.iter_mut().filter(|e| e.texte.contains('…')) {
+        let video = e.id.split_once(":pub:").map(|(_, v)| v.to_string())
+            .or_else(|| e.id.split_once(":palier:").and_then(|(_, r)| r.rsplit_once(':')).map(|(v, _)| v.to_string()));
+        let Some(video) = video else { continue };
+        let Ok(lignes) = l.db.query("select legende, titre from video where id = ?", noyau::p![video]) else { continue };
+        let Some(v) = lignes.first() else { continue };
+        let (legende, titre) = (v.texte("legende"), v.texte("titre"));
+        if let (Some(court), Some(long)) = (titre_long(legende.as_deref(), titre.as_deref(), 60), titre_long(legende.as_deref(), titre.as_deref(), 200)) {
+            e.texte = e.texte.replace(&court, &long);
+        }
+    }
+    fil
 }
 
 /// Le revenu brut de la période en euros ; la courbe le cumule jour par jour, sur 30 jours pour aujourd'hui.
@@ -462,6 +482,7 @@ fn semaine(l: &Lectures, aujourdhui: &str) -> noyau::Res<Semaine> {
         }
     }).collect();
     let textes = a.iter().enumerate().map(|(i, v)| if i > courante { String::new() } else { euros(*v) }).collect();
+    let textes_avant = b.iter().enumerate().map(|(i, v)| if i > courante && v.is_some() { format!("{} sem. d'avant", euros(*v)) } else { String::new() }).collect();
     Ok(Semaine {
         chiffres: [
             MiniChiffre { libelle: "Revenu brut depuis lundi", valeur: revenu_lundi, texte: euros(revenu_lundi),
@@ -481,6 +502,7 @@ fn semaine(l: &Lectures, aujourdhui: &str) -> noyau::Res<Semaine> {
             aides: Vec::new(),
         },
         textes,
+        textes_avant,
         jours: lignes,
     })
 }

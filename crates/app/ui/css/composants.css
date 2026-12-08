@@ -305,6 +305,7 @@ img { display: block; }
 .barres .axe-x { display: flex; justify-content: space-between; font: var(--f-axe); color: var(--tertiaire); }
 /* la valeur écrite au-dessus de la barre ; les colonnes s'alignent alors sur leur étiquette du bas */
 .barres .etiquette-barre { position: absolute; left: 0; right: 0; margin-bottom: var(--e-s); text-align: center; font: var(--f-mini-gras); color: var(--texte); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barres .etiquette-barre.fantome { font: var(--f-mini); color: var(--tertiaire); white-space: normal; }
 .barres:has(.etiquette-barre) .colonnes { padding-top: var(--e-xxl); }
 .barres:has(.etiquette-barre) .axe-x { gap: var(--ecart, var(--e-s)); }
 .barres:has(.etiquette-barre) .axe-x span { flex: 1; text-align: center; font: var(--f-petit); color: var(--secondaire); }

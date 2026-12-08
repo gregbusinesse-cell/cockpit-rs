@@ -178,8 +178,14 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
     let pannes: Vec<&str> = sources.iter()
         .filter(|s| passages.get(s.id()).is_some_and(|p| p.etat == EtatPassage::Erreur)).map(|s| s.nom()).collect();
     let ok = sources.iter().filter(|s| passages.get(s.id()).is_some_and(|p| p.etat == EtatPassage::Ok)).count();
-    let mut sous_titre = format!("{} sources, {}", sources.len(),
-                                 if pannes.is_empty() { "aucune en panne".to_string() } else { format!("{} en panne", pannes.len()) });
+    let configurees = sources.iter().filter(|s| passages.get(s.id()).is_some_and(|p| p.etat != EtatPassage::NonConfigure)).count();
+    let mut sous_titre = format!("{} sources",
+        match (configurees, pannes.is_empty()) {
+            (c, true) if c == sources.len() => "toutes configurées".into(),
+            (c, true) => format!("{} configurées sur {}", c, sources.len()),
+            _ => format!("{} en panne", pannes.len()),
+        }
+    );
     if let Some(fin) = passages.values().map(|p| p.fin).max() {
         sous_titre += &format!(", dernier passage {}", F::il_ya(&fin, &maintenant));
     }

@@ -67,6 +67,18 @@ Le contexte :
 
 La liste exacte et leurs options sont en tête de `js/composants.js`. Les plus courants : `h(tag, attrs, ...enfants)`, `remplacer(el, ...enfants)` (le `replaceChildren` natif écrirait les tableaux et les `false` en texte), `panneau`, `rangee`, `segmente`, `pilule`, `kpi` et `grilleKpi`, `chiffre`, `sparkline`, `courbe`, `barres`, `avatar`, `miniature`, `ligneFil`, `caseRonde`, `pastille`, `point`, `vide`.
 
+## Écran Santé
+
+Affiche l'état de 15 sources (PostHog, RevenueCat, Argent, Supabase, App Store Connect, Play Console, TikTok, Instagram, YouTube, Facebook, Contenu, Firebase, Classements, Notes, Veille). Les onglets :
+
+- **Alertes** : les alertes actives des sources en panne (avec cause + conseil pour chacune). Case « Réglé » les éteint temporairement. Seuils réglables.
+- **Sources** : tableau de chaque source (cadence, dernier passage, lignes, erreur si panne).
+- **IA et coût** : requêtes IA par fournisseur, 429, erreurs, latence, et coût des 14 derniers jours.
+- **Journal** : historique des 30 derniers passages, filtrables par source.
+- **Historique** : relevés de contrôle (base de données, stockage, connexions, plafonds IA) et alertes terminées.
+
+Une source compte comme « marche » si elle a au moins un passage réussi depuis sa dernière tentative. Les sources non configurées (pas de clé, pas de session) sont listées mais grises.
+
 ## Raccourcis
 
 ⌘ sur Mac, Ctrl ailleurs : 1 à 7 pour les écrans, K pour la palette, R pour tout relancer (F5 aussi), `,` pour les réglages. Ctrl+R et F5 ne rechargent jamais la page.

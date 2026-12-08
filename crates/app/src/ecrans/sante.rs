@@ -255,7 +255,7 @@ fn conseil(id: &str) -> Option<&'static str> {
         "instagram" => "Aucun cookie de session Instagram dans cette app (une connexion dans Chrome, ou un compte suivi, ne compte pas). Réglages, Sessions, Instagram, Se connecter, puis Relancer.",
         "facebook" => "Aucune Page Facebook suivie : facultatif, à ajouter dans Vidéos.",
         "youtube" => "Aucune chaîne YouTube suivie : facultatif, à ajouter dans Vidéos.",
-        "veille" => "Aucun mot-clé : facultatif, à ajouter dans l'écran Veille.",
+        "veille" => "Aucun mot-clé et plus d'écran Veille : rien à faire.",
         "contenu" => "Aucun dossier de fiches : facultatif, dans Réglages.",
         "notes" => "Réservé au Mac : rien à faire sous Windows.",
         "posthog" => "Clés PostHog à vérifier dans Réglages, Clés. Les versions récentes de l'app n'y envoient presque plus rien : Supabase a pris le relais.",

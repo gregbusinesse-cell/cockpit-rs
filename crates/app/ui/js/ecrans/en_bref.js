@@ -14,15 +14,6 @@ export function brefSav(d) {
   ];
 }
 
-export function brefVeille(d) {
-  const videos = d?.videos ?? [];
-  return [
-    ["Vidéos affichées", nb(videos.length), "des autres comptes"],
-    ["Cartons", nb(videos.filter((v) => v.outlier).length), "des vidéos qui marchent bien plus que d'habitude"],
-    ["Mots-clés suivis", nb((d?.mots ?? []).filter((m) => m.actif).length), "ceux qui sont actifs"],
-  ];
-}
-
 export function brefVideos(d) {
   const comptes = d?.comptes ?? [];
   return [

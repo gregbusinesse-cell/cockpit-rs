@@ -1,12 +1,12 @@
 // node --test crates/app/ui/js/ecrans/en_bref.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { brefSav, brefVeille, brefVideos, brefApps } from "./en_bref.js";
+import { brefSav, brefVideos, brefApps } from "./en_bref.js";
 
 const valeurs = (b) => b.map((x) => x[1]);
 
 test("sans données : trois chiffres à zéro partout, jamais de bloc vide", () => {
-  for (const f of [brefSav, brefVeille, brefVideos, brefApps]) {
+  for (const f of [brefSav, brefVideos, brefApps]) {
     const b = f(undefined);
     assert.equal(b.length, 3);
     assert.deepEqual(valeurs(b), ["0", "0", "0"]);
@@ -18,14 +18,10 @@ test("SAV : conversations, retours non traités, tâches non faites", () => {
   assert.deepEqual(valeurs(brefSav(d)), ["2", "1", "2"]);
 });
 
-test("Veille, Vidéos et Apps", () => {
-  assert.deepEqual(valeurs(brefVeille({ videos: [{ outlier: true }, { outlier: false }], mots: [{ actif: true }, { actif: false }] })), ["2", "1", "1"]);
+test("Vidéos et Apps", () => {
   assert.deepEqual(valeurs(brefVideos({ comptes: [{ actif: true }, { actif: false }], videos: [1, 2, 3] })), ["2", "1", "3"]);
   const apps = { lignes: [{ aNous: true, rangs: [{ classee: true }] }, { aNous: false, rangs: [{ classee: false }] }] };
   assert.deepEqual(valeurs(brefApps(apps)), ["2", "1", "1"]);
-});
-
-test("Liens : clics, installs, payants", () => {
 });
 
 test("New data, Suivi et Santé : zéro écrit, jamais inventé", async () => {

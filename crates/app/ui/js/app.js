@@ -8,7 +8,7 @@
 // ctx :
 //   appeler(cmd, args)       une commande Rust ; l'erreur s'affiche en toast puis se relance
 //   lien(url), image(cle)    ouvrir une adresse ; l'url d'une image du cache (`icone:<appId>`, `avatar:<compte>`)
-//   fichier(chemin)          l'url d'un fichier du cache rendu par une commande (une vidéo de la Veille)
+//   fichier(chemin)          l'url d'un fichier du cache rendu par une commande (une vidéo)
 //   aller(ecran)             changer d'écran
 //   montrer(genre, id)       ouvrir l'écran qui montre une vidéo, une app ou une tâche, sur elle (comme la palette)
 //   business                 l'id du business choisi, null pour « Tous »
@@ -30,7 +30,6 @@ let ECRANS = [
   { id: "app", titre: "Accueil" },
   { id: "data", titre: "Data" },
   { id: "videos", titre: "Vidéos" },
-  { id: "veille", titre: "Veille" },
   { id: "sante", titre: "Santé" },
   { id: "aTraiter", titre: "SAV" },
   { id: "apps", titre: "Apps de potes" },
@@ -40,8 +39,8 @@ let ECRANS = [
 // un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
 const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
 let invite = false;
-let NAVIGATION = 7;
-let GAUCHE = 5;
+let NAVIGATION = 6;
+let GAUCHE = 4;
 const HORLOGE = 30_000;
 
 const etat = { ecran: "app", business: null, fenetre: null, version: -1, choix: null };

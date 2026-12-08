@@ -4,7 +4,7 @@
 //   ecouter(nom, fn) -> Promise<arrêt>  un événement Tauri ("cockpit", "ecran"), fn reçoit le payload
 //   lien(url)                          ouvre une adresse http(s) dans le navigateur, par la commande `lien`
 //   image(dossier, cle) -> url          une image du cache local (clé `icone:123`, `avatar:tiktok:x`) servie par asset:
-//   fichier(chemin) -> url              un fichier du cache local servi par asset: (une vidéo de la Veille)
+//   fichier(chemin) -> url              un fichier du cache local servi par asset: (une vidéo)
 //   toast(texte)                       un message d'erreur discret, en bas à droite
 //   fenetre()                          la fenêtre courante (réduire, agrandir, fermer, glisser)
 

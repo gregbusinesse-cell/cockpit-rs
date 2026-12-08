@@ -168,7 +168,6 @@ const ICONES = {
   app: ["path d=M3,11l9-7,9,7v9a1,1,0,0,1-1,1h-5v-6h-6v6H4a1,1,0,0,1-1-1Z"],
   data: ["path d=M5,20V11M12,20V5M19,20v-6"],
   videos: ["rect x=3 y=5 width=18 height=14 rx=3", "path d=M10,9l5,3-5,3Z"],
-  veille: ["path d=M2,12s3.5-7,10-7,10,7,10,7-3.5,7-10,7S2,12,2,12Z", "circle cx=12 cy=12 r=3"],
   sante: ["path d=M3,12h4l3-8,4,16,3-8h4"],
   aTraiter: ["path d=M3,13h5l2,3h4l2-3h5", "path d=M5,5h14l2,8v6H3v-6Z"],
   apps: ["rect x=4 y=4 width=7 height=7 rx=2", "rect x=13 y=4 width=7 height=7 rx=2", "rect x=4 y=13 width=7 height=7 rx=2", "rect x=13 y=13 width=7 height=7 rx=2"],

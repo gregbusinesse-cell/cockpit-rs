@@ -75,6 +75,11 @@ Le catalogue des métriques est fermé : une métrique nouvelle s'ajoute ici et 
 | `revenu_28j` | `REVENU_28J` | -1 | $ | RevenueCat | revenu encaissé des 28 derniers jours |
 | `revenu` | `REVENU` | -1 | $ | RevenueCat | revenu brut encaissé du jour UTC, aujourd'hui compris et encore partiel |
 | `nouveaux_clients` | `NOUVEAUX_CLIENTS` | -1 | clients | RevenueCat | clients vus pour la première fois par RevenueCat ce jour-là, aujourd'hui compris ; par store selon `first_platform`, les clients de plateforme inconnue ne comptent qu'au total |
+| `revenu_adapty` | `REVENU_ADAPTY` | -1 | $ | Adapty | revenu USD encaissé du jour dans Adapty (store_events, provider=adapty, environment=production) |
+| `revenu_net_adapty` | `REVENU_NET_ADAPTY` | -1 | € | Adapty | revenu_adapty × 0,72 (net après commission du store et TVA) |
+| `abonnes_adapty` | `ABONNES_ADAPTY` | -1 | abonnés | Adapty | delta du jour des abonnés payants (INITIAL_PURCHASE non-TRIAL + RENEWAL - EXPIRATION pour abonnements) ; cumul sur la journée |
+| `essais_actifs_adapty` | `ESSAIS_ACTIFS_ADAPTY` | -1 | essais | Adapty | delta du jour des essais actifs (INITIAL_PURCHASE TRIAL - EXPIRATION pour essais) ; cumul sur la journée |
+| `achats_adapty` | `ACHATS_ADAPTY` | -1 | achats | Adapty | nombre d'INITIAL_PURCHASE payantes (price_usd > 0) du jour |
 | `telechargements` | `TELECHARGEMENTS` | -1 | téléchargements | App Store Connect, Play Console | premiers téléchargements comptés par le store, que l'app ait été ouverte ou non : `telechargements.app_store` (rapport de ventes Apple), `telechargements.play_store` (rapport groupé Play) ; le total, nu, est la somme des deux ; un à trois jours de retard |
 | `vues_tiktok` | `VUES_TIKTOK` | -1 | vues | TikTok | vues gagnées dans la journée, toutes vidéos des comptes du business |
 | `vues_tiktok_j7` | `VUES_TIKTOK_J7` | -1 | vues | TikTok | idem, J-7 jusqu'à la même heure, quand les relevés existent |

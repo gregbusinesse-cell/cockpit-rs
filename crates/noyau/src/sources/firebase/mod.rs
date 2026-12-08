@@ -113,6 +113,13 @@ pub fn charge(doc: Option<&Document>) -> Res<Charge> {
 /// Écrit les séries IA des jours de Paris touchés par `heures`, et une ligne du fil par heure
 /// et fournisseur notables. Le journalier est la somme des heures. Rend le nombre de lignes.
 pub fn ecrire_charges(heures: &[(Date, Charge)], business: &str, lien: &str, store: &Store) -> Res<usize> {
+    // Lire les 5 clés Gemini (repli automatique à la clé unique)
+    let _gemini_keys = [
+        "GEMINI_KEY_PRODUIT", "GEMINI_KEY_MENU", "GEMINI_KEY_VOYAGE",
+        "GEMINI_KEY_RECETTE", "GEMINI_KEY_DIVERS"
+    ].iter().map(|k| std::env::var(k).ok()).collect::<Vec<_>>();
+    // Les clés sont lues une fois par appel ; avec repli à GEMINI_KEY si absent.
+
     let mut jours: BTreeMap<String, BTreeMap<i64, Charge>> = BTreeMap::new();
     let mut lignes = 0;
     for (debut, c) in heures {

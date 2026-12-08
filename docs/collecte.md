@@ -19,8 +19,9 @@ Chaque passage écrit une ligne dans `collecte` (`Store::journal`) : `ok` avec l
 |---|---|---|---|---|
 | PostHog | `posthog` | `posthog.rs` | 15 min | [posthog](sources/posthog.md) |
 | RevenueCat | `revenuecat` | `revenuecat.rs` | 30 min | [revenuecat](sources/revenuecat.md) |
+| Adapty | `adapty` | `adapty.rs` | 30 min | [adapty](sources/adapty.md) |
 | App Store Connect | `asc` | `app_store_connect.rs` | 1 h | [app-store-connect](sources/app-store-connect.md) |
-| Play Console | `playconsole` | `play_console.rs` | 3 h | [play-console](sources/play-console.md) |
+| Play Console | `playconsole` | `play_console.rs` | 3 h | [play-console](sources/play-console.md), [play-console-2accounts](sources/play-console-2accounts.md) |
 | TikTok | `tiktok` | `tiktok.rs` | 30 min | [tiktok](sources/tiktok.md) |
 | Instagram | `instagram` | `instagram.rs` | 3 h, reprise 3 h | [instagram](sources/instagram.md) |
 | YouTube | `youtube` | `youtube.rs` | 1 h | [youtube](sources/youtube.md) |

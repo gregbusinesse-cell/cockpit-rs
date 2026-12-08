@@ -36,6 +36,12 @@ pub const NOUVEAUX_CLIENTS: &str = "nouveaux_clients";
 pub const MRR_EUR: &str = "mrr_eur";
 pub const REVENU_EUR: &str = "revenu_eur";
 pub const REVENU_28J_EUR: &str = "revenu_28j_eur";
+// Adapty (coexiste avec RevenueCat)
+pub const REVENU_ADAPTY: &str = "revenu_adapty";
+pub const REVENU_NET_ADAPTY: &str = "revenu_net_adapty";
+pub const ABONNES_ADAPTY: &str = "abonnes_adapty";
+pub const ESSAIS_ACTIFS_ADAPTY: &str = "essais_actifs_adapty";
+pub const ACHATS_ADAPTY: &str = "achats_adapty";
 // App Store Connect et Play Console
 pub const TELECHARGEMENTS: &str = "telechargements";
 // Firebase

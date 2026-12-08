@@ -29,7 +29,7 @@ impl Source for PlayConsole {
     async fn collecte(&self, ctx: &Contexte) -> Res<usize> {
         let rempli = |v: &Option<String>| v.as_deref().is_some_and(|s| !s.is_empty());
         let suivis: Vec<&Business> =
-            ctx.businesses.iter().filter(|b| rempli(&b.config.play_bucket) && rempli(&b.config.play_package)).collect();
+            ctx.businesses.iter().filter(|b| (rempli(&b.config.play_bucket) || rempli(&b.config.play_bucket_nouveau)) && rempli(&b.config.play_package)).collect();
         if suivis.is_empty() {
             return Err(Erreur::NonConfigure("aucun business n'a de bucket Play".into()));
         }
@@ -45,9 +45,74 @@ impl Source for PlayConsole {
 }
 
 async fn collecte(b: &Business, ctx: &Contexte) -> Res<usize> {
-    let bucket = bucket(b.config.play_bucket.as_deref().unwrap_or_default());
     let paquet = b.config.play_package.as_deref().unwrap_or_default();
-    let compte = compte(&dossier_cles()?.join(format!("{}-play-publisher.json", b.id)))?;
+    let dossier = dossier_cles()?;
+    let mut lus_ancien: HashMap<String, f64> = HashMap::new();
+    let mut lus_nouveau: HashMap<String, f64> = HashMap::new();
+
+    // Ancien compte
+    if let Some(ref bu) = b.config.play_bucket {
+        if !bu.is_empty() {
+            let chemin = dossier.join(format!("{}-play-publisher.json", b.id));
+            if chemin.exists() {
+                lus_ancien = lire_compte(bu, paquet, &chemin, ctx).await?;
+            }
+        }
+    }
+
+    // Nouveau compte (si configuré et clé existe)
+    if let Some(ref bu) = b.config.play_bucket_nouveau {
+        if !bu.is_empty() {
+            let chemin = dossier.join(format!("{}-play-publisher-nouveau.json", b.id));
+            let chemin_cle = if chemin.exists() {
+                chemin
+            } else {
+                // Repli à la clé ancien
+                dossier.join(format!("{}-play-publisher.json", b.id))
+            };
+            if chemin_cle.exists() {
+                lus_nouveau = lire_compte(bu, paquet, &chemin_cle, ctx).await?;
+            }
+        }
+    }
+
+    if lus_ancien.is_empty() && lus_nouveau.is_empty() {
+        return Err(Erreur::NonConfigure("aucun compte Play n'a pu être collecté".into()));
+    }
+
+    // Écrire les deux comptes séparément et le total
+    ctx.store.lot(|| {
+        let mut lignes = 0;
+
+        // Compte ancien
+        for (jour, n) in &lus_ancien {
+            ctx.store.serie(&b.id, "telechargements.play_store_ancien", jour, -1, *n)?;
+            lignes += 1;
+        }
+
+        // Compte nouveau
+        for (jour, n) in &lus_nouveau {
+            ctx.store.serie(&b.id, "telechargements.play_store_nouveau", jour, -1, *n)?;
+            lignes += 1;
+        }
+
+        // Total Play (somme des deux comptes)
+        let mut lus_total = lus_ancien.clone();
+        for (jour, n) in &lus_nouveau {
+            *lus_total.entry(jour.clone()).or_insert(0.0) += n;
+        }
+        for (jour, n) in &lus_total {
+            Boutique::PlayStore.telechargements(&ctx.store, &b.id, jour, *n)?;
+            lignes += 1;
+        }
+
+        Ok(lignes)
+    })
+}
+
+async fn lire_compte(bucket_config: &str, paquet: &str, chemin_cle: &Path, ctx: &Contexte) -> Res<HashMap<String, f64>> {
+    let bucket = bucket(bucket_config);
+    let compte = compte(chemin_cle)?;
     let jeton = jeton(&compte, &ctx.http, &jour::maintenant()).await?;
     let prefixe = format!("stats/installs/installs_{paquet}_");
     // `/` reste tel quel dans la requête, comme l'écrit URLComponents
@@ -63,12 +128,7 @@ async fn collecte(b: &Business, ctx: &Contexte) -> Res<usize> {
         let r = Requete::get(format!("{STOCKAGE}/{bucket}/o/{}?alt=media", alphanumerique(&nom))).jeton(&jeton);
         lus.extend(installs(&ctx.http.donnees(&r).await?)?);
     }
-    ctx.store.lot(|| {
-        for (jour, n) in &lus {
-            Boutique::PlayStore.telechargements(&ctx.store, &b.id, jour, *n)?;
-        }
-        Ok(lus.len())
-    })
+    Ok(lus)
 }
 
 /// Un nom d'objet dans un chemin d'URL : lettres et chiffres gardés, le reste en `%XX`.

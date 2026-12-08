@@ -95,6 +95,18 @@ input, textarea, [contenteditable] { user-select: text; }
   color: var(--ambre);
   background: color-mix(in srgb, var(--ambre) 14%, transparent);
 }
+/* une alerte de santé en cours : l'onglet Santé porte une pastille qui attire l'œil */
+.attention {
+  margin-left: var(--e-s);
+  padding: var(--e-compteur);
+  border-radius: var(--r-capsule);
+  font: var(--f-mini-gras);
+  color: var(--fond);
+  background: var(--danger);
+  animation: attention-pulse 1.6s ease-in-out infinite;
+}
+@keyframes attention-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .attention { animation: none; } }
 .item-nav.actif .compteur { color: var(--fond); background: var(--noir-compteur); }
 
 /* sources */

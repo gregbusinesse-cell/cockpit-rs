@@ -28,6 +28,8 @@ pub struct EtatFenetre {
     businesses: Vec<BusinessFenetre>,
     sources: Vec<SourceFenetre>,
     a_traiter: usize,
+    /// Les alertes de santé en cours (Supabase) : la pastille « Attention » de l'onglet Santé.
+    alertes: usize,
     /// Le dossier des images du cache : l'interface y lit `<clé>` avec `:` et `/` changés en `_`.
     miniatures: String,
     invite: Option<Invite>,
@@ -90,6 +92,8 @@ pub async fn etat(etat: State<'_, Etat>) -> Rep<EtatFenetre> {
         businesses,
         sources,
         a_traiter: crate::ecrans::resume_tray(&etat.store).a_traiter,
+        alertes: etat.store.reglage(noyau::alertes::REGLAGE_ETAT).map_err(texte)?
+            .and_then(|s| serde_json::from_str::<noyau::alertes::Etat>(&s).ok()).map_or(0, |e| e.alertes.len()),
         miniatures: noyau::collecte::miniatures::dossier().to_string_lossy().into_owned(),
         invite: if etat.invite {
             let lu = |cle: &str| etat.store.reglage(cle).map_err(texte);

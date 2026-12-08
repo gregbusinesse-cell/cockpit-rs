@@ -303,6 +303,20 @@ img { display: block; }
 .barres .apres .valeur { visibility: hidden; }
 .barres .colonne:hover .valeur { background: var(--texte); }
 .barres .axe-x { display: flex; justify-content: space-between; font: var(--f-axe); color: var(--tertiaire); }
+/* la valeur écrite au-dessus de la barre ; les colonnes s'alignent alors sur leur étiquette du bas */
+.barres .etiquette-barre { position: absolute; left: 0; right: 0; margin-bottom: var(--e-s); text-align: center; font: var(--f-mini-gras); color: var(--texte); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barres:has(.etiquette-barre) .colonnes { padding-top: var(--e-xxl); }
+.barres:has(.etiquette-barre) .axe-x { gap: var(--ecart, var(--e-s)); }
+.barres:has(.etiquette-barre) .axe-x span { flex: 1; text-align: center; font: var(--f-petit); color: var(--secondaire); }
+.mini-aide { font: var(--f-petit); color: var(--tertiaire); max-width: var(--t-mini-aide); }
+.semaine-chiffres { flex-wrap: wrap; row-gap: var(--e-l); }
+.table-semaine { display: flex; flex-direction: column; margin-top: var(--e-l); font: var(--f-petit); color: var(--texte); }
+.table-semaine .rang { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: var(--e-m); padding: var(--e-s) var(--e-m); border-radius: var(--r-bloc); }
+.table-semaine.courte .rang { grid-template-columns: 2fr repeat(2, 1fr); }
+.table-semaine .rang > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.table-semaine .rang.tete { font: var(--f-mini-gras); color: var(--secondaire); }
+.table-semaine .rang.courant { background: var(--blanc-actif); font-weight: 600; }
+.table-semaine .rang.a-venir { color: var(--tertiaire); }
 
 .legende { display: flex; flex-wrap: wrap; gap: var(--e-m) var(--e-xxl); font: var(--f-petit); color: var(--secondaire); }
 .legende span { display: inline-flex; align-items: center; gap: var(--e-m); }
@@ -363,6 +377,8 @@ img { display: block; }
 .ligne-fil.jour .heure { min-width: var(--t-heure-jour); }
 .ligne-fil .pastille { min-width: var(--t-tag); font: var(--f-tag); }
 .ligne-fil .texte { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ligne-fil.entier .texte { white-space: normal; text-align: left; }
+.fil-aide { font: var(--f-petit); color: var(--tertiaire); padding: 0 var(--e-m) var(--e-s); }
 .fleche { font: var(--f-fleche); color: var(--tertiaire); }
 
 /* table des vidéos */
@@ -1260,7 +1276,7 @@ html:has(.page-barre), .page-barre { margin: 0; overflow: hidden; }
 .rail-restantes { display: flex; flex-direction: column; align-items: center; gap: var(--e-xs); color: var(--secondaire); }
 .rail-restantes span { font: var(--f-label); font-variant-numeric: tabular-nums; color: var(--texte); }
 .panneau-taches { --rayon: var(--r-panneau); flex: none; display: flex; flex-direction: column; gap: var(--e-m); padding: var(--e-xxl) var(--e-l); }
-.panneau-taches .tache .texte { font: var(--f-petit); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.panneau-taches .tache .texte { font: var(--f-petit); white-space: normal; }
 .fleche-tache { font: var(--f-fleche); color: var(--tertiaire); padding: var(--e-s); }
 .fleche-tache:hover { color: var(--texte); }
 .voir-taches { align-self: flex-start; padding: var(--e-s) var(--e-m); font: var(--f-petit); color: var(--secondaire); }
@@ -1271,7 +1287,19 @@ html:has(.page-barre), .page-barre { margin: 0; overflow: hidden; }
 .heros-valeur { display: flex; align-items: baseline; gap: var(--e-xxl); min-width: 0; }
 .heros-valeur .heros { white-space: nowrap; }
 .heros-valeur .pastille { font: var(--f-label); }
-.heros-detail { display: flex; align-items: center; gap: var(--e-m); font: var(--f-corps); color: var(--secondaire); }
+.heros-portee { font: var(--f-petit); color: var(--ambre); }
+.heros-haut { display: flex; align-items: flex-start; gap: var(--e-m); }
+.heros-gauche { display: flex; flex-direction: column; gap: var(--e-xs); min-width: 0; }
+.heros-delta-sens { font: var(--f-petit); color: var(--secondaire); }
+.heros-sens { font: var(--f-corps); color: var(--secondaire); }
+/* les chiffres de la période : chacun son libellé, sa valeur et sa phrase, tout visible */
+.heros-faits { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--t-fait), 1fr)); gap: var(--e-m); }
+.heros-fait { display: flex; flex-direction: column; gap: var(--e-xs); padding: var(--e-l) var(--e-xl); border-radius: var(--r-bloc); background: var(--blanc-bloc); }
+.heros-fait .libelle { font: var(--f-petit); color: var(--secondaire); }
+.heros-fait .valeur { font: var(--f-h2); color: var(--texte); font-variant-numeric: tabular-nums; }
+.heros-fait .aide { font: var(--f-petit); color: var(--tertiaire); }
+.heros-courbe-titre { font: var(--f-corps); color: var(--secondaire); margin-top: var(--e-s); }
+.heros-total { position: absolute; right: 0; transform: translate(0, calc(-100% - var(--e-m))); font: var(--f-corps-gras); color: var(--texte); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .heros-courbe {
   display: grid;
   grid-template-columns: var(--t-heros-axe) minmax(0, 1fr);
@@ -1669,6 +1697,7 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-alertes { display: flex; flex-direction: column; gap: var(--e-m); }
 .nd-alerte { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--e-xs) var(--e-xl); padding: var(--e-xl) var(--e-xxl); border-radius: var(--r-bloc); background: var(--blanc-bloc); border-left: 3px solid var(--ambre); font: var(--f-petit); color: var(--texte); }
 .nd-alerte.grave { border-left-color: var(--danger); }
+.nd-alerte.passee { border-left-color: var(--secondaire); opacity: .8; }
 .nd-alerte small { color: var(--secondaire); text-align: right; }
 .nd-alerte > span { grid-column: 1 / -1; color: var(--secondaire); overflow-wrap: anywhere; }
 .nd-conseil, .nd-alerte > span.nd-conseil { font: var(--f-mini); color: var(--texte); white-space: normal; }
@@ -1755,3 +1784,6 @@ button.etape:hover { background: var(--blanc-survol); }
 .barre-unique > *, .barre-unique .segmente, .barre-unique .nd-filtres .segmente { flex: none; flex-wrap: nowrap; max-width: none; }
 .barre-unique .nd-filtres, .barre-unique .nd-filtres-ligne { display: contents; }
 .barre-unique-fin { margin-left: auto; display: flex; align-items: center; gap: var(--e-m); padding-left: var(--e-m); }
+
+/* sous le titre « À traiter » : à quoi sert le panneau */
+.taches-aide { font: var(--f-petit); color: var(--tertiaire); padding-bottom: var(--e-s); }

@@ -56,7 +56,25 @@ pub struct Etat {
     pub alertes: Vec<Alerte>,
     /// Les contrôles passés, en une ligne chacun.
     pub reperes: Vec<String>,
+    /// Les alertes terminées d'elles-mêmes ou réglées, de la plus récente à la plus ancienne (30 jours, 100 au plus).
+    #[serde(default)]
+    pub historique: Vec<Passee>,
 }
+
+/// Une alerte qui a duré de `debut` à `fin` (ISO), pour voir après coup ce qui s'est passé.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Passee {
+    pub cle: String,
+    pub grave: bool,
+    pub titre: String,
+    pub message: String,
+    pub debut: Option<String>,
+    pub fin: String,
+}
+
+/// L'historique gardé : 30 jours, 100 alertes au plus.
+const HISTORIQUE_JOURS: i64 = 30;
+const HISTORIQUE_MAX: usize = 100;
 
 fn nouvelle(cle: &str, grave: bool, titre: String, message: String) -> Alerte {
     Alerte { cle: cle.into(), grave, titre, message, depuis: None, dernier: None }
@@ -161,6 +179,18 @@ pub fn evaluer(f: &Value, s: &Seuils) -> (Vec<Alerte>, Vec<String>) {
     (a, r)
 }
 
+/// L'historique d'après : les alertes d'avant absentes de `actuelles` y entrent, closes à `maintenant`.
+pub fn historique(avant: &Etat, actuelles: &[Alerte], maintenant: &str) -> Vec<Passee> {
+    let mut h: Vec<Passee> = avant.alertes.iter().filter(|a| !actuelles.iter().any(|x| x.cle == a.cle)).map(|a| Passee {
+        cle: a.cle.clone(), grave: a.grave, titre: a.titre.clone(), message: a.message.clone(),
+        debut: a.depuis.clone(), fin: maintenant.to_string(),
+    }).collect();
+    let limite = crate::jour::depuis_iso(maintenant).map(|m| crate::jour::iso(&(m - chrono::Duration::days(HISTORIQUE_JOURS))));
+    h.extend(avant.historique.iter().filter(|p| limite.as_ref().is_none_or(|l| p.fin >= *l)).cloned());
+    h.truncate(HISTORIQUE_MAX);
+    h
+}
+
 /// Reprend le début des alertes déjà connues, date les autres, et rend celles qui sont nouvelles.
 pub fn suivre(avant: &Etat, mut alertes: Vec<Alerte>, maintenant: &str) -> (Vec<Alerte>, Vec<Alerte>) {
     let mut nouvelles = Vec::new();
@@ -193,5 +223,19 @@ mod tests {
         assert_eq!(nouvelles.len(), 2);
         let (_, encore) = suivre(&Etat { alertes: suivies, ..Default::default() }, a, "2026-11-30T01:00:00Z");
         assert!(encore.is_empty());
+    }
+
+    #[test]
+    fn alerte_partie_va_dans_l_historique() {
+        let faits = json!({"cache_pct": 90.0});
+        let (a, _) = evaluer(&faits, &Seuils::default());
+        let (suivies, _) = suivre(&Etat::default(), a, "2026-12-08T10:00:00Z");
+        let avant = Etat { alertes: suivies, ..Default::default() };
+        assert!(historique(&avant, &avant.alertes, "2026-12-08T10:15:00Z").is_empty());
+        let h = historique(&avant, &[], "2026-12-08T11:00:00Z");
+        assert_eq!(h.len(), 1);
+        assert_eq!((h[0].cle.as_str(), h[0].debut.as_deref(), h[0].fin.as_str()), ("cache", Some("2026-12-08T10:00:00Z"), "2026-12-08T11:00:00Z"));
+        let vieux = Etat { historique: h, ..Default::default() };
+        assert!(historique(&vieux, &[], "2027-02-01T00:00:00Z").is_empty());
     }
 }

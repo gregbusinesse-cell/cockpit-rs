@@ -225,6 +225,14 @@ fn alertes_sures(brut: &str) -> Res<String> {
         };
         a.titre = nettoie(&a.titre);
     }
+    for a in &mut etat.historique {
+        a.message = if a.cle.starts_with("cron.") || a.cle.starts_with("fonction.") {
+            "Le détail est dans le Cockpit du propriétaire.".into()
+        } else {
+            nettoie(&a.message)
+        };
+        a.titre = nettoie(&a.titre);
+    }
     etat.reperes = etat.reperes.iter().map(|r| nettoie(r)).collect();
     Ok(serde_json::to_string(&etat)?)
 }

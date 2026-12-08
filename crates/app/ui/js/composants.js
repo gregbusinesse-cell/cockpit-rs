@@ -462,7 +462,8 @@ export function courbe({ series, etiquettes = [], format = F.compact, hauteur })
   );
 }
 
-export function barres(valeurs, { fantome = [], courante, axe = [], aide, hauteur } = {}) {
+/** textes : une étiquette écrite au-dessus de chaque barre (la valeur), pour tout lire sans survol. */
+export function barres(valeurs, { fantome = [], courante, axe = [], aide, hauteur, textes = [] } = {}) {
   const n = valeurs.length;
   const max = Math.max(0, ...valeurs.filter((v) => v != null), ...fantome.filter((v) => v != null)) || 1;
   const anime = !rendu.calme && !sobre();
@@ -473,6 +474,7 @@ export function barres(valeurs, { fantome = [], courante, axe = [], aide, hauteu
       { class: ["colonne", i === courante && "courante", courante != null && i > courante && "apres"].filter(Boolean).join(" "), title: aide?.(i) },
       fantome[i] != null && h("i", { class: "fantome", style: { height: (fantome[i] / max) * 100 + "%" } }),
       valeur,
+      textes[i] && h("span", { class: "etiquette-barre", style: { bottom: ((v ?? 0) / max) * 100 + "%" } }, textes[i]),
     );
     if (anime) {
       valeur.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], {
@@ -544,14 +546,19 @@ export function miniature(cles, { plateforme, largeur, hauteur, rayon } = {}) {
 const TAGS = { ESSAI: "var(--succes)", ACHAT: "var(--succes)", RANG: "var(--succes)", IA: "var(--ambre)", VEILLE: "var(--ambre)" };
 
 /** Une ligne du fil : heure, tag, texte, et la flèche si l'événement a un lien. */
-export function ligneFil(ev, { jour = false } = {}) {
+/** Une ligne du fil. etiquette : le nom du type en clair ; quandClic : ce que fait un clic sur la ligne (le lien ↗
+ *  s'ouvre alors par sa propre flèche) ; entier : le texte va à la ligne au lieu d'être coupé. */
+export function ligneFil(ev, { jour = false, etiquette, quandClic, entier = false } = {}) {
+  const ouvrir = ev.lien && ((e) => { e.stopPropagation(); lien(ev.lien); });
   return h(
-    ev.lien ? "button" : "div",
-    { class: ["ligne-fil", jour && "jour", ev.lien && "lien"].filter(Boolean).join(" "), onclick: ev.lien && (() => lien(ev.lien)) },
+    quandClic || ev.lien ? "button" : "div",
+    { class: ["ligne-fil", jour && "jour", (quandClic || ev.lien) && "lien", entier && "entier"].filter(Boolean).join(" "), onclick: quandClic ?? ouvrir },
     h("span", { class: "heure" }, jour ? F.jourHeure(ev.at) : F.heure(ev.at)),
-    pastille(ev.type === "VIDEO" ? "VIDÉO" : ev.type, { couleur: TAGS[ev.type] ?? "var(--secondaire)" }),
+    pastille(etiquette ?? (ev.type === "VIDEO" ? "VIDÉO" : ev.type), { couleur: TAGS[ev.type] ?? "var(--secondaire)" }),
     h("span", { class: "texte" }, ev.texte),
-    ev.lien && h("span", { class: "fleche" }, "↗"),
+    ev.lien && (quandClic
+      ? h("span", { class: "fleche", role: "button", title: "Ouvrir sur le site", onclick: ouvrir }, "↗")
+      : h("span", { class: "fleche" }, "↗")),
   );
 }
 

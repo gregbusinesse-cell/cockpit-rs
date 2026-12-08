@@ -119,22 +119,18 @@ fn stores(l: &Lectures, boutique: Option<Boutique>, pays: Option<&str>, f: &Fene
     Some((somme(m::VENTES_BRUT)?, somme(m::VENTES_NET)?))
 }
 
-/// La ligne sous le revenu de l'accueil, pour la boutique ou le pays affiché ; None quand on ne sait pas la dire.
-/// Aujourd'hui et par pays, le revenu affiché vient des stores : le net en est une estimation, sur la même base.
-pub(crate) fn resume(l: &Lectures, f: &Fenetre) -> Option<String> {
+/// Le net de la période pour l'accueil : ce qui nous reste après TVA et commission des stores. Aujourd'hui et par
+/// pays, estimé (vrai) avec la part nette des 30 derniers jours ; sinon, celui de RevenueCat.
+pub(crate) fn net(l: &Lectures, f: &Fenetre) -> Option<(f64, bool)> {
     let a = lu(l)?;
     if f.jour() || l.pays.is_some() {
         let brut = stores(l, l.boutique, l.pays.as_deref(), f)?.1;
-        let part = part_nette(&a, &cle(l.boutique))?;
-        return Some(format!("Net estimé ≈ {} : brut payé des stores {} × {}, la part nette des 30 derniers jours selon RevenueCat.",
-                            euros(Some(brut * part)), euros(Some(brut)), fmt::pourcent(part, 0)));
+        return Some((brut * part_nette(&a, &cle(l.boutique))?, true));
     }
     if !couvre(&a, f) {
         return None;
     }
-    let s = a.somme(&cle(l.boutique), &f.debut(), &f.fin())?;
-    Some(format!("Net reçu {} (après taxes et commission des stores), hors taxes {}, brut payé {}. RevenueCat, jours UTC, lu le {}.",
-                 euros(Some(s[NET]?)), euros(s[HORS_TAXES]), euros(s[BRUT]), heure(&a)))
+    Some((a.somme(&cle(l.boutique), &f.debut(), &f.fin())?[NET]?, false))
 }
 
 /// « MRR 2 487 € brut, ≈ 1 576 € net » : le même MRR brut partout, le net par la proportion de RevenueCat.

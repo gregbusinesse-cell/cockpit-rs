@@ -82,6 +82,7 @@ function construireBarre() {
     h("button", { class: "item-nav", title: `${e.titre} (${raccourci(i + 1)})`, onclick: () => aller(e.id) }, e.titre),
   );
   barre.compteur = h("span", { class: "compteur" });
+  barre.attention = h("span", { class: "attention", title: "Une alerte de santé est en cours : voir Santé, Alertes" }, "⚠ Attention");
   // une pilule par groupe : le verre de chaque groupe isole son empilement
   const gauche = h("div", { class: "groupe gauche verre capsule" }, barre.items.slice(0, GAUCHE));
   const droite = h("div", { class: "groupe droite verre capsule" }, barre.items.slice(GAUCHE));
@@ -148,6 +149,8 @@ function majBarre() {
   barre.compteur.textContent = F.entier(f.aTraiter);
   if (f.aTraiter > 0 && !invite) barre.items[rang("aTraiter")].append(barre.compteur);
   else barre.compteur.remove();
+  if (f.alertes > 0 && rang("sante") >= 0) barre.items[rang("sante")].append(barre.attention);
+  else barre.attention.remove();
 
   const enCours = new Set(f.enCours);
   const maintenant = Date.now();

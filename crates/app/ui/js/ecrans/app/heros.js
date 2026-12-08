@@ -1,11 +1,11 @@
 // Le héros de l'accueil : le revenu de la période, son écart, et la courbe du revenu cumulé jour par jour
-// (aire lissée, axe en euros à gauche, viseur et bulle au survol, dernier point marqué).
+// (aire lissée, axe en euros à gauche, dernier point marqué avec son total ; rien au survol).
 
-import { h, s, pastille, enTetePanneau, couleurTon, tracer, nombreJeton } from "../../composants.js";
+import { h, s, pastille, enTetePanneau, couleurTon, tracer } from "../../composants.js";
 import * as F from "../../format.js";
 import { piluleMenu, lienSecondaire } from "./outils.js";
 
-/** heros : la lecture `heros` de la commande accueil ; choisir(periode) relit l'écran. */
+/** heros : la lecture `heros` de la commande accueil ; choisir(periode) relit l'écran. Rien ne demande le survol. */
 export function heros(ctx, heros, choisir) {
   const libelle = heros.periodes.find((p) => p.id === heros.periode)?.libelle ?? "";
   const periode = piluleMenu(libelle, "Changer de période", () =>
@@ -14,18 +14,28 @@ export function heros(ctx, heros, choisir) {
   return h(
     "section",
     { class: "panneau verre heros-panneau" },
-    enTetePanneau("Revenu", periode),
-    h("div", { class: "heros-valeur" }, h("span", { class: "heros" }, heros.texte), heros.delta != null && pastille(heros.delta, { couleur: couleurTon(heros.ton) })),
+    enTetePanneau(heros.titre, periode),
+    heros.portee && h("div", { class: "heros-portee" }, heros.portee),
     h(
       "div",
-      { class: "heros-detail" },
-      h("span", null, heros.detail || F.vide),
+      { class: "heros-haut" },
+      h(
+        "div",
+        { class: "heros-gauche" },
+        h("div", { class: "heros-valeur" }, h("span", { class: "heros" }, heros.texte),
+          heros.delta != null && pastille(heros.delta, { couleur: couleurTon(heros.ton) }),
+          heros.deltaSens && h("span", { class: "heros-delta-sens" }, heros.deltaSens)),
+        h("div", { class: "heros-sens" }, heros.sens),
+      ),
       h("div", { class: "espace" }),
       lienSecondaire("Tous les chiffres", () => ctx.aller("data")),
     ),
-    heros.points.length < 2 ? null : courbe(heros.points),
-    heros.net != null && h("div", { class: "heros-net" }, heros.net),
-    h("div", { class: "heros-pied" }, heros.pied),
+    heros.faits.length > 0 && h("div", { class: "heros-faits" }, heros.faits.map((f) =>
+      h("div", { class: "heros-fait" },
+        h("span", { class: "libelle" }, f.libelle),
+        h("span", { class: "valeur", style: { color: f.ton === "neutre" ? null : couleurTon(f.ton) } }, f.texte),
+        h("span", { class: "aide" }, f.aide)))),
+    heros.points.length < 2 ? null : [h("div", { class: "heros-courbe-titre" }, heros.courbeTitre), courbe(heros.points)],
   );
 }
 
@@ -63,19 +73,8 @@ function courbe(points) {
   tracer(trait);
 
   const dernier = h("i", { class: "heros-point dernier", style: { left: x(n - 1) + "%", top: pts[n - 1][1] + "%" } });
-  const viseur = h("div", { class: "heros-viseur" });
-  const vise = h("i", { class: "heros-point" });
-  const bulle = h("div", { class: "heros-bulle" });
-  const trace = h("div", { class: "heros-trace" }, svg, dernier, viseur, vise, bulle);
-  trace.addEventListener("mousemove", (e) => {
-    const r = trace.getBoundingClientRect();
-    const i = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (n - 1));
-    viseur.style.left = vise.style.left = x(i) + "%";
-    vise.style.top = pts[i][1] + "%";
-    bulle.replaceChildren(h("span", { class: "jour" }, points[i].jour), h("b", null, points[i].texte));
-    const l = (x(i) / 100) * r.width;
-    bulle.style.left = Math.min(Math.max(0, l + nombreJeton("--e-xl")), r.width - bulle.offsetWidth) + "px";
-  });
+  const total = h("span", { class: "heros-total", style: { top: pts[n - 1][1] + "%" } }, points[n - 1].texte);
+  const trace = h("div", { class: "heros-trace" }, svg, dernier, total);
 
   return h(
     "div",

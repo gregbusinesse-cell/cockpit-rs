@@ -84,6 +84,30 @@ impl Hote for HoteApp {
         }
     }
 
+    /// Sous Windows, un toast « rappel » : il reste en bas à droite jusqu'à ce qu'on le ferme ; son bouton ouvre Santé.
+    #[cfg(windows)]
+    fn alerter(&self, titre: &str, corps: &str, id: &str) {
+        use tauri::Emitter;
+        use tauri_winrt_notification::{Scenario, Toast};
+        // l'identifiant de l'app n'est connu de Windows qu'une fois installée ; en développement, celui de PowerShell
+        let dev = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.ends_with("target/debug") || d.ends_with("target/release")));
+        let app_id = if dev.unwrap_or(true) { Toast::POWERSHELL_APP_ID.to_string() } else { self.app.config().identifier.clone() };
+        let app = self.app.clone();
+        let toast = Toast::new(&app_id).title(titre).text1(corps).scenario(Scenario::Reminder)
+            .add_button("Voir dans Santé", "sante")
+            .on_activated(move |_| {
+                crate::tray::montrer(&app);
+                if let Err(e) = app.emit("ecran", "sante") {
+                    eprintln!("ecran : {e}");
+                }
+                Ok(())
+            });
+        if let Err(e) = toast.show() {
+            eprintln!("alerte : {e}");
+            self.notifier(titre, corps, id);
+        }
+    }
+
     /// Safari d'abord sur Mac (la session de tous les jours), puis la fenêtre Sessions de l'app.
     fn cookies(&self, domaine: &str, requis: &str) -> Res<HashMap<String, String>> {
         match safari::cookies(domaine, requis) {

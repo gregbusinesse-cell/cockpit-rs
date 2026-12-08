@@ -53,6 +53,9 @@ function alertes(d, ctx) {
           h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message), a.conseil && h("span", { class: "nd-conseil" }, "Quoi faire : " + a.conseil))))
       : vide("Aucune alerte."),
     d.reperes.length > 0 && h("div", { class: "nd-conseil" }, d.reperes.join("  ·  ")),
+    d.historique.length > 0 && h("details", { class: "nd-seuils" }, h("summary", null, `Historique (${d.historique.length}) : alertes terminées, sur 30 jours`),
+      h("div", { class: "nd-alertes" }, d.historique.map((a) => h("div", { class: "nd-alerte passee" },
+        h("b", null, a.titre), a.quand && h("small", null, a.quand), h("span", null, a.message))))),
     h("div", { class: "nd-conseil" }, "Non lisibles d'ici, donc non surveillés : egress, crédits Serper, plafond Gemini (seul son refus 402 est vu), quotas des fonctions."),
     !ctx.invite && h("details", { class: "nd-seuils" }, h("summary", null, "Régler les seuils (pris en compte au prochain relevé)"),
       h("div", null, SEUILS.map(([cle, nom]) => h("label", null, nom, h("input", { class: "champ", type: "number", value: String(d.seuils[cle]), onchange: (e) => regler(cle, parseFloat(e.currentTarget.value)) }))))),

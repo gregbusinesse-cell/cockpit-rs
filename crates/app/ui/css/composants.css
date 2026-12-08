@@ -1641,12 +1641,6 @@ button.etape:hover { background: var(--blanc-survol); }
 .nd-filtres-ligne { display: flex; flex-wrap: wrap; gap: var(--e-m); }
 .nd-direct { display: flex; flex-direction: column; gap: var(--e-xl); }
 .nd-direct:empty { display: none; }
-/* Data, Paywall : la marche qui perd le plus, et les mouvements qui viennent d'arriver */
-.pw-fuite { border-color: var(--danger); }
-.pw-fuite .chiffre { color: var(--danger); }
-.pw-neuf { animation: pw-neuf 2s ease-out; }
-@keyframes pw-neuf { from { border-color: var(--succes); } }
-@media (prefers-reduced-motion: reduce) { .pw-neuf { animation: none; } }
 .nd-note { font: var(--f-petit); color: var(--secondaire); max-width: 100ch; }
 .nd-table {
   display: grid;
@@ -1796,3 +1790,21 @@ button.etape:hover { background: var(--blanc-survol); }
 
 /* sous le titre « À traiter » : à quoi sert le panneau */
 .taches-aide { font: var(--f-petit); color: var(--tertiaire); padding-bottom: var(--e-s); }
+
+/* Data, Segments, Paywalls : les chiffres comptent, les jauges se remplissent, le meilleur et le pire respirent */
+.pw-jauge { display: block; height: 14px; border-radius: var(--r-barre); background: var(--blanc-ligne); overflow: hidden; }
+.pw-case .pw-jauge { height: 4px; margin-top: var(--e-s); }
+.pw-jauge::after { content: ""; display: block; height: 100%; width: calc(var(--part) * 100%); background: var(--c-jauge, var(--blanc-barre)); border-radius: var(--r-barre); animation: pw-remplit var(--duree-trace) var(--courbe-trace); }
+.pw-jauge.ton-ok { --c-jauge: var(--succes); }
+.pw-jauge.ton-moyen { --c-jauge: var(--ambre); }
+.pw-jauge.ton-mauvais { --c-jauge: var(--danger); }
+.pw-jauge.ton-ok::after, .pw-jauge.ton-mauvais::after { animation: pw-remplit var(--duree-trace) var(--courbe-trace), pw-respire 1.8s ease-in-out infinite; }
+.pw-chiffre.pw-monte { animation: pw-monte 3s ease-out; }
+.pw-chiffre.pw-baisse { animation: pw-baisse 3s ease-out; }
+.ton-moyen-texte { color: var(--ambre); }
+.kpi .valeur.ton-ok-texte { color: var(--succes); }
+.kpi .valeur.ton-mauvais-texte { color: var(--danger); }
+@keyframes pw-remplit { from { width: calc(var(--de) * 100%); } }
+@keyframes pw-respire { 50% { opacity: .45; } }
+@keyframes pw-monte { 0%, 40% { color: var(--succes); } }
+@keyframes pw-baisse { 0%, 40% { color: var(--danger); } }

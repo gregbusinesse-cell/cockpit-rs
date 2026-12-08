@@ -2,9 +2,12 @@
 // des installs des 30 derniers jours (commande `segments`, cockpit_stats_v8_segments.sql). Que des totaux précalculés ;
 // jamais de bloc vide : ce qui n'a pas de chiffre n'est pas affiché. Les cases « moins de 5 » sont masquées au serveur.
 
-import { h, bloc, enTetePanneau, segmente, rendu } from "../../composants.js";
+import { h, bloc, enTetePanneau, segmente, rendu, kpi, grilleKpi } from "../../composants.js";
 import { piluleMenu, menuChoix } from "../app/outils.js";
 import { tableauArgent } from "./argent.js";
+import { tri } from "./tableau.js";
+import { compteur, jauge } from "./anime.js";
+import { tons } from "./tons.js";
 import { lignesPays } from "./pays.js";
 import { parcoursDisponibles, ecransDuParcours, enBref, nomParcours } from "./parcours.js";
 import { nb, dec, euros, duree, lisible, table, barre, barresH, cartes, note, ECRANS_OB, MINIMUM } from "./nouveau.js";
@@ -120,14 +123,69 @@ function onboarding(s, g, relire) {
 }
 
 const VERSIONS = [["maj", "Depuis la 2.2.10"], ["tout", "Toutes les versions"]];
+const RELECTURE = 60000; // ms : la page des paywalls se relit seule tant qu'elle est ouverte
+let minuteur;
+const OFFRES = { mensuel: "Mensuel (3 jours gratuits)", annuel: "Annuel", famille: "Famille", moins50: "Annuel -50 %" };
+
+// une case à comparer : `n` sur `base` ; `inverse` : plus c'est bas, mieux c'est
+const part = (n, base, inverse = false) => ({ n, base, inverse });
+const juge = (c) => (!c?.neutre && c?.base >= MINIMUM && c.n != null ? c.n / c.base : null);
+
+/** Un tableau dont les parts s'animent et se colorent : par colonne, le meilleur en vert, le pire en rouge. */
+function tableColoree(titre, colonnes, lignes, aide) {
+  const couleurs = colonnes.map((_, i) => tons(lignes.map((l) => juge(l[i])), lignes.some((l) => l[i]?.inverse)));
+  return table(titre, colonnes, lignes.map((l, rang) => l.map((c, i) => {
+    if (c === null || typeof c !== "object") return c;
+    const cle = `pw.${titre}.${l[0]}.${colonnes[i]}`;
+    if ("nombre" in c) return tri(h("span", null, compteur(cle, c.nombre, nb)), c.nombre);
+    if (c.n === null || !c.base) return t(c.n, c.base);
+    if (c.n > c.base) return nb(c.n); // les stores voient des achats que l'app n'a pas vus partir
+    const ton = couleurs[i][rang], peu = c.base < MINIMUM;
+    return tri(h("span", { class: peu ? "pw-case nd-peu" : "pw-case", title: peu ? "Trop peu de données pour conclure" : null },
+      h("span", { class: ton ? `ton-${ton}-texte` : null }, compteur(cle, Math.round((1000 * c.n) / c.base), (v) => dec(v / 10) + " %")),
+      h("small", null, ` ${nb(c.n)}/${nb(c.base)}`), jauge(cle + ".jauge", c.n / c.base, ton)), (100 * c.n) / c.base);
+  })), aide);
+}
+
+/** Les cartes dont le chiffre compte jusqu'à sa valeur : [titre, nombre, note]. */
+function cartesAnimees(liste) {
+  return grilleKpi(...liste.map(([titre, n, aide]) => {
+    const carte = kpi({ titre, valeur: n, format: nb, note: aide });
+    carte.querySelector(".valeur").replaceChildren(compteur("pw.carte." + titre, n, nb));
+    return carte;
+  }));
+}
+
+/** Paiement abandonné : cadeau, puis offre -50 %. Une barre par étape, la plus grosse perte en rouge. */
+function parcoursCadeau(c) {
+  if (!c?.ouvert) return null;
+  const etapes = [["Cadeau ouvert", c.ouvert], ["Offre -50 % vue", c.vu], ["Achat lancé", c.lance], ["A payé", c.paye]];
+  const passages = etapes.map(([, n], i) => (i && etapes[i - 1][1] ? n / etapes[i - 1][1] : null));
+  const couleurs = tons(passages);
+  const b = bloc(
+    enTetePanneau("Paiement abandonné : cadeau puis -50 %", h("span", { class: "accessoire-texte" }, "le pourcentage = ceux passés de l'étape d'avant à celle-ci ; vert le mieux, rouge la plus grosse perte")),
+    h("div", { class: "nd-graphe nd-gros" }, etapes.map(([titre, n], i) => {
+      const ton = couleurs[i] ? `ton-${couleurs[i]}` : "";
+      return [
+        h("span", { class: "nd-nom" }, titre),
+        jauge("pw.cadeau.jauge." + titre, n / c.ouvert, couleurs[i]),
+        h("span", { class: `nd-valeur ${ton}` }, compteur("pw.cadeau." + titre, n, nb), h("small", null, passages[i] == null ? "départ" : dec(100 * passages[i], 0) + " %")),
+      ];
+    })),
+  );
+  b.classList.add("nd-bloc");
+  return b;
+}
 
 function paywalls(s, g, relire) {
   const maj = choix.versions === "maj";
   const boutons = h("div", { class: "nd-filtres" }, segmente(VERSIONS.map(([id, libelle]) => ({ id, libelle })), choix.versions, (v) => { choix.versions = v; rendu.calme = true; relire(); }));
+  clearTimeout(minuteur);
+  minuteur = setTimeout(() => { if (boutons.isConnected) { rendu.calme = true; relire(); } }, RELECTURE);
   const total = maj ? g("maj", "") : g("tous", "");
   if (maj && !total) return [boutons, note("Pas encore de chiffres depuis la 2.2.10 : ils arrivent au prochain calcul du serveur.")];
   const variantes = ["freemium", "hard"].map((c) => g(maj ? "paywall_maj" : "paywall", c)).filter(Boolean);
-  const ligne = (x) => [nom("paywall", x.cle),nb(x.installs), t(x.paywall, x.installs), t(x.lances, x.paywall), t(x.annules, x.lances), t(x.essais, x.paywall), t(x.essais_resilies, x.essais), x.essais_finis ? t(x.essais_payes, x.essais_finis) : "essais en cours", t(x.payants, x.paywall)];
+  const ligne = (x, n) => [n, { nombre: x.installs }, { ...part(x.paywall, x.installs), neutre: true }, part(x.lances, x.paywall), part(x.annules, x.lances, true), part(x.essais, x.paywall), part(x.essais_resilies, x.essais, true), x.essais_finis ? part(x.essais_payes, x.essais_finis) : "essais en cours", part(x.payants, x.paywall)];
   const colonnes = ["Variante", "Installs", "Paywall vu", "Achat lancé", "Annulé", "En essai", "Essai résilié", "Essai fini puis payé", "A payé"];
   const classees = variantes.filter((x) => x.paywall >= A_CLASSER && x.essais != null).sort((a, b) => b.essais / b.paywall - a.essais / a.paywall);
   // 2.2.10 : deux tests croisés = 4 paywalls (design DA1/DA2 × accès gratuit ou non)
@@ -135,18 +193,24 @@ function paywalls(s, g, relire) {
     "hard|da1": "Design 1 « Choisis ton plan », hard paywall", "hard|da2": "Design 2 « personnalisé », hard paywall" };
   const quatre = Object.keys(NOMS4).map((c) => g("paywall4", c)).filter(Boolean);
   const designs = [["da1", "Design 1 « Choisis ton plan »"], ["da2", "Design 2 « personnalisé selon les restrictions »"]].map(([c, n]) => [g("design", c), n]).filter(([x]) => x);
-  const ligneNommee = (x, n) => [n, ...ligne(x).slice(1)];
+  const offres = (s.offres_paywall ?? []).filter((x) => x.v === choix.versions);
+  const meilleures = classees.length > 1 ? cartes(["Met le plus en essai", nom("paywall", classees[0].cle), dec((100 * classees[0].essais) / classees[0].paywall) + " % des vus"], ["Met le moins en essai", nom("paywall", classees.at(-1).cle), dec((100 * classees.at(-1).essais) / classees.at(-1).paywall) + " % des vus"]) : null;
+  meilleures?.querySelectorAll(".valeur").forEach((v, i) => v.classList.add(i ? "ton-mauvais-texte" : "ton-ok-texte"));
   return [
     boutons,
     maj ? note("Seulement les installs dont la première version est la 2.2.10 ou plus (arrivée le 7 déc.). Peu de recul : attendre quelques centaines de vues par paywall avant de conclure.") : null,
-    total ? cartes(["Installs", nb(total.installs)], ["Paywall vu", nb(total.paywall), `${dec((100 * total.paywall) / total.installs)} % des installs`],
-      ["Achat lancé", nb(total.lances), `${dec((100 * total.lances) / (total.paywall || 1))} % des vus`], ["Achat réussi dans l'app", nb(total.achats), `${dec((100 * total.achats) / (total.paywall || 1))} % des vus`]) : null,
-    quatre.length ? table("Les 4 paywalls de la 2.2.10", ["Paywall", ...colonnes.slice(1)], quatre.map((x) => ligneNommee(x, NOMS4[x.cle])), "installs de la 2.2.10 qui ont vu un des deux designs ; accès gratuit = freemium") : null,
-    designs.length ? table("Par design de paywall", ["Design", ...colonnes.slice(1)], designs.map(([x, n]) => ligneNommee(x, n))) : null,
-    table("Accès gratuit ou hard paywall", colonnes, variantes.map(ligne), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),
-    classees.length > 1 ? cartes(["Met le plus en essai", nom("paywall", classees[0].cle), dec((100 * classees[0].essais) / classees[0].paywall) + " % des vus"], ["Met le moins en essai", nom("paywall", classees.at(-1).cle), dec((100 * classees.at(-1).essais) / classees.at(-1).paywall) + " % des vus"]) : null,
-    table("D'où le paywall s'ouvre", ["Source", "L'ont vu", "Ont réussi un achat ensuite"],
-      ((maj ? s.sources_maj : s.sources) ?? []).map((x) => [SOURCES[x.source] ?? x.source, nb(x.vus), t(x.achats, x.vus)]), "une personne peut compter dans plusieurs sources"),
+    total ? cartesAnimees([["Installs", total.installs], ["Paywall vu", total.paywall, `${dec((100 * total.paywall) / total.installs)} % des installs`],
+      ["Achat lancé", total.lances, `${dec((100 * total.lances) / (total.paywall || 1))} % des vus`], ["Achat réussi dans l'app", total.achats, `${dec((100 * total.achats) / (total.paywall || 1))} % des vus`]]) : null,
+    tableColoree("Chaque offre", ["Offre", "Achat lancé", "Annulé", "En essai", "A payé"],
+      offres.map((x) => [OFFRES[x.offre] ?? x.offre, { nombre: x.lances }, part(x.annules, x.lances, true), x.offre === "mensuel" ? part(x.essais, x.lances) : "pas d'essai", part(x.payants, x.lances)]),
+      "en part des achats lancés ; vert le meilleur, rouge le pire, gris : trop peu pour juger"),
+    parcoursCadeau((s.cadeau ?? []).find((x) => x.v === choix.versions)),
+    quatre.length ? tableColoree("Les 4 paywalls de la 2.2.10", ["Paywall", ...colonnes.slice(1)], quatre.map((x) => ligne(x, NOMS4[x.cle])), "installs de la 2.2.10 qui ont vu un des deux designs ; accès gratuit = freemium") : null,
+    designs.length ? tableColoree("Par design de paywall", ["Design", ...colonnes.slice(1)], designs.map(([x, n]) => ligne(x, n))) : null,
+    tableColoree("Accès gratuit ou hard paywall", colonnes, variantes.map((x) => ligne(x, nom("paywall", x.cle))), "chaque case en part de la colonne d'avant utile : vus pour les essais et les payants"),
+    meilleures,
+    tableColoree("D'où le paywall s'ouvre", ["Source", "L'ont vu", "Ont réussi un achat ensuite"],
+      ((maj ? s.sources_maj : s.sources) ?? []).map((x) => [SOURCES[x.source] ?? x.source, { nombre: x.vus }, part(x.achats, x.vus)]), "une personne peut compter dans plusieurs sources"),
     note("Essais et payants : abonnements vus par les stores, rattachés à l'install par le compte ou par l'heure de l'achat. Environ un abonnement sur six ne se rattache à aucune install : ces taux sont un plancher."),
   ];
 }

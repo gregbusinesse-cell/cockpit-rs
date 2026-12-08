@@ -1808,3 +1808,30 @@ button.etape:hover { background: var(--blanc-survol); }
 @keyframes pw-respire { 50% { opacity: .45; } }
 @keyframes pw-monte { 0%, 40% { color: var(--succes); } }
 @keyframes pw-baisse { 0%, 40% { color: var(--danger); } }
+
+/* Data, Tableau de bord : trois blocs (data/blocs.js) */
+.bl-titre { font: var(--f-titre); color: var(--texte); margin: var(--e-xxl) 0 0; padding-top: var(--e-xl); border-top: var(--filet) solid var(--blanc-bord-fort); }
+.bl-detail { color: var(--tertiaire); font: var(--f-petit); }
+.bl-absent .valeur { color: var(--tertiaire); font: var(--f-corps); }
+.bl-chemins { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--e-m); }
+.bl-chemin { display: flex; flex-direction: column; gap: var(--e-m); padding: var(--e-xl); border-radius: var(--r-carte); }
+.bl-conversion { display: flex; align-items: center; gap: var(--e-m); color: var(--secondaire); }
+.bl-conversion b { color: var(--texte); font-variant-numeric: tabular-nums; }
+
+/* Vision (vision.js) */
+.vision-synopsis { display: flex; flex-direction: column; gap: var(--e-l); padding: var(--e-panneau); border-radius: var(--r-panneau); }
+.vision-texte { font: var(--f-grand); color: var(--texte); margin: 0; max-width: 90ch; }
+.vision-blocs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--e-m); }
+.vision-bloc { display: flex; flex-direction: column; gap: var(--e-m); padding: var(--e-xl); border-radius: var(--r-carte); }
+.vision-titre { font: var(--f-corps-gras); color: var(--texte); margin: 0; }
+.vision-partie { display: flex; flex-direction: column; gap: var(--e-s); }
+.vision-sous-titre { font: var(--f-petit); text-transform: uppercase; letter-spacing: .04em; color: var(--tertiaire); }
+.vision-sous-titre.vert, .vision-point.vert { color: var(--succes); }
+.vision-sous-titre.rouge, .vision-point.rouge { color: var(--danger); }
+.vision-liste { margin: 0; padding-left: var(--e-xxl); display: flex; flex-direction: column; gap: var(--e-s); }
+.vision-action { color: var(--texte); }
+.vision-liste-historique { display: flex; flex-direction: column; gap: var(--e-s); }
+.vision-jour-passe { border-top: var(--filet) solid var(--blanc-bord); padding: var(--e-m) 0; }
+.vision-jour-passe[open] { display: flex; flex-direction: column; gap: var(--e-m); }
+.vision-summary { cursor: pointer; color: var(--secondaire); }
+.vision-summary:hover { color: var(--texte); }

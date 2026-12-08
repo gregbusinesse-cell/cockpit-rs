@@ -167,6 +167,7 @@ const ICONES = {
   lecture: ["path d=M7,5l12,7-12,7Z"],
   app: ["path d=M3,11l9-7,9,7v9a1,1,0,0,1-1,1h-5v-6h-6v6H4a1,1,0,0,1-1-1Z"],
   data: ["path d=M5,20V11M12,20V5M19,20v-6"],
+  vision: ["path d=M2,12c3-5,6.5-7,10-7s7,2,10,7c-3,5-6.5,7-10,7S5,17,2,12Z", "circle cx=12 cy=12 r=3"],
   videos: ["rect x=3 y=5 width=18 height=14 rx=3", "path d=M10,9l5,3-5,3Z"],
   sante: ["path d=M3,12h4l3-8,4,16,3-8h4"],
   aTraiter: ["path d=M3,13h5l2,3h4l2-3h5", "path d=M5,5h14l2,8v6H3v-6Z"],

@@ -2,6 +2,7 @@
 pub mod adapty;
 pub mod app_store_connect;
 pub mod argent;
+pub mod blocs;
 pub mod classements;
 pub mod contenu;
 pub mod facebook;
@@ -28,6 +29,7 @@ pub fn toutes() -> Vec<Arc<dyn Source>> {
         Arc::new(adapty::Adapty),
         Arc::new(argent::SourceArgent),
         Arc::new(supabase::Supabase),
+        Arc::new(blocs::Blocs),
         Arc::new(app_store_connect::AppStoreConnect),
         Arc::new(play_console::PlayConsole),
         Arc::new(tiktok::TikTok),

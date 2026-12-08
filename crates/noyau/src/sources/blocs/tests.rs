@@ -1,0 +1,124 @@
+use super::calcul::*;
+use chrono::{TimeZone, Utc};
+use serde_json::Value;
+
+const T: i64 = 1_765_000_000;
+const H: i64 = 3600;
+
+fn ev(dev: u32, t: i64, event: &str, pays: &str) -> Ev {
+    Ev { dev, t, recu: t, event: event.into(), pays: Some(pays.into()), ..Default::default() }
+}
+
+fn avec(mut e: Ev, a: Option<&str>, b: Option<&str>, c: Option<&str>, n: Option<f64>) -> Ev {
+    e.a = a.map(Into::into);
+    e.b = b.map(Into::into);
+    e.c = c.map(Into::into);
+    e.n = n;
+    e
+}
+
+fn calcul(d: &Donnees) -> Value { calculer(d, &Utc.timestamp_opt(T, 0).unwrap()) }
+
+#[test]
+fn onboarding_compte_debuts_et_abandon_par_ecran() {
+    let mut evs = Vec::new();
+    // 4 appareils commencent cette semaine : 2 s'arrêtent au 2e écran, 1 au 1er, 1 va au paywall
+    for dev in 0..4 {
+        evs.push(avec(ev(dev, T - 10 * H, "onboarding_step_viewed", "FR"), Some("g_floHello"), None, None, Some(1.0)));
+    }
+    for dev in [0, 1, 3] {
+        evs.push(avec(ev(dev, T - 9 * H, "onboarding_step_viewed", "FR"), Some("g_name"), None, None, Some(2.0)));
+    }
+    evs.push(ev(3, T - 8 * H, "onboarding_reached_paywall", "FR"));
+    let v = calcul(&Donnees { evs, ..Default::default() });
+    let o = &v["vues"]["*"]["onboarding"];
+    assert_eq!(o["debuts"]["v"], 4.0);
+    assert_eq!(o["paywall"]["v"], 25.0);
+    let etapes = o["etapes"].as_array().unwrap();
+    assert_eq!(etapes[0]["cle"], "g_floHello");
+    assert_eq!(etapes[0]["nom"], "Bonjour");
+    assert_eq!(etapes[1]["vus"], 3);
+    // 1 des 4 qui ont vu Bonjour s'y est arrêté ; 2 des 3 qui ont vu Prénom
+    assert_eq!(etapes[0]["abandon"]["v"], 25.0);
+    assert!((etapes[1]["abandon"]["v"].as_f64().unwrap() - 66.666).abs() < 0.01);
+}
+
+#[test]
+fn paywall_convertit_par_type_et_ignore_le_moins_50() {
+    let evs = vec![
+        avec(ev(1, T - 5 * H, "paywall_shown", "FR"), Some("flow_da1"), Some("hard"), None, None),
+        avec(ev(2, T - 5 * H, "paywall_shown", "FR"), Some("flow_da1"), Some("hard"), None, None),
+        avec(ev(3, T - 5 * H, "paywall_shown", "FR"), Some("flow_da2"), Some("freemium"), None, None),
+        avec(ev(1, T - 4 * H, "purchase_completed", "FR"), Some("zest_premium_monthly"), None, None, None),
+        avec(ev(3, T - 4 * H, "purchase_completed", "FR"), Some("zest_premium_annual_winback"), None, None, None),
+    ];
+    let v = calcul(&Donnees { evs, ..Default::default() });
+    let types = v["vues"]["*"]["paywall"]["types"].as_array().unwrap();
+    assert_eq!(types[1]["cle"], "da1_hard");
+    assert_eq!(types[1]["vus"]["v"], 2.0);
+    assert_eq!(types[1]["conversion"]["v"], 50.0);
+    assert_eq!(types[2]["conversion"]["v"], 0.0);
+}
+
+#[test]
+fn relance_suit_les_trois_chemins() {
+    let evs = vec![
+        ev(1, T - 5 * H, "winback_widget_shown", "FR"),
+        ev(1, T - 5 * H, "winback_widget_tapped", "FR"),
+        ev(1, T - 5 * H, "winback_page_viewed", "FR"),
+        ev(1, T - 5 * H, "winback_purchase_started", "FR"),
+        avec(ev(1, T - 5 * H, "purchase_completed", "FR"), Some("zest_premium_annual_winback"), None, None, None),
+        avec(ev(2, T - 5 * H, "paywall_step", "FR"), Some("gift"), None, None, None),
+        avec(ev(2, T - 5 * H, "paywall_step", "FR"), Some("offer50"), None, None, None),
+        ev(3, T - 5 * H, "winback_page_viewed", "FR"),
+    ];
+    let v = calcul(&Donnees { evs, ..Default::default() });
+    let c = v["vues"]["*"]["paywall"]["chemins"].as_array().unwrap();
+    assert_eq!(c[0]["conversion"]["v"], 100.0);
+    assert_eq!(c[1]["marches"][1]["v"], 1);
+    assert_eq!(c[1]["marches"][2]["v"], 0);
+    // l'appareil 3 a ouvert la page tout seul ; le 1 est passé par le bouton
+    assert_eq!(c[2]["marches"][0]["v"], 1);
+}
+
+#[test]
+fn essais_annules_par_l_utilisateur_seulement() {
+    let abo = |id: &str, type_: &str, raison: Option<&str>, t: i64| Abo {
+        id: id.into(), type_: type_.into(), periode: "TRIAL".into(), raison: raison.map(Into::into), t, pays: Some("FR".into()),
+    };
+    let abos = vec![
+        abo("a", "INITIAL_PURCHASE", None, T - 4 * 24 * H),
+        abo("b", "INITIAL_PURCHASE", None, T - 5 * 24 * H),
+        abo("a", "CANCELLATION", Some("UNSUBSCRIBE"), T - 3 * 24 * H),
+        abo("b", "CANCELLATION", Some("BILLING_ERROR"), T - 3 * 24 * H),
+        // trop récent : encore ouvert
+        abo("c", "INITIAL_PURCHASE", None, T - H),
+    ];
+    let v = calcul(&Donnees { abos, ..Default::default() });
+    let p = &v["vues"]["*"]["paywall"];
+    assert_eq!(p["essais"]["v"], 2.0);
+    assert_eq!(p["essais_annules"]["v"], 50.0);
+}
+
+#[test]
+fn inapp_retention_quota_et_vues_par_pays() {
+    let mut evs = Vec::new();
+    // installé il y a 5 jours, revenu à J1 ; un autre sans retour
+    for (dev, n) in [(1, 0.0), (1, 1.0), (2, 0.0)] {
+        let jours = 5.0 - n;
+        evs.push(avec(ev(dev, T - (jours * 24.0) as i64 * H, "session_started", "FR"), Some("free"), None, None, Some(n)));
+    }
+    evs.push(avec(ev(4, T - 2 * H, "session_started", "US"), Some("subscriber"), None, None, Some(30.0)));
+    evs.push(avec(ev(4, T - 2 * H, "scan_completed", "US"), Some("compatible"), Some("true"), Some("subscriber"), None));
+    evs.push(avec(ev(5, T - 2 * H, "scan_completed", "FR"), Some("non_compatible"), Some("true"), Some("free"), None));
+    evs.push(ev(5, T - H, "scan_quota_exhausted", "FR"));
+    let v = calcul(&Donnees { evs, ..Default::default() });
+    let i = &v["vues"]["*"]["inapp"];
+    assert_eq!(i["retention"][0]["k"]["v"], 50.0);
+    assert_eq!(i["verdict_bon"]["v"], 50.0);
+    assert_eq!(i["quota_gratuits"]["v"], 100.0);
+    assert_eq!(i["scans_jour_payants"]["v"], 1.0);
+    assert_eq!(v["vues"]["US"]["inapp"]["verdict_bon"]["v"], 100.0);
+    // les États-Unis ont toujours leur vue
+    assert!(v["pays"].as_array().unwrap().iter().any(|p| p["code"] == "US"));
+}

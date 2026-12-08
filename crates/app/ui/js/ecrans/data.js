@@ -12,13 +12,15 @@ import { segments } from "./data/segments.js";
 import { suivi } from "./data/suivi.js";
 import { liens_page } from "./data/liens.js";
 import { inapp } from "./data/inapp.js";
+import { blocs } from "./data/blocs.js";
 import { tableauArgent } from "./data/argent.js";
 import { choisirVue, vueChoisie } from "./data/tableau.js";
 import { categories } from "../composants.js";
 
 let dernier = null;
-let onglet = "segments";
+let onglet = "blocs";
 const ONGLETS = [
+  { id: "blocs", libelle: "Tableau de bord" },
   { id: "segments", libelle: "Segments" },
   { id: "nouveau", libelle: "New data" },
   { id: "inapp", libelle: "In-app" },
@@ -36,7 +38,9 @@ function choisirOnglet(id) {
 
 async function rendre(racine, ctx) {
   dernier = { racine, ctx };
-  const onglets = () => segmente(ONGLETS, onglet, choisirOnglet);
+  // « Tableau de bord » lit Supabase avec la clé du propriétaire : un invité ne l'a pas
+  if (ctx.invite && onglet === "blocs") onglet = "segments";
+  const onglets = () => segmente(ONGLETS.filter((o) => !ctx.invite || o.id !== "blocs"), onglet, choisirOnglet);
   // « Stats » = les tableaux, « Graphiques » = les mêmes en barres ; chaque tableau a aussi son propre bouton.
   const vues = () => segmente([{ id: "stats", libelle: "Stats" }, { id: "graphiques", libelle: "Graphiques" }], vueChoisie(), (v) => {
     choisirVue(v);
@@ -47,6 +51,7 @@ async function rendre(racine, ctx) {
   // l'onglet ouvert (qui changent avec lui), puis « Stats | Graphiques ». Rien dans l'en-tête à droite, jamais de deuxième ligne.
   ctx.page.outils();
   const PAGES = {
+    blocs: ["Onboarding, paywall et in-app : la semaine contre la semaine d'avant", blocs, false],
     segments: ["Global, par pays, puis par segment", segments, true],
     suivi: ["Tout ce que l'app sait mesurer, même à zéro", suivi, true],
     inapp: ["L'usage dans l'app, comparé à la veille et à la semaine d'avant", inapp, true],

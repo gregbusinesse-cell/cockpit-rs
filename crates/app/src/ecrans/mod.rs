@@ -4,6 +4,7 @@ pub mod accueil;
 pub mod apps;
 pub mod argent;
 pub mod barre;
+pub mod blocs;
 pub mod data;
 pub mod equipe;
 pub mod palette;
@@ -12,6 +13,7 @@ pub mod sante;
 pub mod sav;
 pub mod veille;
 pub mod videos;
+pub mod vision;
 
 use crate::commandes::{self, texte, Rep};
 use noyau::lecture::Lectures;
@@ -135,6 +137,8 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         data::suivi,
         data::liens,
         data::inapp,
+        blocs::blocs,
+        vision::vision_rapport,
         argent::argent,
         equipe::equipe_etat,
         equipe::equipe_demander_code,

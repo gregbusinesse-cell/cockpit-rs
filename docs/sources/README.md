@@ -19,6 +19,7 @@ Les 13 sources du registre (`sources::toutes()`, `crates/noyau/src/sources/mod.r
 | [classements-itunes.md](classements-itunes.md) | `classements` | `classements.rs` | 3 h | iTunes : `viewTop`, flux RSS en repli, `lookup` | apps, rangs dans le top 200, note et nombre de notes, fil des rangs |
 | [notes.md](notes.md) | `notes` | `notes.rs` | 1 min | app Notes de macOS, en local (Mac seulement) | plan de l'Accueil |
 | [veille.md](veille.md) | `veille` | `veille/` | 6 h (reprise 3 h) | page TikTok et Instagram cachée dans l'app, yt-dlp, Claude | vidéos, relevés, comptes et analyses de la veille, coût des analyses, fil de la veille |
+| [blocs.md](blocs.md) | `blocs` | `blocs.rs`, `blocs/` | 30 min | Supabase REST, lecture seule (`app_events`, `store_events`, `product_submissions`) | réglage `data.blocs.<business>` : Data > Tableau de bord (onboarding, paywall, in-app, semaine contre semaine d'avant) |
 
 Les fichiers sont dans `crates/noyau/src/sources/`.
 

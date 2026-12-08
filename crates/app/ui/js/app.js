@@ -29,6 +29,7 @@ import { ouvrirPalette } from "./palette.js";
 let ECRANS = [
   { id: "app", titre: "Accueil" },
   { id: "data", titre: "Data" },
+  { id: "vision", titre: "Vision" },
   { id: "videos", titre: "Vidéos" },
   { id: "sante", titre: "Santé" },
   { id: "aTraiter", titre: "SAV" },
@@ -39,8 +40,8 @@ let ECRANS = [
 // un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
 const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
 let invite = false;
-let NAVIGATION = 6;
-let GAUCHE = 4;
+let NAVIGATION = 7;
+let GAUCHE = 5;
 const HORLOGE = 30_000;
 
 const etat = { ecran: "app", business: null, fenetre: null, version: -1, choix: null };

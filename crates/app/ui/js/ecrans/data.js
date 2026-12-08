@@ -12,6 +12,7 @@ import { segments } from "./data/segments.js";
 import { suivi } from "./data/suivi.js";
 import { liens_page } from "./data/liens.js";
 import { inapp } from "./data/inapp.js";
+import { paywall_page } from "./data/paywall.js";
 import { tableauArgent } from "./data/argent.js";
 import { choisirVue, vueChoisie } from "./data/tableau.js";
 import { categories } from "../composants.js";
@@ -20,6 +21,7 @@ let dernier = null;
 let onglet = "segments";
 const ONGLETS = [
   { id: "segments", libelle: "Segments" },
+  { id: "paywall", libelle: "Paywall" },
   { id: "nouveau", libelle: "New data" },
   { id: "inapp", libelle: "In-app" },
   { id: "suivi", libelle: "Suivi" },
@@ -48,6 +50,7 @@ async function rendre(racine, ctx) {
   ctx.page.outils();
   const PAGES = {
     segments: ["Global, par pays, puis par segment", segments, true],
+    paywall: ["En direct : ce qui marche, ce qui coince", paywall_page, false],
     suivi: ["Tout ce que l'app sait mesurer, même à zéro", suivi, true],
     inapp: ["L'usage dans l'app, comparé à la veille et à la semaine d'avant", inapp, true],
     liens: ["Ce que ramène chaque lien", liens_page, false],

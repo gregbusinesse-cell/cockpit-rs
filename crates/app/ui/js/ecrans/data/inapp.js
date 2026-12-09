@@ -8,7 +8,7 @@ import { nomPays } from "./pays.js";
 import { menuChoix } from "../app/outils.js";
 
 const choix = { pays: "global", panneau: "retention", compare: "7" };
-const PANNEAUX = [["retention", "Ils reviennent ?"], ["engagement", "Utilisation"], ["fonctions", "Fonctionnalités"], ["frustration", "Frustration"], ["temps", "Temps passé"]];
+export const PANNEAUX = [["retention", "Ils reviennent ?"], ["engagement", "Utilisation"], ["fonctions", "Fonctionnalités"], ["frustration", "Frustration"], ["temps", "Temps passé"]];
 const JOURS_RET = [1, 2, 3, 4, 5, 7, 14, 30];
 const C1 = "var(--texte)";
 const C2 = "var(--secondaire)";
@@ -209,19 +209,22 @@ function temps(v) {
 const RENDUS = { retention, engagement, fonctions, frustration, temps };
 
 export async function inapp(ctx, relire) {
+  // ctx.section : le panneau d'une donnée ouverte par la palette (gardé), ou celui d'un rendu hors page pour son index (sans rien garder)
+  if (ctx.section && !ctx.indexation && PANNEAUX.some(([id]) => id === ctx.section)) choix.panneau = ctx.section;
+  const panneau = ctx.indexation ? ctx.section : choix.panneau;
   const t = await ctx.appeler("inapp", { business: ctx.business });
   const regler = (cle) => (valeur) => { choix[cle] = valeur; rendu.calme = true; relire(); };
   const portees = (t.portees ?? [null]).map((p) => p ?? "global");
   if (!portees.includes(choix.pays)) choix.pays = "global";
   const v = t.vues?.[choix.pays] ?? {};
   const pays = menuChoix(portees.map((p) => ({ id: p, libelle: p === "global" ? "Global" : nomPays(p) })), choix.pays, regler("pays"), "Pays réglé sur le téléphone");
-  const panneaux = segmente(PANNEAUX.map(([id, libelle]) => ({ id, libelle })), choix.panneau, regler("panneau"));
+  const panneaux = segmente(PANNEAUX.map(([id, libelle]) => ({ id, libelle })), panneau, regler("panneau"));
   const calc = t.calcule ? new Date(t.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "…";
   const k = v.kpis ?? {};
   const entete = note(`Hier (${k["0"]?.jour ? jourCourt(k["0"].jour) : "…"}) comparé à la veille (« vs veille ») et à 7 jours avant (« vs sem. »). Vert : mieux, rouge : moins bien. Données depuis le ${t.debut ? jourCourt(t.debut) : "…"}, mises à jour chaque heure (dernière : ${calc}). Sans les téléphones de l'équipe ni les tests ; le pays est celui réglé sur le téléphone.`);
   const peu = choix.pays !== "global" && (k["0"]?.actifs7 ?? 0) < MINIMUM
     ? note(`${nb(k["0"]?.actifs7 ?? 0)} actifs sur 7 jours dans ce pays : trop peu pour conclure.`) : null;
-  const contenu = (RENDUS[choix.panneau](v, relire, t.debut) ?? []).flat().filter(Boolean);
+  const contenu = (RENDUS[panneau](v, relire, t.debut) ?? []).flat().filter(Boolean);
   return [h("div", { class: "nd-filtres" }, pays), entete, peu, ...kpis(v, v.rage), h("div", { class: "nd-filtres ia-panneaux" }, panneaux),
     ...(contenu.length ? contenu : [note("Rien à montrer ici pour ce pays.")])].filter(Boolean);
 }

@@ -15,7 +15,7 @@ import { nb, dec, euros, duree, lisible, table, barre, barresH, cartes, note, EC
 // assez d'installs pour classer des groupes entre eux
 const A_CLASSER = 100;
 const choix = { section: "global", groupe: "tous|", versions: "maj" };
-const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"], ["manque", "Pas encore mesuré"]];
+export const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"], ["manque", "Pas encore mesuré"]];
 const GROUPES = { "tous|": "Tous les installs", "chemin|general": "Chemin général", "chemin|grossesse": "Chemin grossesse", "chemin|avant_choix": "Arrêté avant le choix du chemin",
   "paywall|freemium": "Avec accès gratuit (freemium)", "paywall|hard": "Hard paywall", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
   "classement|inscrit": "Inscrits au classement", "classement|non_inscrit": "Pas au classement", "store|ios": "iPhone", "store|android": "Android" };
@@ -220,8 +220,11 @@ function chemin(id, titre, rangs, explication, suite) {
 function paywalls(s, g, relire) {
   const maj = choix.versions === "maj";
   const boutons = h("div", { class: "nd-filtres" }, segmente(VERSIONS.map(([id, libelle]) => ({ id, libelle })), choix.versions, (v) => { choix.versions = v; rendu.calme = true; relire(); }));
-  clearTimeout(minuteur);
-  minuteur = setTimeout(() => { if (boutons.isConnected) { rendu.calme = true; relire(); } }, RELECTURE);
+  // hors page (index de la palette), pas de relecture : `relire` est nul
+  if (relire) {
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => { if (boutons.isConnected) { rendu.calme = true; relire(); } }, RELECTURE);
+  }
   const total = maj ? g("maj", "") : g("tous", "");
   if (maj && !total) return [boutons, note("Pas encore de chiffres depuis la 2.2.10 : ils arrivent au prochain calcul du serveur.")];
   const variantes = ["freemium", "hard"].map((c) => g(maj ? "paywall_maj" : "paywall", c)).filter(Boolean);
@@ -314,17 +317,21 @@ const RENDUS = { global: globale, pays, onboarding, paywalls, app: dansLapp, res
 
 /** La page Segments. `relire` la redessine après un choix. */
 export async function segments(ctx, relire) {
+  // ctx.section : celle d'une donnée ouverte par la palette (gardée), ou celle d'un rendu hors page pour son index (sans rien garder)
+  if (ctx.section && !ctx.indexation && SECTIONS.some(([id]) => id === ctx.section)) choix.section = ctx.section;
+  const section = ctx.indexation ? ctx.section : choix.section;
+  if (ctx.indexation) relire = null;
   const s = await ctx.appeler("segments", { business: ctx.business });
-  const sections = segmente(SECTIONS.map(([id, libelle]) => ({ id, libelle })), choix.section, (v) => { choix.section = v; rendu.calme = true; relire(); });
+  const sections = segmente(SECTIONS.map(([id, libelle]) => ({ id, libelle })), section, (v) => { choix.section = v; rendu.calme = true; relire(); });
   if (!s?.groupes) return [h("div", { class: "nd-filtres" }, sections), note("Les segments ne sont pas encore calculés sur le serveur.")];
   const g = (type, cle) => s.groupes.find((x) => x.type === type && x.cle === cle);
   const heure = new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   // les montants : 30 jours comme les installs ; par pays 7 jours, les seuls dont le pays est enregistré en entier
-  const net = ["global", "pays"].includes(choix.section) ? await tableauArgent(ctx, choix.section === "pays" ? "semaine" : "mois") : [];
+  const net = ["global", "pays"].includes(section) ? await tableauArgent(ctx, section === "pays" ? "semaine" : "mois") : [];
   return [
     h("div", { class: "nd-filtres" }, sections),
     note(`Installs des 30 derniers jours (mesure depuis le 25 nov., jours entiers à partir du 26), appareils de l'équipe retirés. Recalculé toutes les 30 minutes sur le serveur, même ordinateur du propriétaire éteint ; dernier calcul le ${heure}.`),
     net,
-    RENDUS[choix.section](s, g, relire),
+    RENDUS[section](s, g, relire),
   ].flat(Infinity).filter(Boolean);
 }

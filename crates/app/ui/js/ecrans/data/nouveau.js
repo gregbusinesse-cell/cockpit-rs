@@ -20,7 +20,7 @@ const choix = { pays: null, plateforme: null, jours: 28, section: "onboarding", 
 const paysVus = new Set();
 const PERIODES = [[1, "Aujourd'hui"], [7, "7 j"], [28, "28 j"], [90, "90 j"]];
 const PLATEFORMES = [[null, "Toutes"], ["ios", "iOS"], ["android", "Android"]];
-const SECTIONS = [["direct", "En direct"], ["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "App"], ["bugs", "Bugs et frictions"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"], ["remboursements", "Remboursements"], ["courrier", "Mails à l'équipe"]];
+export const SECTIONS = [["direct", "En direct"], ["onboarding", "Onboarding"], ["paywall", "Paywall"], ["app", "App"], ["bugs", "Bugs et frictions"], ["notifs", "Notifications"], ["abos", "Rétention et abonnements"], ["remboursements", "Remboursements"], ["courrier", "Mails à l'équipe"]];
 
 // ───────── formats ─────────
 export const nb = (v) => Math.round(v ?? 0).toLocaleString("fr-FR");
@@ -614,25 +614,30 @@ const RENDUS = { remboursements, courrier, onboarding, paywall, app: dansLapp, b
 
 /** La page New data. `relire` la redessine après un changement de filtre. */
 export async function nouveau(ctx, relire) {
+  // ctx.section : celle d'une donnée ouverte par la palette (gardée), ou celle d'un rendu hors page pour son index (sans rien
+  // garder, sans minuterie ni « En direct »)
+  const indexe = !!ctx.indexation;
+  if (ctx.section && !indexe && SECTIONS.some(([id]) => id === ctx.section)) choix.section = ctx.section;
+  const section = indexe ? ctx.section : choix.section;
+  if (indexe && section === "direct") return [];
   // le pays envoyé par l'app est faux (toujours « FR ») : seul le pays des stores filtre, sur les remboursements
-  const pays = choix.section === "remboursements" ? choix.pays : null;
+  const pays = section === "remboursements" ? choix.pays : null;
   const vue = await ctx.appeler("new_data", { business: ctx.business, pays, plateforme: choix.plateforme, jours: choix.jours });
-  relireCourant = relire;
+  if (!indexe) relireCourant = relire;
   const regler = (cle) => (valeur) => { choix[cle] = valeur; rendu.calme = true; relire(); };
   const filtre = (liste, cle) => segmente(liste.map(([id, libelle]) => ({ id, libelle })), choix[cle], regler(cle));
   for (const x of vue.tableau.stores ?? []) paysVus.add(x.pays);
   for (const l of vue.tableau.remboursements?.lignes ?? []) if (l[1] === "pays") paysVus.add(l[2]);
   const menuDe = (liste, cle, aide) => menuChoix(liste.map(([id, libelle]) => ({ id, libelle })), choix[cle], regler(cle), aide);
   const vuePays = menuDe(boutonsPays([...paysVus], "Global"), "pays", "Pays du store");
-  const barreFiltres = h("div", { class: "nd-filtres" }, filtre(SECTIONS, "section"), choix.section === "remboursements" ? vuePays : null, menuDe(PERIODES, "jours", "Période"), menuDe(PLATEFORMES, "plateforme", "Plateforme"));
+  const barreFiltres = h("div", { class: "nd-filtres" }, filtre(SECTIONS, "section"), section === "remboursements" ? vuePays : null, menuDe(PERIODES, "jours", "Période"), menuDe(PLATEFORMES, "plateforme", "Plateforme"));
   const t = vue.tableau;
   const heure = (v) => new Date(v).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}${t.debut_mesures === "2026-11-25" ? " (jours entiers à partir du 26)" : ""}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (usage toutes les 20 minutes, entonnoirs et retour toutes les 3 heures). Une période plus longue ne remonte pas avant.`);
   const installs = Object.values(t.pays ?? {}).reduce((x, y) => x + y, 0);
-  const section = choix.section;
   const stores = ["paywall", "abos"].includes(section) ? parPaysStores(t, vue) : null;
   if (section === "direct") {
-    rafraichirLaPage(barreFiltres, relire);
+    if (!indexe) rafraichirLaPage(barreFiltres, relire);
     return [h("div", { class: "nd-filtres" }, filtre(SECTIONS, "section")), enDirect(ctx)];
   }
   const sansApp = !["courrier", "remboursements"].includes(section) && !t.jours.length && !installs;
@@ -641,6 +646,6 @@ export async function nouveau(ctx, relire) {
   const tete = installs > 0 && installs < MINIMUM ? tropPeu(`${nb(installs)} installs seulement dans cette vue : les taux ci-dessous ne permettent pas de conclure.`) : null;
   const v = lire(t).v;
   const bref = sansApp ? null : enBref(brefNouveau({ installs: v("tous", "installs"), essais: v("tous", "essai"), payants: v("tous", "payant") }));
-  rafraichirLaPage(barreFiltres, relire);
+  if (!indexe) rafraichirLaPage(barreFiltres, relire);
   return [barreFiltres, bref, entete, stores, tete, contenu].flat(Infinity).filter(Boolean);
 }

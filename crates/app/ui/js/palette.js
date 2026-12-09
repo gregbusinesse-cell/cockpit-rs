@@ -14,7 +14,7 @@ function normaliser(t) {
 }
 
 export function ouvrirPalette(actions) {
-  const champ = h("input", { type: "text", placeholder: "Écran, vidéo, app, tâche, action", spellcheck: "false", autocomplete: "off" });
+  const champ = h("input", { type: "text", placeholder: "Écran, donnée, vidéo, app, tâche, action", spellcheck: "false", autocomplete: "off" });
   const liste = h("div", { class: "liste", role: "listbox" });
   const pilule = glisseur(liste);
   const boite = h("div", { class: "palette verre" }, h("label", { class: "champ-palette" }, icone("loupe"), champ), liste);
@@ -49,7 +49,7 @@ export function ouvrirPalette(actions) {
         { class: "resultat", role: "option", onmousemove: () => choix !== i && choisir(i), onclick: () => lancer(r) },
         r.icone ? icone(r.icone) : avatar(r.avatar, { mini: true }),
         h("span", { class: "titre" }, r.titre),
-        r.detail && h("span", { class: "detail" }, r.detail),
+        r.detail && h("span", { class: "detail", title: r.detail }, r.detail),
       ),
     );
     liste.replaceChildren(liste.firstChild, ...(lignes.length ? lignes : [vide("Rien ne correspond.")]));

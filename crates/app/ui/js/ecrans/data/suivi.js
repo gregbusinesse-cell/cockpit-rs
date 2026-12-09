@@ -9,7 +9,7 @@ import { enBref } from "../../composants.js";
 
 const RIEN = "0, pas encore de données";
 const choix = { section: "onboarding" };
-const SECTIONS = [["onboarding", "Nouvel onboarding"], ["paywalls", "Paywalls"], ["relance", "Relance et web"], ["nouveautes", "Nouveautés"], ["pays", "Pays et versions"], ["manque", "À ajouter dans l'app"]];
+export const SECTIONS = [["onboarding", "Nouvel onboarding"], ["paywalls", "Paywalls"], ["relance", "Relance et web"], ["nouveautes", "Nouveautés"], ["pays", "Pays et versions"], ["manque", "À ajouter dans l'app"]];
 
 // les pages du nouvel onboarding, dans l'ordre du parcours (z_<nom>)
 const PAGES = [["splash", "Écran d'ouverture"], ["hello", "Bonjour"], ["restrictions", "Choix des restrictions"], ["restriction", "Nom de la restriction"], ["name", "Prénom"], ["nice", "Enchanté"], ["forWho", "Pour qui"], ["since", "Depuis quand (ou semaines de grossesse)"], ["dietitians", "Diététiciens"], ["noMore", "« Fini les doutes »"], ["noMoreReply", "Réponse à « Fini les doutes »"], ["expert", "L'experte"], ["ready", "Prêt"], ["why", "Pourquoi"], ["looks", "Les apparences"], ["feel", "Le ressenti"], ["specialty", "Spécialité"], ["reviews", "Avis"], ["aisle", "Rayon ou panier"], ["product", "Un produit"], ["days", "Jours de courses"], ["hours", "Heure des courses"], ["shelf", "En rayon"], ["analysis", "Analyse"], ["trap", "Jeu du panier piégé"], ["store", "Magasin"], ["people", "Les proches"], ["recipes", "Recettes"], ["cooking", "Cuisine"], ["everywhere", "Partout"], ["plan", "Votre plan"], ["withZest", "Avec Zest"], ["commit", "Engagement"]];
@@ -138,8 +138,11 @@ const RENDUS = { onboarding, paywalls, relance, nouveautes, pays, manque };
 
 /** La page Suivi. `relire` la redessine après un choix. */
 export async function suivi(ctx, relire) {
+  // ctx.section : celle d'une donnée ouverte par la palette (gardée), ou celle d'un rendu hors page pour son index (sans rien garder)
+  if (ctx.section && !ctx.indexation && SECTIONS.some(([id]) => id === ctx.section)) choix.section = ctx.section;
+  const section = ctx.indexation ? ctx.section : choix.section;
   const s = await ctx.appeler("suivi", { business: ctx.business });
-  const sections = segmente(SECTIONS.map(([id, libelle]) => ({ id, libelle })), choix.section, (v) => { choix.section = v; rendu.calme = true; relire(); });
+  const sections = segmente(SECTIONS.map(([id, libelle]) => ({ id, libelle })), section, (v) => { choix.section = v; rendu.calme = true; relire(); });
   const heure = s?.calcule ? new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   return [
     h("div", { class: "nd-filtres" }, sections),
@@ -147,6 +150,6 @@ export async function suivi(ctx, relire) {
     note(heure
       ? `Sept derniers jours, appareils de l'équipe retirés. Recalculé toutes les heures sur le serveur ; dernier calcul le ${heure}. Sur l'onboarding, une case de moins de 5 appareils est masquée.`
       : "Les comptes ne sont pas encore calculés sur le serveur : tout s'affiche à zéro."),
-    RENDUS[choix.section](index(s ?? {})),
+    RENDUS[section](index(s ?? {})),
   ].flat(Infinity).filter(Boolean);
 }

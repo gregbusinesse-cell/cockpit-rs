@@ -11,6 +11,8 @@ js/pont.js          appeler, ecouter, lien, image, fichier, toast, fenetre
 js/format.js        nombres, argent, dates (heure de Paris) au format français
 js/composants.js    h(), animations, composants
 js/palette.js       la palette ⌘K (Ctrl+K hors Mac)
+js/metriques.js     la recherche par mots des chiffres de la palette
+js/index_metriques.js  l'index de ces chiffres, relevé sur les écrans dessinés hors de la page
 js/app.js           la racine : barre, écrans, raccourcis, rafraîchissement
 js/ecrans/<id>.js   un module par écran, chargé à la demande
 ```
@@ -57,7 +59,8 @@ Le contexte :
 | `version`, `maintenant`, `rafraichi` | la version de la base, l'heure du rendu, faux au premier rendu |
 | `page.sousTitre(t)`, `page.outils(...n)` | l'en-tête |
 | `abonner(fn) -> arrêt` | voir plus haut |
-| `choix` | `{ genre, id }` quand la palette ou `montrer` ouvre l'écran sur un résultat (`video`, `app`, `tache`), null sinon ; valable pour ce seul rendu |
+| `choix` | `{ genre, id }` quand la palette ou `montrer` ouvre l'écran sur un résultat (`video`, `app`, `tache`), `{ genre: "metrique", onglet, section }` quand elle ouvre un chiffre, null sinon ; valable pour ce seul rendu |
+| `indexation` | vrai pour un rendu hors page de l'index des chiffres de la palette (`js/index_metriques.js`, avec `onglet` et `section` pour Data) : ne rien garder de l'écran affiché, aucune minuterie |
 
 ## Appeler Rust
 

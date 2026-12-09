@@ -69,6 +69,8 @@ input, textarea, [contenteditable] { user-select: text; }
 .navigation .groupe { display: inline-flex; gap: var(--e-xs); padding: var(--e-s); box-shadow: none; }
 .navigation .groupe.gauche { justify-self: end; }
 .navigation .groupe.droite { justify-self: start; }
+/* une seule pilule : pas de colonne vide à droite de la marque, sinon la barre déborde et cache la croix */
+.navigation.sans-droite { grid-template-columns: auto auto; }
 .navigation .marque { display: inline-flex; align-items: center; gap: var(--e-m); font: var(--f-marque); letter-spacing: var(--i-marque); }
 .item-nav {
   position: relative;
@@ -240,8 +242,15 @@ input, textarea, [contenteditable] { user-select: text; }
   color: var(--secondaire);
 }
 .palette .resultat.actif { color: var(--texte); }
-.palette .resultat .titre { flex: 1; font: var(--f-ligne); color: var(--texte); }
-.palette .resultat .detail { font: var(--f-mini); color: var(--tertiaire); }
+.palette .resultat .titre { flex: 1; min-width: 0; font: var(--f-ligne); color: var(--texte); }
+.palette .resultat .detail { max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--f-mini); color: var(--tertiaire); }
+
+/* la donnée ouverte depuis la palette, éclairée un instant (une ligne de tableau n'a pas de boîte : ses cases s'éclairent) */
+.metrique-vue, .nd-ligne.metrique-vue > span { animation: metrique-vue var(--duree-surlignage) ease-out; }
+@keyframes metrique-vue {
+  from, 50% { background-color: var(--blanc-actif); box-shadow: 0 0 0 calc(2 * var(--filet)) var(--accent); }
+}
+@media (prefers-reduced-motion: reduce) { .metrique-vue, .nd-ligne.metrique-vue > span { animation: none; } }
 .palette .liste > .glisseur { background: var(--blanc-actif); box-shadow: none; }
 .palette .vide { min-height: var(--t-vide); }
 

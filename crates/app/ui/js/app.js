@@ -17,7 +17,8 @@
 //   plateforme               "macos", "windows" ou "linux"
 //   version, maintenant      la version de la base, l'heure du rendu (Date)
 //   rafraichi                faux au premier rendu, vrai ensuite
-//   choix                    ce que la palette a choisi de montrer ({ genre: "video" | "app" | "tache", id }), au seul rendu qui suit, sinon null
+//   choix                    ce que la palette a choisi de montrer ({ genre: "video" | "app" | "tache", id }, ou { genre: "metrique", onglet, section }), au seul rendu qui suit, sinon null
+//   indexation               vrai pour un rendu hors page de l'index des chiffres (index_metriques.js) : ne rien garder, aucune minuterie
 //   page.sousTitre(texte), page.outils(...noeuds)   l'en-tête de la page
 //   abonner(fn) -> arrêt     fn(ctx) remplace le re-rendu complet tant que l'écran est affiché
 
@@ -25,6 +26,8 @@ import { appeler, ecouter, lien, image, fichier, fenetre, toast } from "./pont.j
 import { h, remplacer, icone, marque, avatar, point, surtitre, segmente, glisseur, entree, rendu, sobre, jeton, nombreJeton } from "./composants.js";
 import * as F from "./format.js";
 import { ouvrirPalette } from "./palette.js";
+import { trouver } from "./metriques.js";
+import { indexer, surligner } from "./index_metriques.js";
 
 let ECRANS = [
   { id: "app", titre: "Accueil" },
@@ -91,7 +94,7 @@ function construireBarre() {
   if (NAVIGATION === GAUCHE) droite.style.display = "none";
   barre.navigation = h(
     "nav",
-    { class: "navigation", "data-tauri-drag-region": true },
+    { class: NAVIGATION === GAUCHE ? "navigation sans-droite" : "navigation", "data-tauri-drag-region": true },
     gauche,
     h("div", { class: "marque", "data-tauri-drag-region": true }, marque(), "Cockpit"),
     droite,
@@ -422,16 +425,56 @@ function montrerTrouve(t) {
   else aller(ecran);
 }
 
+// les chiffres des écrans, relevés hors page (index_metriques.js) ; relus au plus toutes les 2 minutes ou au changement de business
+const FRAICHEUR_INDEX = 2 * 60_000;
+let index = { business: undefined, quand: 0, entrees: null, enCours: null };
+
+function indexMetriques() {
+  const business = etat.business;
+  if ((index.business !== business || Date.now() - index.quand > FRAICHEUR_INDEX) && !index.enCours) {
+    const enCours = indexer({
+      ecrans: ECRANS,
+      invite,
+      titreEcran: (id) => ECRANS.find((e) => e.id === id)?.titre ?? id,
+      contexte: (extra) => ({ ...contexte(true), choix: null, aller() {}, montrer() {}, page: { sousTitre() {}, outils() {} }, abonner: () => () => {}, ...extra }),
+    })
+      .then((entrees) => {
+        if (business === etat.business) index = { ...index, business, quand: Date.now(), entrees };
+        return entrees;
+      })
+      .finally(() => {
+        if (index.enCours === enCours) index.enCours = null;
+      });
+    index.enCours = enCours;
+  }
+  return index.entrees && index.business === business ? Promise.resolve(index.entrees) : index.enCours;
+}
+
+function montrerMetrique(m) {
+  etat.choix = { genre: "metrique", onglet: m.onglet, section: m.section };
+  const fait = courant?.id === m.ecran ? enFile(() => rendreCourant(true)) : aller(m.ecran);
+  Promise.resolve(fait).then(() => enFile(async () => courant?.id === m.ecran && surligner(courant.contenu, m)));
+}
+
 function chercher(texte) {
-  if (invite) return Promise.resolve([]);
-  return appeler("chercher", { business: etat.business, requete: texte }).then((trouves) =>
-    trouves.map((t) => ({ icone: TROUVES[t.genre], titre: t.titre, detail: t.detail, faire: () => montrerTrouve(t) })),
+  // un index en panne n'empêche pas les autres résultats ; l'erreur va à la console, comme celles de la palette
+  const metriques = indexMetriques().then(
+    (entrees) => trouver(entrees, texte).map((m) => ({ icone: m.ecran, titre: m.titre, detail: [m.chemin, m.groupe, m.valeur].filter(Boolean).join(" · "), faire: () => montrerMetrique(m) })),
+    (e) => (console.error(e), []),
   );
+  const base = invite
+    ? []
+    : appeler("chercher", { business: etat.business, requete: texte }).then((trouves) =>
+        trouves.map((t) => ({ icone: TROUVES[t.genre], titre: t.titre, detail: t.detail, faire: () => montrerTrouve(t) })),
+      );
+  return Promise.all([metriques, base]).then(([a, b]) => [...a, ...b]);
 }
 
 function palette() {
   // ⌘K referme une palette ouverte
   if (fermerPalette?.()) return;
+  // relit l'index des chiffres s'il a vieilli, pendant qu'on tape
+  indexMetriques().catch((e) => console.error(e));
   const f = etat.fenetre;
   fermerPalette = ouvrirPalette({
     resultats: () => [
@@ -484,6 +527,8 @@ async function demarrer() {
   document.body.append(h("div", { class: "lueur" }), h("div", { class: "racine" }, construireBarre(), h("main", { class: "zone" })));
   document.addEventListener("keydown", clavier);
   await aller(ecran);
+  // l'index des chiffres de la palette se prépare tout de suite, pour qu'un premier ⌘K trouve déjà les données
+  indexMetriques().catch((e) => console.error(e));
   // premier lancement sur un PC qui n'est pas celui du propriétaire : proposer de rejoindre une équipe
   if (!invite && !r.ecran && !(await appeler("equipe_etat")).proprietaire) await aller("equipe");
   await ecouter("cockpit", () => rafraichir(false));

@@ -19,7 +19,7 @@ import { categories } from "../composants.js";
 
 let dernier = null;
 let onglet = "blocs";
-const ONGLETS = [
+export const ONGLETS = [
   { id: "blocs", libelle: "Tableau de bord" },
   { id: "segments", libelle: "Segments" },
   { id: "nouveau", libelle: "New data" },
@@ -37,10 +37,23 @@ function choisirOnglet(id) {
 }
 
 async function rendre(racine, ctx) {
-  dernier = { racine, ctx };
+  // la palette ouvre une donnée : son onglet, et sa section pour ce seul rendu
+  let sectionChoisie = null;
+  if (ctx.choix?.genre === "metrique") {
+    if (ONGLETS.some((o) => o.id === ctx.choix.onglet)) onglet = ctx.choix.onglet;
+    sectionChoisie = ctx.choix.section;
+    ctx = { ...ctx, choix: null };
+  }
+  // un rendu hors page pour l'index de la palette (ctx.indexation) dessine l'onglet demandé sans toucher à celui affiché
+  const indexe = !!ctx.indexation;
+  if (!indexe) dernier = { racine, ctx };
+  let actif = indexe ? ctx.onglet : onglet;
   // « Tableau de bord » lit Supabase avec la clé du propriétaire : un invité ne l'a pas
-  if (ctx.invite && onglet === "blocs") onglet = "segments";
-  const onglets = () => segmente(ONGLETS.filter((o) => !ctx.invite || o.id !== "blocs"), onglet, choisirOnglet);
+  if (ctx.invite && actif === "blocs") {
+    actif = "segments";
+    if (!indexe) onglet = actif;
+  }
+  const onglets = () => segmente(ONGLETS.filter((o) => !ctx.invite || o.id !== "blocs"), actif, choisirOnglet);
   // « Stats » = les tableaux, « Graphiques » = les mêmes en barres ; chaque tableau a aussi son propre bouton.
   const vues = () => segmente([{ id: "stats", libelle: "Stats" }, { id: "graphiques", libelle: "Graphiques" }], vueChoisie(), (v) => {
     choisirVue(v);
@@ -58,16 +71,15 @@ async function rendre(racine, ctx) {
     liens: ["Ce que ramène chaque lien", liens_page, false],
     nouveau: ["Ce que l'app mesure dans Supabase", nouveau, true],
   };
-  if (PAGES[onglet]) {
-    const [texte, page, avecVues] = PAGES[onglet];
-    const ouvert = onglet;
+  if (PAGES[actif]) {
+    const [texte, page, avecVues] = PAGES[actif];
     ctx.page.sousTitre(texte);
-    const contenu = await page(ctx, () => rendre(racine, ctx));
-    if (onglet === ouvert) racine.replaceChildren(...uneLigne([onglets()], contenu, avecVues ? [vues()] : []));
+    const contenu = await page(sectionChoisie ? { ...ctx, section: sectionChoisie } : ctx, () => rendre(racine, ctx));
+    if (indexe || onglet === actif) racine.replaceChildren(...uneLigne([onglets()], contenu, avecVues ? [vues()] : []));
     return;
   }
   const vue = await ctx.appeler("data", { business: ctx.business, periode: etat.periode, build: etat.build });
-  dernier = { racine, ctx };
+  if (!indexe) dernier = { racine, ctx };
   // un build absent de ce business retombe sur la période
   etat.build = vue.build;
   ctx.page.sousTitre(vue.sousTitre);
@@ -76,7 +88,7 @@ async function rendre(racine, ctx) {
     choixBoutique(ctx, vue.boutique),
     segmente(vue.periodes, vue.periode, (p) => choisir(p, null)),
   ];
-  const ancien = onglet === "ancien";
+  const ancien = actif === "ancien";
   const arbreSection = ancien || vue.build ? [titreSection("Arbre des installs", vue.arbre.texte), await arbre(ctx, vue.arbre)] : [];
   const avertissement = h("div", { class: "nd-note" }, "Ancien suivi PostHog, gardé comme archive : les versions récentes de l'app ne l'alimentent presque plus, ces chiffres ne décrivent donc plus les nouveaux utilisateurs. Les mesures à jour sont dans New data.");
   // le brut et le net de RevenueCat, avec ses propres découpages par boutique et par pays

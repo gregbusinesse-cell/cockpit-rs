@@ -107,6 +107,17 @@ function marches(c) {
     h("div", { class: "bl-conversion" }, h("span", null, "Conversion"), h("b", null, ecrit(c.conversion?.v, "%")), ecartPastille(c.conversion)));
 }
 
+function winback(etiquettes) {
+  const lines = etiquettes.map((e) => [
+    e.etiquette,
+    e.vus.v ?? 0,
+    `${nb(e.vus.v)} appareils · ${nb(e.lance.v)} ont lancé · ${nb(e.paye.v)} ont payé`,
+    e.conversion?.v != null ? dec(e.conversion.v) + " %" : "—",
+    e.conversion?.a != null ? dec(e.conversion.a) + " %" : "—",
+  ]);
+  return lines.length ? barresH("Suivi de relance par étiquette", lines, "appareils ayant vu l'offre") : null;
+}
+
 function paywall(p) {
   const types = p.types ?? [];
   const conv = types.length ? bloc(
@@ -118,6 +129,7 @@ function paywall(p) {
       aide: (i) => `${types[i].nom} : ${nb(types[i].convertis?.v)} sur ${nb(types[i].vus?.v)} (avant ${nb(types[i].convertis?.a)} sur ${nb(types[i].vus?.a)})`,
       hauteur: "var(--t-graphique)",
     })) : null;
+  const etiquettes = p.winback_etiquettes ?? [];
   return [
     titreBloc("Paywall"),
     grille(null, [
@@ -130,6 +142,7 @@ function paywall(p) {
     grille("Les 4 paywalls", types.map((t) => kase(t.nom, t.conversion, { detail: `${nb(t.convertis?.v)} / ${nb(t.vus?.v)}` }))),
     conv,
     h("div", { class: "ia-groupe" }, surtitre("Relance -50 %, par chemin"), h("div", { class: "bl-chemins" }, (p.chemins ?? []).map(marches))),
+    winback(etiquettes),
   ];
 }
 

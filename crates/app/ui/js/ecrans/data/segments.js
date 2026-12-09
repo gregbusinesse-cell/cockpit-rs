@@ -242,9 +242,13 @@ function paywalls(s, g, relire) {
     maj ? note("Seulement les installs dont la première version est la 2.2.10 ou plus (arrivée le 7 déc.). Peu de recul : attendre quelques centaines de vues par paywall avant de conclure.") : null,
     total ? cartesAnimees([["Installs", total.installs], ["Paywall vu", total.paywall, `${dec((100 * total.paywall) / total.installs)} % des installs`],
       ["Achat lancé", total.lances, `${dec((100 * total.lances) / (total.paywall || 1))} % des vus`], ["Achat réussi dans l'app", total.achats, `${dec((100 * total.achats) / (total.paywall || 1))} % des vus`]]) : null,
-    tableColoree("Chaque offre", ["Offre", "Achat lancé", "Annulé", "En essai", "A payé"],
-      offres.map((x) => [OFFRES[x.offre] ?? x.offre, { nombre: x.lances }, part(x.annules, x.lances, true), x.offre === "mensuel" ? part(x.essais, x.lances) : "pas d'essai", part(x.payants, x.lances)]),
-      "en part des achats lancés ; annulé : fenêtre de paiement Apple ou Google fermée sans payer ; vert le meilleur, rouge le pire, gris : trop peu pour juger"),
+    tableColoree("Chaque offre", ["Offre", "Achat lancé", "Annulé", "Essais (RevenueCat)", "Payés (RevenueCat)"],
+      offres.map((x) => {
+        const rc = (s.revenuecat_paywall ?? []).find((r) => r.v === choix.versions && r.offre === x.offre);
+        return [OFFRES[x.offre] ?? x.offre, { nombre: x.lances }, part(x.annules, x.lances, true),
+          x.offre === "mensuel" ? { nombre: rc?.essais ?? x.essais } : "pas d'essai", { nombre: rc?.payants ?? x.payants }];
+      }),
+      "lancé et annulé : vus par l'app (annulé = fenêtre de paiement Apple ou Google fermée sans payer) ; essais et payés : les chiffres de RevenueCat, tous les achats de la période même sans compte"),
     gestesPage(rangs("page")),
     CHEMINS.map(([id, titre, explication]) => chemin(id, titre, rangs(id), explication,
       (s.suites_paywall ?? []).find((x) => x.v === choix.versions && x.parcours === id))),

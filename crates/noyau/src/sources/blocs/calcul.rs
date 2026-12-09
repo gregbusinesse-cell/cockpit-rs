@@ -13,7 +13,8 @@ pub const ACTIFS_PAYS: usize = 20;
 const RECUL_ESSAIS: i64 = 3 * 86_400;
 
 /// Un événement de `public.app_events`, réduit à ce que le calcul lit. `a`, `b`, `c`, `n` dépendent de l'événement
-/// (voir `champs` dans `blocs.rs`).
+/// (voir `champs` dans `blocs.rs`). Pour les événements winback, `trigger_source` et `winback_tag` contiennent
+/// les propriétés correspondantes (ou des valeurs inférées).
 #[derive(Debug, Clone, Default)]
 pub struct Ev {
     pub dev: u32,
@@ -26,6 +27,8 @@ pub struct Ev {
     pub b: Option<String>,
     pub c: Option<String>,
     pub n: Option<f64>,
+    pub trigger_source: Option<String>,
+    pub winback_tag: Option<String>,
 }
 
 /// Une ligne de `store_events` (production).
@@ -358,6 +361,69 @@ fn essais(v: &Vue, f: Fen) -> (usize, usize) {
     (debuts.len(), annules.len())
 }
 
+/// Déduit le `winback_tag` depuis `trigger_source` si absent.
+fn deduit_tag(e: &Ev) -> Option<String> {
+    if let Some(tag) = &e.winback_tag {
+        return Some(tag.clone());
+    }
+    e.trigger_source.as_deref().map(|source| {
+        match source {
+            "paywall_close" | "scan_abandon" => "transaction_abandonnee".to_string(),
+            "expiring_notification" => "notif_3min".to_string(),
+            _ => "relance_autre".to_string(),
+        }
+    })
+}
+
+/// Les statistiques winback par étiquette : appareils ayant vu, lancé l'achat, payé.
+fn winback_par_etiquette(v: &Vue, f: Fen) -> BTreeMap<String, (usize, usize, usize)> {
+    let mut par_etiquette: BTreeMap<String, HashSet<u32>> = BTreeMap::new();
+    let mut par_etiquette_lance: BTreeMap<String, HashSet<u32>> = BTreeMap::new();
+    let mut par_etiquette_paye: BTreeMap<String, HashSet<u32>> = BTreeMap::new();
+
+    // Événements winback vus (page_viewed)
+    for e in v.evs("winback_page_viewed", f) {
+        if let Some(tag) = deduit_tag(e) {
+            par_etiquette.entry(tag).or_default().insert(e.dev);
+        }
+    }
+
+    // Achats lancés
+    for e in v.evs("winback_purchase_started", f) {
+        if let Some(tag) = deduit_tag(e) {
+            par_etiquette_lance.entry(tag).or_default().insert(e.dev);
+        }
+    }
+
+    // Achats réussis
+    for e in v.evs("winback_purchased", f) {
+        if let Some(tag) = deduit_tag(e) {
+            par_etiquette_paye.entry(tag).or_default().insert(e.dev);
+        }
+    }
+
+    // Fusion des étiquettes vues et calcul des statistiques
+    let mut resultat = BTreeMap::new();
+    for (tag, devs_vus) in par_etiquette {
+        let lance = par_etiquette_lance.get(&tag).map(|d| d.len()).unwrap_or(0);
+        let paye = par_etiquette_paye.get(&tag).map(|d| d.len()).unwrap_or(0);
+        resultat.insert(tag, (devs_vus.len(), lance, paye));
+    }
+    // Ajouter les étiquettes lancées ou payées mais non vues
+    for (tag, devs) in par_etiquette_lance {
+        if !resultat.contains_key(&tag) {
+            let paye = par_etiquette_paye.get(&tag).map(|d| d.len()).unwrap_or(0);
+            resultat.insert(tag, (0, devs.len(), paye));
+        }
+    }
+    for (tag, devs) in par_etiquette_paye {
+        if !resultat.contains_key(&tag) {
+            resultat.insert(tag, (0, 0, devs.len()));
+        }
+    }
+    resultat
+}
+
 fn paywall(v: &Vue, c: Fen, p: Fen) -> Value {
     let tc = types_paywall(v, c);
     let tp = types_paywall(v, p);
@@ -394,6 +460,21 @@ fn paywall(v: &Vue, c: Fen, p: Fen) -> Value {
     let vus_p = v.devs(&["paywall_shown"], p).len();
     let achats_c = v.evs_de(&ACHATS, c).map(|e| e.dev).collect::<HashSet<_>>().len();
     let achats_p = v.evs_de(&ACHATS, p).map(|e| e.dev).collect::<HashSet<_>>().len();
+
+    // Statistiques winback par étiquette
+    let wb_c = winback_par_etiquette(v, c);
+    let wb_p = winback_par_etiquette(v, p);
+    let winback_etiquettes: Vec<Value> = wb_c.iter().map(|(etiq, (vus, lance, paye))| {
+        let (vus_p, lance_p, paye_p) = wb_p.get(etiq).copied().unwrap_or((0, 0, 0));
+        json!({
+            "etiquette": etiq,
+            "vus": k(Some(*vus as f64), Some(vus_p as f64), *vus, vus_p, "nb", 1),
+            "lance": k(Some(*lance as f64), Some(lance_p as f64), *vus, vus_p, "nb", 1),
+            "paye": k(Some(*paye as f64), Some(paye_p as f64), *vus, vus_p, "nb", 1),
+            "conversion": k(part(*paye, *vus), part(paye_p, vus_p), *vus, vus_p, "%", 1),
+        })
+    }).collect();
+
     json!({
         "vus": k(Some(vus_c as f64), Some(vus_p as f64), vus_c, vus_p, "nb", 1),
         "achats": k(Some(achats_c as f64), Some(achats_p as f64), vus_c, vus_p, "nb", 1),
@@ -402,6 +483,7 @@ fn paywall(v: &Vue, c: Fen, p: Fen) -> Value {
         "chemins": chemins,
         "essais": k(Some(ec as f64), Some(ep as f64), ec, ep, "nb", 1),
         "essais_annules": k(part(ac, ec), part(ap, ep), ec, ep, "%", -1),
+        "winback_etiquettes": winback_etiquettes,
     })
 }
 

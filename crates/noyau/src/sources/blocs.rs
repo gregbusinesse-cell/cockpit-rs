@@ -51,7 +51,7 @@ const GROUPES: [Groupe; 6] = [
     Groupe { nom: "resumes", filtre: "event=eq.session_summary", select: "n:props->>duration_s", jours: 15 },
     Groupe { nom: "paywall",
              filtre: "event=in.(paywall_shown,paywall_step,premium_exit_offer,purchase_completed,subscription_success,winback_widget_shown,winback_widget_tapped,winback_page_viewed,winback_purchase_started,winback_purchased)",
-             select: "src:props->>source,var:props->>paywall_variant,step:props->>step,prod:props->>product_id,act:props->>action,des:props->>design",
+             select: "src:props->>source,var:props->>paywall_variant,step:props->>step,prod:props->>product_id,act:props->>action,des:props->>design,trig:props->>trigger_source,wbtag:props->>winback_tag",
              jours: 15 },
     Groupe { nom: "usage",
              filtre: "event=in.(scan_completed,scan_quota_exhausted,lookup_found,lookup_not_found,product_photo_sent,ingredients_photo_sent,product_submission_submitted,list_created,courses_v7_new_list_created,list_item_added,catalog_product_added_to_list,list_item_checked,list_opened,recipe_opened,recipe_cook_started,engagement_tab_viewed,engagement_leaderboard_viewed,quiz_finished,engagement_rating_tapped,zest_created,catalog_search_submitted)",
@@ -162,11 +162,16 @@ fn champs(groupe: &str, r: &Map<String, Value>, e: &mut Ev) {
         "onboarding" => { e.a = texte(r, "a"); e.n = nombre(r, "n"); }
         "sessions" => { e.a = tier.or_else(|| texte(r, "a")); e.n = nombre(r, "n").or_else(|| nombre(r, "n2")); }
         "resumes" => e.n = nombre(r, "n"),
-        "paywall" => match e.event.as_str() {
-            "paywall_shown" => { e.a = texte(r, "src"); e.b = texte(r, "var"); }
-            "paywall_step" => { e.a = texte(r, "step"); e.b = texte(r, "des"); }
-            "premium_exit_offer" => { e.a = texte(r, "step"); e.b = texte(r, "act"); }
-            _ => e.a = texte(r, "prod"),
+        "paywall" => {
+            // Extraction des propriétés winback
+            e.trigger_source = texte(r, "trig");
+            e.winback_tag = texte(r, "wbtag");
+            match e.event.as_str() {
+                "paywall_shown" => { e.a = texte(r, "src"); e.b = texte(r, "var"); }
+                "paywall_step" => { e.a = texte(r, "step"); e.b = texte(r, "des"); }
+                "premium_exit_offer" => { e.a = texte(r, "step"); e.b = texte(r, "act"); }
+                _ => e.a = texte(r, "prod"),
+            }
         },
         "usage" => {
             e.c = tier;

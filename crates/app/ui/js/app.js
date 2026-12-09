@@ -40,7 +40,7 @@ let ECRANS = [
 // un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
 const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
 let invite = false;
-let NAVIGATION = 8;
+let NAVIGATION = 7;
 let GAUCHE = 7;
 const HORLOGE = 30_000;
 
@@ -88,7 +88,7 @@ function construireBarre() {
   const gauche = h("div", { class: "groupe gauche verre capsule" }, barre.items.slice(0, GAUCHE));
   const droite = h("div", { class: "groupe droite verre capsule" }, barre.items.slice(GAUCHE));
   barre.pilules = [glisseur(gauche), glisseur(droite)];
-  if (NAVIGATION === GAUCHE) droite.style.visibility = "hidden";
+  if (NAVIGATION === GAUCHE) droite.style.display = "none";
   barre.navigation = h(
     "nav",
     { class: "navigation", "data-tauri-drag-region": true },
@@ -110,7 +110,6 @@ function construireBarre() {
   // le dernier bouton d'un invité mène à l'Équipe : il n'a rien d'autre à régler
   if (invite) outils[outils.length - 1] = h("button", { class: "bouton-capsule verre capsule", onclick: () => aller("equipe") }, h("span", { class: "tag" }, "Équipe"));
   if (!mac) {
-    outils.push(h("button", { class: "bouton-capsule verre capsule agrandir", title: "Agrandir la fenêtre, ou la remettre à sa taille", onclick: () => appeler("agrandir").catch(signaler) }, icone("agrandir"), h("span", { class: "tag" }, "Agrandir")));
     outils.push(boutonsFenetre());
   }
   return h(

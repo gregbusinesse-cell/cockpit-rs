@@ -40,8 +40,8 @@ let ECRANS = [
 // un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
 const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
 let invite = false;
-let NAVIGATION = 7;
-let GAUCHE = 5;
+let NAVIGATION = 8;
+let GAUCHE = 7;
 const HORLOGE = 30_000;
 
 const etat = { ecran: "app", business: null, fenetre: null, version: -1, choix: null };
@@ -102,7 +102,7 @@ function construireBarre() {
   barre.actualiser = h("button", { class: "bouton-capsule verre capsule rond", onclick: () => relancer() }, icone("relancer"));
   const outils = [
     (barre.sources = h("button", { class: "bouton-capsule verre capsule bande-sources", onclick: () => aller("sante") }, barre.points, barre.texteSources, barre.bulle)),
-    h("button", { class: "bouton-capsule verre capsule", title: "Rechercher", onclick: () => palette() }, icone("loupe"), h("span", { class: "tag" }, raccourci("K"))),
+    h("button", { class: "bouton-capsule verre capsule", title: `Rechercher (${raccourci("K")})`, onclick: () => palette() }, icone("loupe")),
     barre.actualiser,
     (barre.maj = h("button", { class: "bouton-capsule verre capsule", title: "Cherche une nouvelle version de Cockpit, l'installe et relance l'app", onclick: () => actualiserApp() }, h("span", { class: "tag" }, "Actualiser"))),
     h("button", { class: "bouton-capsule verre capsule rond", title: `Réglages (${raccourci(",")})`, onclick: () => aller("reglages") }, icone("reglages")),

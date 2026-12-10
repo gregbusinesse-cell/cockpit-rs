@@ -26,7 +26,6 @@ pub const PAYS_STORE: [&str; 5] = ["FR", "US", "CH", "BE", "autres"];
 /// La série d'un pays du store.
 pub fn dans_pays(serie: &str, pays: &str) -> String { format!("{serie}@{pays}") }
 pub const MRR_BRUT: &str = "mrr_brut";
-pub const MRR_NET: &str = "mrr_net";
 pub const ABONNES: &str = "abonnes";
 pub const ESSAIS_ACTIFS: &str = "essais_actifs";
 pub const REVENU_28J: &str = "revenu_28j";
@@ -38,7 +37,6 @@ pub const REVENU_EUR: &str = "revenu_eur";
 pub const REVENU_28J_EUR: &str = "revenu_28j_eur";
 // Adapty (coexiste avec RevenueCat)
 pub const REVENU_ADAPTY: &str = "revenu_adapty";
-pub const REVENU_NET_ADAPTY: &str = "revenu_net_adapty";
 pub const ABONNES_ADAPTY: &str = "abonnes_adapty";
 pub const ESSAIS_ACTIFS_ADAPTY: &str = "essais_actifs_adapty";
 pub const ACHATS_ADAPTY: &str = "achats_adapty";
@@ -64,8 +62,6 @@ pub fn q429_ia(fournisseur: &str) -> String { format!("q429_ia.{fournisseur}") }
 pub fn erreurs_ia(fournisseur: &str) -> String { format!("err_ia.{fournisseur}") }
 pub fn latence_ia(fournisseur: &str) -> String { format!("ms_ia.{fournisseur}") }
 
-/// Ce qui reste d'un revenu brut après TVA et commission des stores.
-pub const PART_NETTE: f64 = 0.72;
 /// Taux approché, pour les seuls coûts d'IA et de voix facturés en dollars. Les revenus ne passent jamais par lui :
 /// RevenueCat les donne en euros.
 pub const EUR_PAR_USD: f64 = 0.92;
@@ -92,9 +88,9 @@ impl Boutique {
         store.somme(business, TELECHARGEMENTS, &parts, jour)
     }
 
-    pub const SEPAREES: [&'static str; 26] = [
+    pub const SEPAREES: [&'static str; 25] = [
         ACTIFS, ACTIFS_J7, ACTIFS_HEURE, INSTALLS, INSTALLS_J7, ESSAIS, ESSAIS_J7, RONDS, RONDS_J7,
-        ACHATS, MRR_BRUT, MRR_NET, ABONNES, ESSAIS_ACTIFS, REVENU_28J, REVENU, NOUVEAUX_CLIENTS, TELECHARGEMENTS,
+        ACHATS, MRR_BRUT, ABONNES, ESSAIS_ACTIFS, REVENU_28J, REVENU, NOUVEAUX_CLIENTS, TELECHARGEMENTS,
         MRR_EUR, REVENU_EUR, REVENU_28J_EUR, VENTES_NET, VENTES_BRUT, VENTES_REMBOURSE, VENTES_NB, VENTES_ESSAIS,
     ];
 

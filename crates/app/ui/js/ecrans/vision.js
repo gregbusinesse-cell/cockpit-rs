@@ -41,9 +41,26 @@ function blocVision(titre, b) {
 
 function rapport(c) {
   const blocs = [blocVision("Onboarding", c.onboarding), blocVision("Paywall", c.paywall), blocVision("In-app", c.in_app)].filter(Boolean);
+  const actionsClassees = (c.actions_classées ?? []).length ? h("div", { class: "vision-bloc verre" },
+    h("h3", { class: "vision-titre" }, "Actions classées"),
+    h("ul", { class: "vision-liste" }, (c.actions_classées ?? []).map((a) =>
+      h("li", { class: "vision-action" },
+        h("b", null, a.action),
+        h("span", null, ` (impact: ${a.impact}, effort: ${a.effort})`),
+        h("br"),
+        h("small", null, a.source))))) : null;
+  const donneesAjouter = (c.données_a_ajouter ?? []).length ? h("div", { class: "vision-bloc verre" },
+    h("h3", { class: "vision-titre" }, "Données à ajouter"),
+    h("ul", { class: "vision-liste" }, (c.données_a_ajouter ?? []).map((d) => h("li", null, d)))) : null;
+  const donneesPeperimees = (c.données_inutiles_ou_périmées ?? []).length ? h("div", { class: "vision-bloc verre" },
+    h("h3", { class: "vision-titre" }, "Données inutiles/périmées"),
+    h("ul", { class: "vision-liste" }, (c.données_inutiles_ou_périmées ?? []).map((d) => h("li", null, d)))) : null;
   return [
     c.synopsis && h("p", { class: "vision-texte" }, c.synopsis),
     blocs.length ? h("div", { class: "vision-blocs" }, blocs) : null,
+    actionsClassees,
+    donneesAjouter,
+    donneesPeperimees,
   ].filter(Boolean);
 }
 
@@ -73,7 +90,12 @@ async function rendre(racine, ctx) {
   }
   const [premier] = v.rapports;
   const c = premier.contenu ?? {};
+  const dateRapport = new Date((c.date ?? premier.date) + "T00:00");
+  const heuresEcoulees = (Date.now() - dateRapport) / (1000 * 60 * 60);
+  const bandeauPeriode = heuresEcoulees > 26 ? h("div", { class: "vision-bandeau-perime" },
+    `⚠ Rapport de ${jourLong(c.date ?? premier.date)} (${Math.floor(heuresEcoulees)}h). À jour après prochain passage 00h00.`) : null;
   racine.replaceChildren(...[
+    bandeauPeriode,
     h("div", { class: "vision-synopsis verre" }, surtitre(jourLong(c.date ?? premier.date)), ...rapport(c)),
     historique(v.rapports, c),
   ].filter(Boolean));

@@ -1,22 +1,22 @@
 {
   "date": "2026-12-10",
-  "synopsis": "Conversion essai stable (+0pp vs hier), rétention J1 en légère hausse (+2pp), scans payants stables. Continuer monitorage.",
+  "synopsis": "Conversion essai stable, rétention J1 +2pp, scans payants stables. Paywall affichages -18% : enquêter post-Adapty. Push jour 5 en test.",
   "onboarding": {
     "titre": "Onboarding",
     "marche": {
       "titre": "Ça marche",
       "points": [
-        "Completion 56% (+3pp vs hier, +2pp vs sem.)"
+        "Completion 56% (+3pp vs hier, +1pp vs sem., vs benchmark 55%)"
       ]
     },
     "moins": {
       "titre": "Ça marche moins",
       "points": [
-        "Écran 3 abandon +8% vs hier (25% → 27%)"
+        "Écran 2 abandon +6% vs hier (22% → 28%)"
       ]
     },
     "actions": [
-      "Revoir UX écran 3 : explication allergie pas assez claire"
+      "Simplifier écran 2 allergie : libellé ambigu (Adjust best practice)"
     ]
   },
   "paywall": {
@@ -24,19 +24,20 @@
     "marche": {
       "titre": "Ça marche",
       "points": [
-        "Conversion essai stable à 28% (vs 28% hier, 29% sem.)",
-        "Winback scan_abandon +4 conversions (12 → 16 total)"
+        "Conversion essai 28% (+0pp vs hier, +1pp vs sem., vs benchmark 30%)",
+        "Winback réactivation 2 nv conversions (14 total)"
       ]
     },
     "moins": {
       "titre": "Ça marche moins",
       "points": [
-        "Affichages paywall -15% (68 → 58 unique users)"
+        "Affichages paywall -18% (58 unique vs 71 hier)",
+        "Essai annuel acceptance -5pp (3% vs 8% hier)"
       ]
     },
     "actions": [
-      "Vérifier déploiement Adapty du 09/12 : paywall condition peut être plus agressif",
-      "Augmenter fréquence essai winback : 5 jours inactivité au lieu de 7"
+      "Enquêter baisse affichages : verifier déploiement Adapty condition",
+      "A/B test annual offer +30% OFF visual (RevenueCat +18% annuel benchmark)"
     ]
   },
   "in_app": {
@@ -44,34 +45,72 @@
     "marche": {
       "titre": "Ça marche",
       "points": [
-        "Rétention J1 42% (+2pp vs hier, stable vs sem.)",
-        "Scans/jour payants 3.1 (stable, +0.1 vs hier)"
+        "Rétention J1 42% (+2pp vs hier, +1pp vs sem., vs benchmark 40%)",
+        "Scans/jour payants 3.1 (stable, +0.1 vs hier, vs benchmark 2.5)",
+        "Push opt-in 68% (vs benchmark 70%+, proche)"
       ]
     },
     "moins": {
       "titre": "Ça marche moins",
       "points": [
-        "DAU -8% (450 → 414 users), post-pics décembre probable"
+        "DAU -12% (391 vs 445 hier), pics post-Black Friday",
+        "Rétention J7 15% (-3pp vs hier, -2pp vs sem., vs benchmark 18%)"
       ]
     },
     "actions": [
-      "À monitorer : pics décembre en cours, reprendre en janvier"
+      "Lancer push jour 5 re-engagement J7 (pilot 50%, Superwall winback)",
+      "À monitorer : J7 chute en cours, reprendre janvier"
     ]
   },
+  "données_a_ajouter": [
+    "Events onboarding par écran (dropoff granulaire écran 1 vs 2 vs 3)",
+    "Tracking winback offer_accepted vs offer_expired distinction",
+    "Rétention J28 (manquante depuis 28/11)",
+    "ARPU cohort essai 7j vs 14j vs annuel directs"
+  ],
+  "données_inutiles_ou_périmées": [
+    "tap_zone bruts (conservés 14 jours seulement, usage deprecated)"
+  ],
+  "actions_classées": [
+    {
+      "action": "Enquêter baisse affichages paywall -18%",
+      "impact": "élevé",
+      "effort": "moyen",
+      "source": "affichages -18% jour, suspecte déploiement Adapty, RevenueCat"
+    },
+    {
+      "action": "Push jour 5 re-engagement J7 pilot 50%",
+      "impact": "moyen",
+      "effort": "bas",
+      "source": "rétention J7 -3pp (15% vs 18% benchmark Adjust 2024)"
+    },
+    {
+      "action": "Simplifier écran 2 allergie onboarding",
+      "impact": "moyen",
+      "effort": "bas",
+      "source": "abandon écran 2 +6% (-3pp vs benchmark 22%) Adjust best practice"
+    },
+    {
+      "action": "A/B test annual offer +30% OFF visual",
+      "impact": "moyen",
+      "effort": "moyen",
+      "source": "annual acceptance -5pp (3% vs 8%), RevenueCat +18% annuel benchmark"
+    }
+  ],
   "historique": [
     {
       "date": "2026-12-09",
-      "synopsis": "Conversion stable, rétention J1 +1pp, scans inchangés. Continuer.",
+      "synopsis": "Conversion stable, rétention J1 +1pp, affichages paywall normaux.",
       "expanded": false
     },
     {
       "date": "2026-12-08",
-      "synopsis": "Rétention J1 en hausse (+3pp), conversion essai +2pp. Effet onboarding simplifié confirmé.",
+      "synopsis": "Rétention J1 +3pp, conversion essai +2pp, essai annuel +5pp.",
       "expanded": false
     },
     {
       "date": "2026-12-07",
-      "synopsis": "Chute affichages paywall -20%, conversion essai -4pp. À investiguer post-déploiement Adapty.",
+      "synopsis": "Paywall affichages normaux, chute rétention J7 -2pp.",
       "expanded": false
     }
   ]

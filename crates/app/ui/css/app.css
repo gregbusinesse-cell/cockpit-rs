@@ -306,3 +306,12 @@ input, textarea, [contenteditable] { user-select: text; }
 .vision-jour-passe::before { content: "▸"; margin-right: var(--e-m); display: inline-block; transition: transform 0.2s; color: var(--secondaire); }
 .vision-jour-passe[open]::before { transform: rotate(90deg); }
 
+
+/* Bandeau si rapport perimé (> 26h) */
+.vision-bandeau-perime { margin-bottom: var(--e-xl); padding: var(--e-l); background: #fff3cd; border: var(--filet) solid #ffc107; border-radius: var(--r-ligne); color: #856404; font: var(--f-petit); text-align: center; }
+
+/* Sections données et actions classées */
+.vision-bloc ul .vision-action { margin: var(--e-m) 0; padding: 0; }
+.vision-bloc ul .vision-action b { display: inline-block; margin-right: var(--e-m); font-weight: 600; color: var(--texte); }
+.vision-bloc ul .vision-action span { font-size: 0.9em; color: var(--secondaire); }
+.vision-bloc ul .vision-action small { display: block; margin-top: var(--e-m); font-size: 0.85em; color: var(--tertiaire); font-style: italic; }

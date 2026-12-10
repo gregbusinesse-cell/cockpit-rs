@@ -5,6 +5,8 @@
 // Filtres en haut : store, pays, restriction choisie dans l'onboarding (une seule possible), version de l'app. Le cube reçu
 // est additif : l'écran fait les sommes. L'œil d'un écran ouvre sa capture, refaite par GitHub dès que le code de
 // l'onboarding change (workflow captures-onboarding du dépôt de l'app, bucket public `cockpit-onboarding`).
+// Un clic sur un écran à question ouvre ses réponses : le % de ceux qui ont vu l'écran qui a choisi chaque réponse
+// (cockpit_stats_v33_onboarding_reponses.sql), avec les mêmes filtres.
 
 import { h, vide, icone, kpi, grilleKpi, enTetePanneau, bloc, segmente, rendu } from "../composants.js";
 import { menuChoix } from "./app/outils.js";
@@ -17,6 +19,8 @@ const PARCOURS = ["halal", "grossesse", "vegan", "regime_sans_gluten", "lactose"
 const MINIMUM = 30;
 
 const choix = { boutique: null, pays: null, restriction: null, version: null };
+// les écrans dont les réponses sont ouvertes (gardés d'un rafraîchissement à l'autre)
+const ouverts = new Set();
 
 const nb = (n) => Math.round(n).toLocaleString("fr-FR");
 const pct = (a, b) => (b ? (100 * a) / b : 0);
@@ -34,11 +38,15 @@ function sommes(t) {
   const n = t.etapes.length;
   const vus = new Array(n).fill(0);
   const fins = new Array(n).fill(0);
+  const reponses = Array.from({ length: n }, () => new Map());
   let departs = 0;
   for (const [ib, ip, ir, iv, x] of t.departs) if (garde(ib, ip, ir, iv)) departs += x;
   for (const [ib, ip, ir, iv, ie, x] of t.vus) if (garde(ib, ip, ir, iv)) vus[ie] += x;
   for (const [ib, ip, ir, iv, ie, x] of t.fins ?? []) if (garde(ib, ip, ir, iv)) fins[ie] += x;
-  return { departs, vus, fins };
+  for (const [ib, ip, ir, iv, ie, il, x] of t.reponses ?? []) {
+    if (garde(ib, ip, ir, iv)) reponses[ie].set(il, (reponses[ie].get(il) ?? 0) + x);
+  }
+  return { departs, vus, fins, reponses };
 }
 
 /** Le nombre d'appareils par valeur d'une dimension (pour classer et chiffrer les menus). */
@@ -73,7 +81,21 @@ function ouvrirCapture(etape) {
   document.body.append(voile);
 }
 
-function entonnoir(t, s) {
+/** Les réponses d'un écran, de la plus choisie à la moins choisie, en % de ceux qui ont vu l'écran. */
+function reponsesEcran(t, s, i) {
+  const vus = s.vus[i];
+  const lignes = [...s.reponses[i]].sort((a, b) => b[1] - a[1]);
+  const total = lignes.reduce((x, [, n]) => x + n, 0);
+  const repondants = Math.max(...lignes.map(([, n]) => n), 0);
+  return h("div", { class: "ob-reponses" },
+    lignes.map(([il, n]) => h("div", { class: "ob-reponse" },
+      h("span", { class: "ob-libelle", title: t.libelles[il] }, t.libelles[il]),
+      h("span", { class: "nd-piste" }, h("i", { style: { "--part": vus ? n / vus : 0 } })),
+      h("span", { class: "nd-valeur" }, h("b", null, pc(pct(n, vus))), h("small", null, `${nb(n)} personnes`)))),
+    total > repondants * 1.05 && h("div", { class: "ob-precision" }, "Plusieurs réponses possibles sur cet écran : le total dépasse 100 %."));
+}
+
+function entonnoir(t, s, rafraichir) {
   const n = t.etapes.length;
   const pw = t.etapes.indexOf("paywall");
   const pire = s.fins.reduce((m, x, i) => (i !== pw && x > (s.fins[m] ?? -1) ? i : m), 0);
@@ -83,16 +105,23 @@ function entonnoir(t, s) {
     const peu = vus < MINIMUM;
     const sortie = pct(partis, vus);
     const ton = i === pw ? "ton-ok" : partis && i === pire ? "ton-mauvais" : "";
+    const aReponses = s.reponses[i].size > 0;
+    const ouvert = aReponses && ouverts.has(etape);
+    const basculer = () => { ouverts.has(etape) ? ouverts.delete(etape) : ouverts.add(etape); rafraichir(); };
     return [
       h("span", { class: "nd-nom ob-nom" },
         h("span", { class: "ob-rang" }, i === pw ? "→" : String(i + 1)),
-        h("span", { class: "ob-etape", title: etape }, etape),
+        aReponses
+          ? h("button", { class: "ob-etape ob-ouvrir" + (ouvert ? " ouvert" : ""), title: `Voir les réponses de « ${etape} »`, onclick: basculer },
+            etape, icone("chevron"))
+          : h("span", { class: "ob-etape", title: etape }, etape),
         i !== pw && h("button", { class: "ob-oeil", title: `Voir l'écran « ${etape} »`, onclick: () => ouvrirCapture(etape) }, icone("vision"))),
       h("span", { class: "nd-piste" + (peu ? " peu" : "") + (ton ? " " + ton : "") }, h("i", { style: { "--part": s.departs ? vus / s.departs : 0 } })),
       h("span", { class: "nd-valeur" + (peu ? " peu" : "") },
         h("b", null, pc(pct(vus, s.departs))),
         h("small", null, `${nb(vus)} personnes` + (i === pw ? " arrivées au paywall" : partis ? ` · ${nb(partis)} parties ici (${pc(sortie)})` : "")),
       ),
+      ouvert && reponsesEcran(t, s, i),
     ];
   });
   const b = bloc(
@@ -101,7 +130,8 @@ function entonnoir(t, s) {
   );
   b.classList.add("nd-bloc");
   return [b, n && note("« Parties ici » : le dernier écran vu par ces personnes avant de quitter. Un écran sauté selon les réponses "
-    + "(noMoreReply, specialty, hours, since) n'est pas une perte : il a juste moins de vues. En rouge : l'écran qui perd le plus.")];
+    + "(noMoreReply, specialty, hours, since) n'est pas une perte : il a juste moins de vues. En rouge : l'écran qui perd le plus. "
+    + "Clique sur le nom d'un écran à question pour voir ce que les gens ont répondu (choisis une restriction en haut pour avoir ses réponses à elle).")];
 }
 
 async function rendre(racine, ctx) {
@@ -156,7 +186,7 @@ async function rendre(racine, ctx) {
     note(`Installations App Store et Play Store seulement (ni TestFlight, ni local, ni tests, ni l'équipe), depuis le ${depuis}. `
       + `Mis à jour chaque heure (dernière : ${calc}).`),
     cartes, peu, restreint,
-    ...entonnoir(t, s),
+    ...entonnoir(t, s, () => { rendu.calme = true; rendre(racine, ctx); }),
   ].filter(Boolean));
 }
 

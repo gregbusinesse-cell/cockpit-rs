@@ -150,3 +150,19 @@ Agent Claude planifié : tous les jours minuit+1 (UTC).
 - Insère dans `cockpit_vision` (upsert sur date)
 
 Cockpit affiche l'onglet VISION en charge du `contenu` JSON et renou elle le à chaque heure.
+
+## Format v2 (10/12/2026)
+
+Ajouts lus par `crates/app/ui/js/ecrans/vision.js`, tous facultatifs et compatibles avec l'ancien format :
+
+- `chiffres_cles` : 4 à 6 objets `{libelle, valeur, avant, tendance, repere, source_nom, source_url}` affichés en haut.
+- Blocs `acquisition` et `retention`, même forme que `onboarding` / `paywall` / `in_app`.
+- Un point (dans `marche.points`, `moins.points`, `actions`, `données_a_ajouter`) est une chaîne **ou** un objet
+  `{texte, chiffre, tendance, source_nom, source_url}` ; la source devient un lien cliquable.
+- `tendance` : `{sens: "hausse"|"baisse"|"stable", texte: "+17 %", bon: true|false|null}` → flèche verte (bon), rouge (mauvais) ou grise. Une chaîne commençant par + ou − est aussi acceptée.
+- `actions_classées[]` : `{action, impact, effort, chiffre, pourquoi, source_nom, source_url}` (l'ancien champ `source` texte reste lu).
+- `données_douteuses` : liste de chaînes, affichée seulement si non vide.
+
+Une section sans contenu n'est jamais dessinée. Le bandeau « périmé » apparaît 26 h après la dernière écriture.
+Exemple réel : `docs/EXEMPLE_RAPPORT.json`. Pratiques et sources : `docs/PLAYBOOK_VISION.json`.
+Requêtes et script RevenueCat : `~/.claude/tools/vision/requetes.sql`, `rc_vision.py` (hors dépôt, aucune clé dedans).

@@ -19,6 +19,9 @@ pub fn base() -> PathBuf { donnees().join("cockpit.sqlite") }
 /// Les businesses et comptes de cette machine, hors du dépôt (outils/graine.exemple.json).
 pub fn graine() -> PathBuf { donnees().join("graine.json") }
 
+/// La musique de fond, posée à la main sur une machine, jamais dans le dépôt ni dans l'installeur ; absente, pas de musique.
+pub fn musique() -> PathBuf { donnees().join("musique.mp3") }
+
 /// `~/Library/Caches/Cockpit`, `%LOCALAPPDATA%\Cockpit`.
 pub fn cache() -> PathBuf {
     if std::env::var_os("COCKPIT_DIR").is_some_and(|d| !d.is_empty()) {

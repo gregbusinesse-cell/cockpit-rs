@@ -65,8 +65,8 @@ pub fn resume_tray(store: &Store) -> ResumeTray {
 
 /// Les seules commandes d'un invité : des lectures, et les réglages de sa propre base. Tout le reste, qui écrit vers
 /// une source, lit une clé ou montre un écran non partagé, est refusé ici.
-const INVITE: [&str; 25] = [
-    "etat", "reglage", "regler", "ecrire_reglage", "relancer", "lien", "accueil", "data", "arbre", "new_data", "direct", "segments", "suivi", "liens", "argent", "sante",
+const INVITE: [&str; 26] = [
+    "etat", "reglage", "regler", "ecrire_reglage", "relancer", "lien", "musique", "accueil", "data", "arbre", "new_data", "direct", "segments", "suivi", "liens", "argent", "sante",
     "barre", "barre_ouvrir", "barre_cacher", "barre_taille", "quitter", "mise_a_jour", "agrandir", "equipe_etat", "equipe_quitter",
 ];
 /// En plus pour un membre `complet` (docs/sources/equipe.md § Accès complet) : tous les écrans, en lecture. Les
@@ -102,6 +102,7 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         commandes::agrandir,
         commandes::session,
         commandes::lien,
+        commandes::musique,
         reglages::reglages_business,
         reglages::enregistrer_business,
         reglages::supprimer_business,

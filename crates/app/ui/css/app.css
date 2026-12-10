@@ -52,6 +52,7 @@ input, textarea, [contenteditable] { user-select: text; }
 }
 .bouton-capsule:active { transform: scale(var(--appui)); }
 .bouton-capsule.rond { width: var(--t-bouton); padding: 0; justify-content: center; }
+.bouton-capsule[hidden] { display: none; }
 .bouton-capsule .tag { font: var(--f-tag); color: var(--secondaire); }
 .bouton-capsule .chevrons { font: var(--f-fleche); color: var(--tertiaire); }
 .choix-business { padding-left: var(--e-choix); }

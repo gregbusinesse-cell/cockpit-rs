@@ -23,6 +23,7 @@ Tout se lance depuis la racine du dépôt.
 | Quoi | Mac | Windows |
 |---|---|---|
 | Base `cockpit.sqlite`, graine `graine.json` | `~/Library/Application Support/Cockpit/` | `%APPDATA%\Cockpit\` |
+| Musique de fond `musique.mp3`, facultative, posée à la main ([`ecrans.md`](ecrans.md) § Musique) | `~/Library/Application Support/Cockpit/` | `%APPDATA%\Cockpit\` |
 | Images (miniatures, avatars, icônes) | `~/Library/Caches/Cockpit/` | `%LOCALAPPDATA%\Cockpit\` |
 | Clés | Trousseau, service `cockpit` | Gestionnaire d'identification, « Informations d'identification Windows », `<business>.<NOM>.cockpit` |
 

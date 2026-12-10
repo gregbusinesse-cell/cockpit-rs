@@ -111,6 +111,7 @@ function construireBarre() {
     (barre.sources = h("button", { class: "bouton-capsule verre capsule bande-sources", onclick: () => aller("sante") }, barre.points, barre.texteSources, barre.bulle)),
     h("button", { class: "bouton-capsule verre capsule", title: `Rechercher (${raccourci("K")})`, onclick: () => palette() }, icone("loupe")),
     barre.actualiser,
+    (barre.musique = h("button", { class: "bouton-capsule verre capsule rond", hidden: true, onclick: () => basculerMusique() })),
     h("button", { class: "bouton-capsule verre capsule rond", title: `Réglages (${raccourci(",")})`, onclick: () => aller("reglages") }, icone("reglages")),
   ];
   // le dernier bouton d'un invité mène à l'Équipe : il n'a rien d'autre à régler
@@ -125,6 +126,44 @@ function construireBarre() {
     barre.navigation,
     h("div", { class: "tiers droite", "data-tauri-drag-region": true }, outils),
   );
+}
+
+// musique de fond : `musique.mp3` posé dans le dossier des données de cette machine (docs/ecrans.md § Musique), en boucle,
+// coupée quand la fenêtre est cachée ; le bouton la coupe ou la remet, le choix est gardé (réglage `musique`)
+const VOLUME_MUSIQUE = 0.35;
+const musique = { audio: null, coupee: false };
+
+async function lancerMusique() {
+  const chemin = await appeler("musique");
+  if (!chemin) return;
+  musique.audio = h("audio", { src: fichier(chemin), loop: true, preload: "auto" });
+  musique.audio.volume = VOLUME_MUSIQUE;
+  document.body.append(musique.audio);
+  musique.coupee = etat.fenetre.reglages.musique === "coupee";
+  barre.musique.hidden = false;
+  dessinerMusique();
+  majMusique();
+  document.addEventListener("visibilitychange", majMusique);
+  // sans geste de l'utilisateur, la WebView peut refuser le son : le premier clic la lance
+  document.addEventListener("pointerdown", majMusique, { once: true });
+}
+
+// l'icône n'est redessinée qu'au changement : redessinée pendant un clic, elle l'annulerait
+function dessinerMusique() {
+  barre.musique.title = musique.coupee ? "Remettre la musique" : "Couper la musique";
+  barre.musique.replaceChildren(icone(musique.coupee ? "silence" : "musique"));
+}
+
+function majMusique() {
+  if (musique.coupee || document.hidden) musique.audio.pause();
+  else musique.audio.play().catch((e) => { if (e.name !== "NotAllowedError") signaler(e); });
+}
+
+function basculerMusique() {
+  musique.coupee = !musique.coupee;
+  regler("musique", musique.coupee ? "coupee" : null);
+  dessinerMusique();
+  majMusique();
 }
 
 function boutonsFenetre() {
@@ -536,6 +575,7 @@ async function demarrer() {
   const ecran = rang(r.ecran) >= 0 && rang(r.ecran) < NAVIGATION ? r.ecran : "app";
   document.body.append(h("div", { class: "lueur" }), h("div", { class: "racine" }, construireBarre(), h("main", { class: "zone" })));
   document.addEventListener("keydown", clavier);
+  lancerMusique().catch(signaler);
   await aller(ecran);
   // l'index des chiffres de la palette se prépare tout de suite, pour qu'un premier ⌘K trouve déjà les données
   indexMetriques().catch((e) => console.error(e));

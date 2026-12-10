@@ -4,7 +4,7 @@ Chaque écran est un module de `crates/app/ui/js/ecrans/<id>.js` qui appelle une
 
 ## Mode invité et écran Équipe
 
-Un invité ([`sources/equipe.md`](sources/equipe.md)) ne voit que Accueil (sans le panneau Plan et À traiter), Data, Santé (alertes et sources, sans seuils, pause, relances, IA ni journal) et Équipe. La barre du haut dit « Mis à jour il y a X » ; ↻ relit les chiffres partagés. L'écran Équipe (aussi un onglet des Réglages) s'ouvre au premier lancement sur un PC qui n'est pas celui du propriétaire. Avec l'installeur privé (accès intégré), l'app s'ouvre directement sur l'Accueil et Équipe le dit seulement, sans formulaire ni déconnexion.
+Un membre de niveau `complet` voit tous les écrans sauf les Réglages, en lecture ([`sources/equipe.md`](sources/equipe.md) § Accès complet). Un invité de niveau `lecture` ([`sources/equipe.md`](sources/equipe.md)) ne voit que Accueil (sans le panneau Plan et À traiter), Data, Santé (alertes et sources, sans seuils, pause, relances, IA ni journal) et Équipe. La barre du haut dit « Mis à jour il y a X » ; ↻ relit les chiffres partagés. L'écran Équipe (aussi un onglet des Réglages) s'ouvre au premier lancement sur un PC qui n'est pas celui du propriétaire. Avec l'installeur privé (accès intégré), l'app s'ouvre directement sur l'Accueil et Équipe le dit seulement, sans formulaire ni déconnexion.
 
 ## Pays du store (Accueil et Data)
 

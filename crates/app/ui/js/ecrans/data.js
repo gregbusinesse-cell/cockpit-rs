@@ -49,11 +49,12 @@ async function rendre(racine, ctx) {
   if (!indexe) dernier = { racine, ctx };
   let actif = indexe ? ctx.onglet : onglet;
   // « Tableau de bord » lit Supabase avec la clé du propriétaire : un invité ne l'a pas
-  if (ctx.invite && actif === "blocs") {
+  // un membre « complet » le reçoit tout calculé du propriétaire (docs/sources/equipe.md § Accès complet)
+  if (ctx.invite && !ctx.complet && actif === "blocs") {
     actif = "segments";
     if (!indexe) onglet = actif;
   }
-  const onglets = () => segmente(ONGLETS.filter((o) => !ctx.invite || o.id !== "blocs"), actif, choisirOnglet);
+  const onglets = () => segmente(ONGLETS.filter((o) => !ctx.invite || ctx.complet || o.id !== "blocs"), actif, choisirOnglet);
   // « Stats » = les tableaux, « Graphiques » = les mêmes en barres ; chaque tableau a aussi son propre bouton.
   const vues = () => segmente([{ id: "stats", libelle: "Stats" }, { id: "graphiques", libelle: "Graphiques" }], vueChoisie(), (v) => {
     choisirVue(v);

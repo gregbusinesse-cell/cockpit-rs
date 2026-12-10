@@ -69,6 +69,26 @@ const INVITE: [&str; 25] = [
     "etat", "reglage", "regler", "ecrire_reglage", "relancer", "lien", "accueil", "data", "arbre", "new_data", "direct", "segments", "suivi", "liens", "argent", "sante",
     "barre", "barre_ouvrir", "barre_cacher", "barre_taille", "quitter", "mise_a_jour", "agrandir", "equipe_etat", "equipe_quitter",
 ];
+/// En plus pour un membre `complet` (docs/sources/equipe.md § Accès complet) : tous les écrans, en lecture. Les
+/// actions qui écrivent chez une source (répondre au SAV, suivre un compte, relancer…) restent sur l'ordinateur du
+/// propriétaire, qui a les clés.
+const INVITE_COMPLET: [&str; 10] =
+    ["sav", "apps", "videos", "handle_compte", "veille", "fiche_veille", "chercher", "blocs", "vision_rapport", "inapp"];
+pub const REFUS_COMPLET: &str =
+    "Action réservée au Cockpit du propriétaire (il a les clés) : en accès complet, tout se lit, rien ne part chez les sources.";
+
+/// Ce que l'invité a le droit d'appeler, selon son niveau lu dans sa base.
+fn invite_peut(store: &noyau::store::Store, commande: &str) -> Result<(), &'static str> {
+    if INVITE.contains(&commande) {
+        return Ok(());
+    }
+    let complet = store.reglage(noyau::equipe::REGLAGE_NIVEAU).ok().flatten().as_deref() == Some("complet");
+    match (complet, INVITE_COMPLET.contains(&commande)) {
+        (true, true) => Ok(()),
+        (true, false) => Err(REFUS_COMPLET),
+        _ => Err("Non disponible en mode invité : lecture seule."),
+    }
+}
 
 pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     let toutes: Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
@@ -147,9 +167,15 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
     ]);
     move |appel| {
         use tauri::Manager;
-        let invite = appel.message.webview_ref().try_state::<crate::Etat>().is_none_or(|e| e.invite);
-        if invite && !INVITE.contains(&appel.message.command()) {
-            appel.resolver.reject("Non disponible en mode invité : lecture seule.");
+        let etat = appel.message.webview_ref().try_state::<crate::Etat>();
+        // sans état, on refuse comme pour un invité ; un invité `complet` lit tout, n'écrit rien chez les sources
+        let refus = match etat {
+            None => (!INVITE.contains(&appel.message.command())).then_some("Non disponible en mode invité : lecture seule."),
+            Some(e) if e.invite => invite_peut(&e.store, appel.message.command()).err(),
+            Some(_) => None,
+        };
+        if let Some(m) = refus {
+            appel.resolver.reject(m);
             return true;
         }
         toutes(appel)

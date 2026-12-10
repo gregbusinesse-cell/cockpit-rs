@@ -335,6 +335,11 @@ pub async fn inapp(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde
     }) {
         return Ok(v);
     }
+    if etat.invite {
+        let v = etat.store.reglage(&format!("{}{}", noyau::equipe::complet::REGLAGE_INAPP, b.id)).map_err(texte)?;
+        return v.and_then(|s| serde_json::from_str(&s).ok())
+            .ok_or_else(|| "In-app n'a pas encore été publié par le Cockpit du propriétaire.".into());
+    }
     let ctx = etat.collecteur.contexte().map_err(texte)?;
     let v = supabase::inapp(&b, &ctx).await.map_err(texte)?;
     if let Ok(mut c) = CACHE_INAPP.lock() {

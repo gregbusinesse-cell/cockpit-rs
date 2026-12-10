@@ -41,6 +41,8 @@ pub struct Invite {
     publie: Option<String>,
     lu: Option<String>,
     erreur: Option<String>,
+    /// `lecture` ou `complet` (tous les écrans en lecture).
+    niveau: String,
 }
 
 /// Un business tel que la barre du haut le montre.
@@ -97,7 +99,8 @@ pub async fn etat(etat: State<'_, Etat>) -> Rep<EtatFenetre> {
         miniatures: noyau::collecte::miniatures::dossier().to_string_lossy().into_owned(),
         invite: if etat.invite {
             let lu = |cle: &str| etat.store.reglage(cle).map_err(texte);
-            Some(Invite { publie: lu(equipe::REGLAGE_PUBLIE)?, lu: lu(equipe::REGLAGE_LU)?, erreur: lu(equipe::REGLAGE_ERREUR)? })
+            Some(Invite { publie: lu(equipe::REGLAGE_PUBLIE)?, lu: lu(equipe::REGLAGE_LU)?, erreur: lu(equipe::REGLAGE_ERREUR)?,
+                          niveau: lu(equipe::REGLAGE_NIVEAU)?.unwrap_or_else(|| "lecture".into()) })
         } else {
             None
         },

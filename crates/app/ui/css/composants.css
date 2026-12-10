@@ -1849,3 +1849,16 @@ button.etape:hover { background: var(--blanc-survol); }
 .ob-capture { --rayon: var(--r-panneau); display: flex; flex-direction: column; gap: var(--e-m); padding: var(--e-xl); max-height: 100%; }
 .ob-haut { display: flex; align-items: center; justify-content: space-between; gap: var(--e-xl); font: var(--f-petit); color: var(--secondaire); }
 .ob-image { display: block; max-height: calc(100vh - 2 * var(--e-page) - 80px); max-width: min(420px, 90vw); border-radius: var(--r-bloc); object-fit: contain; }
+
+/* Outils */
+.outils-liste { display: flex; flex-direction: column; gap: var(--e-xs); }
+.outil-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: start; gap: var(--e-xl); padding: var(--e-m) var(--e-xl); border-radius: var(--r-bloc); background: var(--blanc-bloc); }
+.outil-ligne .point { margin-top: 6px; }
+.outil-nom { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: var(--f-petit); color: var(--texte); }
+.outil-chiffre { color: var(--secondaire); }
+.outil-detail { font: var(--f-mini); }
+.outil-quand { font: var(--f-mini); color: var(--secondaire); white-space: nowrap; }
+.outil-lien { font: var(--f-mini); color: var(--secondaire); background: none; border: 1px solid var(--filet); border-radius: var(--r-bloc); padding: 2px var(--e-m); cursor: pointer; }
+.outil-lien:hover { color: var(--texte); }
+.signalement-sav { display: flex; flex-direction: column; gap: 2px; padding: var(--e-m) var(--e-xl); border-radius: var(--r-bloc); background: var(--blanc-bloc); font: var(--f-petit); color: var(--texte); }
+.signalement-sav small { color: var(--secondaire); font: var(--f-mini); }

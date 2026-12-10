@@ -7,6 +7,7 @@ pub mod barre;
 pub mod blocs;
 pub mod data;
 pub mod equipe;
+pub mod outils;
 pub mod palette;
 pub mod reglages;
 pub mod sante;
@@ -124,9 +125,8 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         sante::sante,
         sante::regler_alerte,
         sav::sav,
-        sav::sav_repondre,
-        sav::sav_fermer,
-        sav::sav_traiter,
+        outils::outils,
+        outils::signalements,
         sav::sav_cocher,
         sav::sav_ajouter,
         sav::sav_supprimer,

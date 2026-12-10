@@ -36,7 +36,8 @@ let ECRANS = [
   { id: "vision", titre: "Vision" },
   { id: "videos", titre: "Vidéos" },
   { id: "sante", titre: "Santé" },
-  { id: "aTraiter", titre: "SAV" },
+  { id: "outils", titre: "Outils" },
+  { id: "aTraiter", titre: "À traiter" },
   { id: "apps", titre: "Apps de potes" },
   { id: "reglages", titre: "Réglages" },
   { id: "equipe", titre: "Équipe" },
@@ -44,7 +45,7 @@ let ECRANS = [
 // un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
 const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
 // un membre « complet » (Adam) voit tous les écrans, sauf les Réglages : les clés restent chez le propriétaire
-const ECRANS_COMPLET = ["app", "data", "onboarding", "vision", "videos", "sante", "aTraiter", "apps", "equipe"];
+const ECRANS_COMPLET = ["app", "data", "onboarding", "vision", "videos", "sante", "outils", "aTraiter", "apps", "equipe"];
 let invite = false;
 let complet = false;
 let NAVIGATION = 8;
@@ -548,7 +549,7 @@ function clavier(e) {
     return;
   }
   if (!(mac ? e.metaKey : e.ctrlKey) || e.altKey) return;
-  const chiffre = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
+  const chiffre = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
   const touche = e.key.toLowerCase();
   if (chiffre && +chiffre[1] <= NAVIGATION) aller(ECRANS[+chiffre[1] - 1].id);
   else if (touche === "k") palette();

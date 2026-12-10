@@ -105,12 +105,11 @@ function construireBarre() {
   barre.points = h("span", { class: "points" });
   barre.texteSources = h("span", { class: "tag" });
   barre.bulle = h("div", { class: "bulle verre" });
-  barre.actualiser = h("button", { class: "bouton-capsule verre capsule rond", onclick: () => relancer() }, icone("relancer"));
+  barre.actualiser = h("button", { class: "bouton-capsule verre capsule rond", onclick: () => actualiserApp() }, icone("relancer"));
   const outils = [
     (barre.sources = h("button", { class: "bouton-capsule verre capsule bande-sources", onclick: () => aller("sante") }, barre.points, barre.texteSources, barre.bulle)),
     h("button", { class: "bouton-capsule verre capsule", title: `Rechercher (${raccourci("K")})`, onclick: () => palette() }, icone("loupe")),
     barre.actualiser,
-    (barre.maj = h("button", { class: "bouton-capsule verre capsule", title: "Cherche une nouvelle version de Cockpit, l'installe et relance l'app", onclick: () => actualiserApp() }, h("span", { class: "tag" }, "Actualiser"))),
     h("button", { class: "bouton-capsule verre capsule rond", title: `Réglages (${raccourci(",")})`, onclick: () => aller("reglages") }, icone("reglages")),
   ];
   // le dernier bouton d'un invité mène à l'Équipe : il n'a rien d'autre à régler
@@ -186,7 +185,7 @@ function majBarre() {
 
   const tourne = f.enCours.length > 0;
   barre.actualiser.classList.toggle("tourne", tourne);
-  barre.actualiser.title = tourne ? "Collecte en cours" : `Tout relancer (${raccourci("R")})`;
+  barre.actualiser.title = tourne ? "Collecte en cours" : "Mettre à jour Cockpit et recharger";
 }
 
 function etatSource(s, enCours) {
@@ -401,14 +400,16 @@ function rafraichir(force) {
   });
 }
 
-/** Le bouton « Actualiser » : cherche, télécharge, installe et relance ; sans nouvelle version, le dit un instant. */
+/** La flèche : installe la nouvelle version de Cockpit s'il y en a une (l'app se relance, côté Rust),
+ *  sinon relance la collecte et recharge la page. */
 function actualiserApp() {
-  const tag = barre.maj.querySelector(".tag");
-  const dire = (t, ms) => { tag.textContent = t; if (ms) setTimeout(() => (tag.textContent = "Actualiser"), ms); };
-  barre.maj.disabled = true;
-  dire("Recherche…");
-  // une mise à jour installée ferme puis rouvre l'app (côté Rust) ; sans mise à jour, on rafraîchit seulement les données, sans rien fermer
-  appeler("mise_a_jour").then((t) => { dire(t, 4000); relancer(); }, (e) => { signaler(e); dire("Échec de la mise à jour", 4000); }).finally(() => { barre.maj.disabled = false; });
+  if (barre.actualiser.disabled) return;
+  barre.actualiser.disabled = true;
+  barre.actualiser.classList.add("tourne");
+  appeler("mise_a_jour")
+    .catch(signaler)
+    .then(() => appeler("relancer", { source: null }).catch(signaler))
+    .finally(() => location.reload());
 }
 
 function relancer(source = null) {

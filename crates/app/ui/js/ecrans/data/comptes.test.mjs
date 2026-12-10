@@ -34,7 +34,7 @@ test("données vides ou absentes : les 24 liens à zéro, aucun UGC", () => {
 test("le meilleur lien d'abord, avec le lien et la période", () => {
   const { equipe } = parLien(ROWS, 0);
   assert.equal(equipe[0].nom, "TikTok · noam.diet");
-  assert.equal(equipe[1].lien, "zestzerostress.com/z26zvb");
+  assert.equal(equipe[1].lien, "zestzerostress.com/brothers-insta");
   assert.deepEqual(chiffres(parLien(ROWS, 7).equipe[0]), [50, 20, 6, 2]);
 });
 

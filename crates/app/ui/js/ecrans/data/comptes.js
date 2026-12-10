@@ -5,6 +5,7 @@
 export const PERIODES = [[1, "J1"], [7, "J7"], [30, "J30"], [0, "Tout"]];
 
 // [plateforme, compte, code court, source] : les mêmes codes et sources que la fonction serveur `go`, qui range les clics.
+// La colonne Lien montre l'adresse de la bio, zestzerostress.com/<source> ; le code court mène au même compte.
 export const LIENS = [
   ["Instagram", "brothers.diet", "z26zvb", "brothers-insta"],
   ["TikTok", "brothers.diet", "zx5k9s", "brothers-tiktok"],
@@ -46,7 +47,7 @@ export const somme = (liste) => liste.reduce((t, c) => { CH.forEach((k) => { t[k
  *  @returns {{equipe: Array, ugc: Array, anciens: object}}
  *  equipe = les 24 liens ; ugc = les sources « ugc-… » ; anciens = la somme des autres sources, qui ne sont plus listées. */
 export function parLien(rows, periode) {
-  const equipe = LIENS.map(([plateforme, compte, code, source]) => ({ nom: `${plateforme} · ${compte}`, lien: `${DOMAINE}/${code}`, source, ...zero() }));
+  const equipe = LIENS.map(([plateforme, compte, , source]) => ({ nom: `${plateforme} · ${compte}`, lien: `${DOMAINE}/${source}`, source, ...zero() }));
   const connus = new Map(equipe.map((l) => [l.source, l]));
   const ugc = new Map();
   const anciens = zero();

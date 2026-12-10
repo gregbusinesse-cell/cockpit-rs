@@ -13,7 +13,8 @@ const JOURS_RET = [1, 2, 3, 4, 5, 7, 14, 30];
 const C1 = "var(--texte)";
 const C2 = "var(--secondaire)";
 // la période de comparaison du panneau « Ils reviennent ? » : clé des KPI du serveur (jours avant hier)
-const COMPARAISONS = [["7", "7 jours avant", "vs 7 j"], ["30", "30 jours avant", "vs 30 j"], ["90", "3 mois avant", "vs 3 mois"], ["182", "6 mois avant", "vs 6 mois"], ["365", "1 an avant", "vs 1 an"]];
+// 90, 182 et 365 jours retirés : les mesures commencent le 26/11, ces comparaisons ne seraient jamais remplies
+const COMPARAISONS = [["7", "7 jours avant", "vs 7 j"], ["30", "30 jours avant", "vs 30 j"]];
 /** Une période se compare quand ses cohortes J1 ont assez d'installs. */
 const comparable = (k, cle) => (k?.[cle]?.ret?.["1"]?.[1] ?? 0) >= MINIMUM;
 const periode = (k) => { const c = comparable(k, choix.compare) ? choix.compare : "7"; return COMPARAISONS.find((x) => x[0] === c); };
@@ -55,8 +56,12 @@ function grille(titre, cartes) {
   return l.length ? h("div", { class: "ia-groupe" }, surtitre(titre), h("div", { class: "grille-kpi ia-grille" }, l)) : null;
 }
 
-function kpis(v, rage) {
+function kpis(v, rage, debut) {
   const k = v.kpis ?? {};
+  // « Actifs sur 30 jours » ne couvre pas 30 jours tant que les mesures ont moins de 30 jours
+  const hier = k["0"]?.jour;
+  const court30 = debut && hier && (Date.parse(hier) - Date.parse(debut)) / 86_400_000 < 29;
+  const titre30 = court30 ? `Actifs depuis le ${new Date(debut + "T12:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}` : "Actifs sur 30 jours";
   const [a, b, c] = [k["0"] ?? {}, k["1"] ?? {}, k["7"] ?? {}];
   const trio = (f) => ({ valeur: f(a), veille: f(b), semaine: f(c) });
   const [cleP, , vsP] = periode(k);
@@ -65,12 +70,17 @@ function kpis(v, rage) {
   const scansS = (x, n) => { const s = x.scans_session?.[n]; return s && s[1] >= MINIMUM ? Number(s[0]) : null; };
   const courtes = (x) => (x.courtes?.[1] ? pct(x.courtes[0], x.courtes[1]) : null);
   return [
-    grille("Qui utilise l'app", [
+    // les 6 chiffres de tête ; le détail suit
+    grille("L'essentiel", [
       carte({ titre: "Actifs hier", ecrit: nb, ...trio((x) => x.actifs) }),
-      carte({ titre: "Actifs sur 7 jours", ecrit: nb, ...trio((x) => x.actifs7) }),
-      carte({ titre: "Actifs sur 30 jours", ecrit: nb, ...trio((x) => x.actifs30) }),
-      carte({ titre: "Nouveaux hier", ecrit: nb, ...trio((x) => x.nouveaux) }),
+      carte({ titre: "Actifs sur 7 jours", ecrit: nb, ...trio((x) => x.actifs7), aide: "7 jours entiers jusqu'à hier" }),
+      carte({ titre: titre30, ecrit: nb, ...trio((x) => x.actifs30), aide: court30 ? "moins de 30 jours de mesures" : null }),
       carte({ titre: "Nouveaux sur 7 jours", ecrit: nb, ...trio((x) => x.nouveaux7) }),
+      carte({ titre: "Sessions par personne et par jour", ecrit: (x) => dec(x, 2), ...trio((x) => x.sessions_par_actif), aide: "session_started ÷ jours actifs, 7 j" }),
+      carte({ titre: "Scans par personne et par jour", ecrit: (x) => dec(x, 2), ...trio((x) => x.scans_par_actif), aide: "scan_completed ÷ jours actifs, 7 j" }),
+    ]),
+    grille("Qui utilise l'app", [
+      carte({ titre: "Nouveaux hier", ecrit: nb, ...trio((x) => x.nouveaux) }),
     ]),
     grille("Ils reviennent ? Part des installés revenus N jours après", JOURS_RET.map((n) => {
       const base = a.ret?.[n]?.[1] ?? 0;
@@ -80,8 +90,6 @@ function kpis(v, rage) {
     grille("Sessions (moyenne des 7 derniers jours)", [
       carte({ titre: "Durée moyenne", ecrit: duree, ...trio((x) => x.duree_moy) }),
       carte({ titre: "Durée médiane", ecrit: duree, ...trio((x) => x.duree_med) }),
-      carte({ titre: "Sessions par personne et par jour", ecrit: (x) => dec(x, 2), ...trio((x) => x.sessions_par_actif) }),
-      carte({ titre: "Scans par personne et par jour", ecrit: (x) => dec(x, 2), ...trio((x) => x.scans_par_actif) }),
       ...[1, 2, 3].map((n) => carte({ titre: `Scans à la ${n === 1 ? "1re" : n + "e"} session`, ecrit: (x) => dec(x, 2), ...trio((x) => scansS(x, n)),
         aide: `${nb(a.scans_session?.[n]?.[1])} sessions` })),
       carte({ titre: "Sessions de moins de 10 s", ecrit: ecritPct, taux: true, inverse: true, ...trio(courtes) }),
@@ -225,6 +233,6 @@ export async function inapp(ctx, relire) {
   const peu = choix.pays !== "global" && (k["0"]?.actifs7 ?? 0) < MINIMUM
     ? note(`${nb(k["0"]?.actifs7 ?? 0)} actifs sur 7 jours dans ce pays : trop peu pour conclure.`) : null;
   const contenu = (RENDUS[panneau](v, relire, t.debut) ?? []).flat().filter(Boolean);
-  return [h("div", { class: "nd-filtres" }, pays), entete, peu, ...kpis(v, v.rage), h("div", { class: "nd-filtres ia-panneaux" }, panneaux),
+  return [h("div", { class: "nd-filtres" }, pays), entete, peu, ...kpis(v, v.rage, t.debut), h("div", { class: "nd-filtres ia-panneaux" }, panneaux),
     ...(contenu.length ? contenu : [note("Rien à montrer ici pour ce pays.")])].filter(Boolean);
 }

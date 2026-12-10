@@ -35,6 +35,18 @@ pub(crate) struct Carte {
     pub note: Option<String>,
     pub serie: Vec<Option<f64>>,
     pub inverse: bool,
+    /// La fin du dernier passage réussi de la source du chiffre (« mis à jour il y a X min »).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maj: Option<String>,
+}
+
+/// La plus récente des fins de passage réussi des `sources` : l'heure réelle d'un chiffre.
+pub(crate) fn maj(l: &Lectures, sources: &[&str]) -> noyau::Res<Option<String>> {
+    let mut d: Option<Date> = None;
+    for s in sources {
+        d = d.max(l.dernier_succes(s)?);
+    }
+    Ok(d.map(|d| d.to_rfc3339()))
 }
 
 #[derive(Serialize)]
@@ -269,7 +281,7 @@ fn euros(v: Option<f64>) -> String { v.map(fmt::euros).unwrap_or_else(|| VIDE.in
 #[allow(clippy::too_many_arguments)]
 fn carte(titre: impl Into<String>, c: &Chiffres, texte: String, delta: Option<String>, ton: &'static str,
          note: Option<String>, serie: Vec<Option<f64>>, inverse: bool) -> Carte {
-    Carte { titre: titre.into(), valeur: c.valeur, texte, delta, ton, note, serie, inverse }
+    Carte { titre: titre.into(), valeur: c.valeur, texte, delta, ton, note, serie, inverse, maj: None }
 }
 
 #[tauri::command]
@@ -442,9 +454,19 @@ fn six(l: &Lectures, f: &Fenetre) -> noyau::Res<Vec<Carte>> {
             note,
             serie: l.rang_jours(r.ligne.id(), &r.cle, if f.jour() { 14 } else { f.n() })?,
             inverse: true,
+            maj: None,
         });
     }
     cartes.retain(|c| c.valeur.is_some() || c.texte == "hors top");
+    for c in cartes.iter_mut() {
+        let sources: &[&str] = match c.titre.as_str() {
+            "Abonnés" => &["revenuecat"],
+            "Vues TikTok" => &["tiktok"],
+            t if t.starts_with("Rang") => &["classements"],
+            _ => &["supabase", "posthog"],
+        };
+        c.maj = maj(l, sources)?;
+    }
     Ok(cartes)
 }
 
@@ -527,9 +549,10 @@ fn score(l: &Lectures, aujourdhui: &str) -> noyau::Res<VueScore> {
 /// Aujourd'hui heure par heure contre le même jour une semaine avant ; sinon jour par jour contre la fenêtre d'avant.
 fn actifs(l: &Lectures, f: &Fenetre) -> noyau::Res<Actifs> {
     let fin = f.fin();
-    if f.jour() {
+    // heure par heure seulement si la série est encore écrite (actifs_h ne l'est plus pour Zest depuis le 29/11)
+    let a = if f.jour() { l.heures(m::ACTIFS_HEURE, &fin, false)? } else { Vec::new() };
+    if a.iter().any(Option::is_some) {
         let semaine = fmt::jour_semaine(&l.maintenant);
-        let a = l.heures(m::ACTIFS_HEURE, &fin, false)?;
         let b = l.heures(m::ACTIFS_HEURE, &jour::decale(&fin, -7), false)?;
         let aides = (0..a.len())
             .map(|h| format!("{h} h : {}, une semaine avant {}", entier(a[h]), entier(b.get(h).copied().flatten())))
@@ -544,7 +567,7 @@ fn actifs(l: &Lectures, f: &Fenetre) -> noyau::Res<Actifs> {
             aides,
         });
     }
-    let n = f.n();
+    let n = if f.jour() { 7 } else { f.n() };
     let deux = l.jours(m::ACTIFS, 2 * n, &fin, false)?;
     let (b, a) = deux.split_at(deux.len() - n as usize);
     let jours = jour::derniers(n, &fin);

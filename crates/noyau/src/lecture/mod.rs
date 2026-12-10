@@ -85,6 +85,7 @@ impl<'a> Lectures<'a> {
     // séries
 
     /// La série lue : celle du store affiché quand la métrique est écrite par store, le total sinon.
+    /// Exception : MRR et objectif ignorent le filtre boutique pour afficher le total tous stores.
     pub fn serie(&self, m: &str) -> String {
         // par pays, revenu, achats et essais viennent des totaux des stores
         let m = match (&self.pays, m) {
@@ -93,8 +94,9 @@ impl<'a> Lectures<'a> {
             (Some(_), metrique::ESSAIS) => metrique::VENTES_ESSAIS,
             _ => m,
         };
+        // le MRR (euros et brut) n'est jamais filtré par boutique : objectif et tableau de bord affichent le total
         let m = match self.boutique {
-            Some(b) if Boutique::separee(m) => b.metrique(m),
+            Some(b) if Boutique::separee(m) && m != metrique::MRR_EUR && m != metrique::MRR_BRUT => b.metrique(m),
             _ => m.to_string(),
         };
         match &self.pays {
@@ -412,6 +414,12 @@ impl<'a> Lectures<'a> {
             r.entry(p.source.clone()).or_insert(p);
         }
         Ok(r)
+    }
+
+    /// La fin du dernier passage réussi d'une source : l'heure réelle de ses chiffres (« mis à jour il y a X min »).
+    pub fn dernier_succes(&self, source: &str) -> Res<Option<Date>> {
+        Ok(self.q("select max(fin) as fin from collecte where source = ? and etat = 'ok'", p![source])?
+            .first().and_then(|l| l.date("fin")))
     }
 
     /// Les derniers passages d'une source, ou de toutes.

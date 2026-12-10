@@ -377,7 +377,6 @@ pub fn points_des_series(apercu: &Apercu, s: &Series, revenu28j: &Serie, aujourd
     let mut p = Vec::new();
     for (j, v) in s.mrr.iter().filter(|(j, _)| j.as_str() < aujourdhui) {
         p.push(point(metrique::MRR_BRUT, j, *v));
-        p.push(point(metrique::MRR_NET, j, v * metrique::PART_NETTE));
     }
     let passes = |serie: &Serie, m: &str, p: &mut Vec<Point>| {
         p.extend(serie.iter().filter(|(j, _)| j.as_str() < aujourdhui).map(|(j, v)| point(m, j, *v)));
@@ -389,7 +388,6 @@ pub fn points_des_series(apercu: &Apercu, s: &Series, revenu28j: &Serie, aujourd
     passes(revenu28j, metrique::REVENU_28J, &mut p);
     p.extend([
         point(metrique::MRR_BRUT, aujourdhui, apercu.mrr),
-        point(metrique::MRR_NET, aujourdhui, apercu.mrr * metrique::PART_NETTE),
         point(metrique::ABONNES, aujourdhui, apercu.abonnes),
         point(metrique::ESSAIS_ACTIFS, aujourdhui, apercu.essais),
         point(metrique::REVENU_28J, aujourdhui, apercu.revenu28j),

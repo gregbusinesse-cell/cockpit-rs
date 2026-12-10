@@ -41,17 +41,17 @@ struct Groupe {
 const COMMUN: &str = "device_id,user_id,session_id,seq,ts,received_at,event,country,tier";
 
 const GROUPES: [Groupe; 6] = [
-    // l'onboarding de l'app (écrans `g_…`), sans le tunnel web (`z_…`) ni l'ajout de profil
-    Groupe { nom: "onboarding", filtre: "event=eq.onboarding_step_viewed&props->>step=like.g_*",
+    // l'onboarding de l'app (écrans `g_…` et tunnel web `z_…`)
+    Groupe { nom: "onboarding", filtre: "event=eq.onboarding_step_viewed&or=(props->>step.like.g_*,props->>step.like.z_*)",
              select: "a:props->>step,n:props->>step_index", jours: 15 },
     Groupe { nom: "fin_onboarding", filtre: "event=in.(onboarding_reached_paywall,onboarding_completed)", select: "", jours: 15 },
     // 22 jours : la rétention J7 de la semaine d'avant remonte à 21 jours
     Groupe { nom: "sessions", filtre: "event=eq.session_started",
-             select: "a:props->>ctx_tier,n:props->>days_since_install,n2:props->>days_since_first_open", jours: 22 },
+             select: "a:props->>ctx_tier,n:props->>days_since_install,n2:props->>days_since_first_open,rc:props->>rc_app_user_id", jours: 22 },
     Groupe { nom: "resumes", filtre: "event=eq.session_summary", select: "n:props->>duration_s", jours: 15 },
     Groupe { nom: "paywall",
-             filtre: "event=in.(paywall_shown,paywall_step,premium_exit_offer,purchase_completed,subscription_success,winback_widget_shown,winback_widget_tapped,winback_page_viewed,winback_purchase_started,winback_purchased)",
-             select: "src:props->>source,var:props->>paywall_variant,step:props->>step,prod:props->>product_id,act:props->>action,des:props->>design,trig:props->>trigger_source,wbtag:props->>winback_tag",
+             filtre: "event=in.(paywall_shown,paywall_step,premium_exit_offer,purchase_started,purchase_completed,subscription_success,winback_widget_shown,winback_widget_tapped,winback_page_viewed,winback_purchase_started)",
+             select: "src:props->>source,var:props->>paywall_variant,step:props->>step,prod:props->>product_id,act:props->>action,des:props->>design,rc:props->>rc_app_user_id",
              jours: 15 },
     Groupe { nom: "usage",
              filtre: "event=in.(scan_completed,scan_quota_exhausted,lookup_found,lookup_not_found,product_photo_sent,ingredients_photo_sent,product_submission_submitted,list_created,courses_v7_new_list_created,list_item_added,catalog_product_added_to_list,list_item_checked,list_opened,recipe_opened,recipe_cook_started,engagement_tab_viewed,engagement_leaderboard_viewed,quiz_finished,engagement_rating_tapped,zest_created,catalog_search_submitted)",
@@ -114,12 +114,13 @@ pub async fn lire_et_calculer(b: &Business, cle: &str, ctx: &Contexte) -> Res<Va
         for g in &GROUPES {
             lire_groupe(b, cle, ctx, g, t, &mut m).await?;
         }
-        let abos = lire_abos(b, cle, ctx, t - 30 * JOUR).await?;
+        let abos = lire_abos(b, cle, ctx, t - 30 * JOUR, &mut m).await?;
         let soumissions = lire_soumissions(b, cle, ctx, t - 15 * JOUR, &mut m).await?;
-        Ok::<_, Erreur>((abos, soumissions))
+        let ab = lire_ab(b, cle, ctx, &mut m).await?;
+        Ok::<_, Erreur>((abos, soumissions, ab))
     }.await;
-    let resultat = lu.map(|(abos, soumissions)| {
-        let d = Donnees { evs: m.evs.values().flatten().cloned().collect(), abos, soumissions };
+    let resultat = lu.map(|(abos, soumissions, ab)| {
+        let d = Donnees { evs: m.evs.values().flatten().cloned().collect(), abos, soumissions, ab };
         calculer(&d, &maintenant)
     });
     memoire.insert(b.id.clone(), m);
@@ -155,7 +156,7 @@ fn texte(r: &Map<String, Value>, cle: &str) -> Option<String> {
 
 fn nombre(r: &Map<String, Value>, cle: &str) -> Option<f64> { texte(r, cle).and_then(|s| s.parse().ok()) }
 
-/// Les champs `a`, `b`, `c`, `n` d'un événement selon son groupe (lus par `calcul`).
+/// Les champs `a`, `b`, `c`, `n` d'un événement selon son groupe (lus par `calcul`) ; `rc` est posé par l'appelant.
 fn champs(groupe: &str, r: &Map<String, Value>, e: &mut Ev) {
     let tier = texte(r, "tier");
     match groupe {
@@ -163,9 +164,6 @@ fn champs(groupe: &str, r: &Map<String, Value>, e: &mut Ev) {
         "sessions" => { e.a = tier.or_else(|| texte(r, "a")); e.n = nombre(r, "n").or_else(|| nombre(r, "n2")); }
         "resumes" => e.n = nombre(r, "n"),
         "paywall" => {
-            // Extraction des propriétés winback
-            e.trigger_source = texte(r, "trig");
-            e.winback_tag = texte(r, "wbtag");
             match e.event.as_str() {
                 "paywall_shown" => { e.a = texte(r, "src"); e.b = texte(r, "var"); }
                 "paywall_step" => { e.a = texte(r, "step"); e.b = texte(r, "des"); }
@@ -225,6 +223,7 @@ async fn lire_groupe(b: &Business, cle: &str, ctx: &Contexte, g: &Groupe, t: i64
                 recu,
                 event: texte(r, "event").unwrap_or_default(),
                 pays: texte(r, "country").map(|p| p.to_uppercase()),
+                rc: texte(r, "rc").map(|x| m.id(&format!("rc:{x}"))),
                 ..Default::default()
             };
             champs(g.nom, r, &mut e);
@@ -268,19 +267,42 @@ async fn lire_table(b: &Business, cle: &str, ctx: &Contexte, chemin: &str) -> Re
     }
 }
 
-/// Les événements d'abonnement des stores (production) depuis `depuis`.
-async fn lire_abos(b: &Business, cle: &str, ctx: &Contexte, depuis: i64) -> Res<Vec<Abo>> {
-    let chemin = format!("store_events?select=original_transaction_id,app_user_id,product_id,type,period_type,cancel_reason,event_at,country_code&environment=eq.PRODUCTION&event_at=gte.{}&order=event_at.asc",
+/// Les événements d'abonnement des stores (production) depuis `depuis`. Un événement vu par deux fournisseurs (le jour de
+/// la bascule RevenueCat -> Adapty) ne compte qu'une fois : RevenueCat d'abord (comme `cockpit_stats.store_events_uniques`).
+async fn lire_abos(b: &Business, cle: &str, ctx: &Contexte, depuis: i64, m: &mut Memoire) -> Res<Vec<Abo>> {
+    let chemin = format!("store_events?select=original_transaction_id,app_user_id,user_id,product_id,offer_code,presented_offering_id,type,period_type,cancel_reason,event_at,country_code,provider&environment=eq.PRODUCTION&event_at=gte.{}&order=event_at.asc",
                          horodatage(depuis));
-    Ok(lire_table(b, cle, ctx, &chemin).await?.iter().filter_map(|r| Some(Abo {
-        id: texte(r, "original_transaction_id")
-            .or_else(|| Some(format!("{}{}", texte(r, "app_user_id")?, texte(r, "product_id").unwrap_or_default())))?,
-        type_: texte(r, "type")?,
-        periode: texte(r, "period_type").unwrap_or_default(),
-        raison: texte(r, "cancel_reason"),
-        t: instant(r.get("event_at"))?,
-        pays: texte(r, "country_code").map(|p| p.to_uppercase()),
-    })).collect())
+    let lignes = lire_table(b, cle, ctx, &chemin).await?;
+    let vus_rc: HashSet<(String, String)> = lignes.iter()
+        .filter(|r| texte(r, "provider").as_deref() != Some("adapty"))
+        .filter_map(|r| Some((texte(r, "original_transaction_id")?, texte(r, "type")?))).collect();
+    Ok(lignes.iter().filter(|r| {
+        texte(r, "provider").as_deref() != Some("adapty")
+            || !texte(r, "original_transaction_id").zip(texte(r, "type")).is_some_and(|k| vus_rc.contains(&k))
+    }).filter_map(|r| {
+        let produit = texte(r, "product_id").unwrap_or_default();
+        Some(Abo {
+            id: texte(r, "original_transaction_id")
+                .or_else(|| Some(format!("{}{}", texte(r, "app_user_id")?, produit)))?,
+            type_: texte(r, "type")?,
+            periode: texte(r, "period_type").unwrap_or_default(),
+            raison: texte(r, "cancel_reason"),
+            t: instant(r.get("event_at"))?,
+            pays: texte(r, "country_code").map(|p| p.to_uppercase()),
+            user: texte(r, "user_id").map(|u| m.id(&format!("u:{u}"))),
+            rc: texte(r, "app_user_id").map(|x| m.id(&format!("rc:{x}"))),
+            relance: produit.contains("winback") || texte(r, "offer_code").is_some_and(|o| o.starts_with("winback"))
+                || texte(r, "presented_offering_id").as_deref() == Some("winback"),
+        })
+    }).collect())
+}
+
+/// Le test A/B du paywall tiré par le serveur : appareil -> (variante, design).
+async fn lire_ab(b: &Business, cle: &str, ctx: &Contexte, m: &mut Memoire) -> Res<HashMap<u32, (String, String)>> {
+    let chemin = "paywall_ab_assignments?select=device_id,variant,design&order=device_id.asc".to_string();
+    Ok(lire_table(b, cle, ctx, &chemin).await?.iter().filter_map(|r| {
+        Some((m.id(&texte(r, "device_id")?), (texte(r, "variant")?, texte(r, "design")?)))
+    }).collect())
 }
 
 /// Les fiches produit envoyées par les utilisateurs depuis `depuis` (sans photo ni texte : dates et compte).

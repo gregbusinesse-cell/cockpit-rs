@@ -34,6 +34,8 @@ export const LIENS = [
 ];
 
 export const DOMAINE = "zestzerostress.com";
+// d'anciennes sources du même compte : leurs clics vont au lien d'aujourd'hui
+export const ALIAS = { "ig-zestapps": "zestapps-insta" };
 export const PREFIXE_UGC = "ugc-";
 
 const CH = ["clics", "installs", "essais", "payants"];
@@ -44,8 +46,9 @@ const meilleurs_d_abord = (a, b) => b.installs - a.installs || b.clics - a.clics
 export const somme = (liste) => liste.reduce((t, c) => { CH.forEach((k) => { t[k] += c[k]; }); return t; }, zero());
 
 /** Les lignes d'une période, rangées par lien, le meilleur d'abord.
- *  @returns {{equipe: Array, ugc: Array, anciens: object}}
- *  equipe = les 24 liens ; ugc = les sources « ugc-… » ; anciens = la somme des autres sources, qui ne sont plus listées. */
+ *  @returns {{equipe: Array, ugc: Array, anciens: object, total: object}}
+ *  equipe = les 24 liens ; ugc = les sources « ugc-… » ; anciens = la somme des autres sources, qui ne sont plus listées ;
+ *  total = toutes les sources de link_clicks. */
 export function parLien(rows, periode) {
   const equipe = LIENS.map(([plateforme, compte, , source]) => ({ nom: `${plateforme} · ${compte}`, lien: `${DOMAINE}/${source}`, source, ...zero() }));
   const connus = new Map(equipe.map((l) => [l.source, l]));
@@ -53,7 +56,7 @@ export function parLien(rows, periode) {
   const anciens = zero();
   for (const l of Array.isArray(rows) ? rows : []) {
     if (!Array.isArray(l) || l[1] !== periode) continue;
-    const source = String(l[0]);
+    const source = ALIAS[String(l[0])] ?? String(l[0]);
     let c = connus.get(source);
     if (!c && source.startsWith(PREFIXE_UGC)) {
       c = ugc.get(source) ?? { nom: source.slice(PREFIXE_UGC.length), lien: "", source, ...zero() };
@@ -61,7 +64,8 @@ export function parLien(rows, periode) {
     }
     ajoute(c ?? anciens, l);
   }
-  return { equipe: equipe.sort(meilleurs_d_abord), ugc: [...ugc.values()].sort(meilleurs_d_abord), anciens };
+  const total = somme([...equipe, ...ugc.values(), anciens]);
+  return { equipe: equipe.sort(meilleurs_d_abord), ugc: [...ugc.values()].sort(meilleurs_d_abord), anciens, total };
 }
 
 /** Les téléchargements d'une période, avec et sans lien. Null tant que le serveur ne les calcule pas. */

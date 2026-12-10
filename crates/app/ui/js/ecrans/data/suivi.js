@@ -97,7 +97,7 @@ function paywalls(x) {
   return [
     table("Paywall par paywall", ["Paywall", "Vu", "Appareils", "Offre choisie", "Croix touchée", "Quitté", "Suite en gratuit", "Restaurer"], sources.map(ligne)),
     compte("Parcours paywall, étape par étape", avecInconnues(ETAPES, x.cles("paywall_step")).map(([id, nom]) => [nom, x.de("paywall_step", id)])),
-    compte("Variantes", [["Design 1 attribué", x.de("paywall_design_assigned", "da1")], ["Design 2 attribué", x.de("paywall_design_assigned", "da2")], ["Test A/B attribué", x.de("paywall_ab_assigned")], ["Cohorte du test", x.de("paywall_ab_cohort")]]),
+    compte("Événements du test A/B (envoi seulement ; résultats dans Segments, Paywalls)", [["Design 1 attribué", x.de("paywall_design_assigned", "da1")], ["Design 2 attribué", x.de("paywall_design_assigned", "da2")], ["Test A/B attribué", x.de("paywall_ab_assigned")], ["Cohorte du test", x.de("paywall_ab_cohort")]]),
     compte("Achats dans l'app", ACHATS.map(([e, cle, nom]) => [nom, x.de(e, cle || "*")])),
   ];
 }

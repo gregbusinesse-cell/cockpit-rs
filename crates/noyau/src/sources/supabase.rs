@@ -289,6 +289,8 @@ pub fn ecrire_detail(store: &Store, business: &str, lu: &Detail, debut: Option<&
 
 /// Les alertes sont relues au plus toutes les quinze minutes.
 const ENTRE_DEUX_VEILLES: i64 = 15 * 60;
+/// Le bloc `ia` de `cockpit_stats.sante()` (coût IA en dollars, recherches par statut), gardé pour l'écran Santé.
+pub const REGLAGE_IA: &str = "sante.ia";
 
 /// Lit les faits, les compare aux seuils, garde la liste et notifie ce qui est nouveau.
 async fn veiller(b: &Business, cle: &str, ctx: &Contexte) -> Res<()> {
@@ -302,6 +304,9 @@ async fn veiller(b: &Business, cle: &str, ctx: &Contexte) -> Res<()> {
         .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let data = ctx.http.donnees(&requete(b, cle, &json!({"quoi": "sante"}))?).await?;
     let faits: Value = crate::collecte::http::decoder(&data)?;
+    if faits.get("ia").is_some_and(|v| !v.is_null()) {
+        ctx.store.regler(REGLAGE_IA, serde_json::to_string(&faits["ia"]).ok().as_deref())?;
+    }
     let (liste, reperes) = alertes::evaluer(&faits, &seuils);
     let (liste, nouvelles) = alertes::suivre(&avant, liste, &jour::iso(&maintenant));
     let historique = alertes::historique(&avant, &liste, &jour::iso(&maintenant));

@@ -46,6 +46,9 @@ impl Store {
         let s = Store { db, version: AtomicU64::new(0), nouveaux: Mutex::new(Vec::new()) };
         if let Some(g) = graine { s.semer(g)?; }
         s.db.execute("delete from collecte where debut < ?", p![jour::maintenant() - Duration::days(30)])?;
+        // des séries mortes (audit du 10/12) : mrr_net et revenu_net_adapty n'ont plus d'auteur ; les autres partent
+        // quand elles n'ont rien reçu depuis 7 jours, pour ne plus rien afficher de périmé
+        s.db.execute("delete from serie where metrique in ('mrr_net', 'revenu_net_adapty') or (metrique in ('actifs_h', 'supabase_comptes', 'supabase_premium', 'supabase_scans') and (business, metrique) not in (select business, metrique from serie where jour >= date('now', '-7 day') group by 1, 2))", p![])?;
         Ok(s)
     }
 

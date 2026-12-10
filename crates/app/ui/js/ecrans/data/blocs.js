@@ -107,29 +107,8 @@ function marches(c) {
     h("div", { class: "bl-conversion" }, h("span", null, "Conversion"), h("b", null, ecrit(c.conversion?.v, "%")), ecartPastille(c.conversion)));
 }
 
-function winback(etiquettes) {
-  const lines = etiquettes.map((e) => [
-    e.etiquette,
-    e.vus.v ?? 0,
-    `${nb(e.vus.v)} appareils · ${nb(e.lance.v)} ont lancé · ${nb(e.paye.v)} ont payé`,
-    e.conversion?.v != null ? dec(e.conversion.v) + " %" : "—",
-    e.conversion?.a != null ? dec(e.conversion.a) + " %" : "—",
-  ]);
-  return lines.length ? barresH("Suivi de relance par étiquette", lines, "appareils ayant vu l'offre") : null;
-}
-
 function paywall(p) {
-  const types = p.types ?? [];
-  const conv = types.length ? bloc(
-    enTetePanneau("Conversion par paywall", legende([{ nom: "7 derniers jours", couleur: C1 }, { nom: "7 jours d'avant", couleur: C2 }])),
-    barres(types.map((t) => t.conversion?.v ?? 0), {
-      fantome: types.map((t) => t.conversion?.a),
-      axe: types.map((t) => t.nom),
-      textes: types.map((t) => (t.conversion?.v != null ? dec(t.conversion.v) + " %" : "")),
-      aide: (i) => `${types[i].nom} : ${nb(types[i].convertis?.v)} sur ${nb(types[i].vus?.v)} (avant ${nb(types[i].convertis?.a)} sur ${nb(types[i].vus?.a)})`,
-      hauteur: "var(--t-graphique)",
-    })) : null;
-  const etiquettes = p.winback_etiquettes ?? [];
+  const chemins = p.chemins ?? [];
   return [
     titreBloc("Paywall"),
     grille(null, [
@@ -137,12 +116,12 @@ function paywall(p) {
       kase("Achètent ou essaient", p.achats),
       kase("Conversion", p.conversion),
       kase("Essais démarrés", p.essais, { detail: "démarrés il y a 3 à 10 jours" }),
-      kase("Essais annulés", p.essais_annules, { detail: "résiliés par l'utilisateur" }),
+      kase("Essais résiliés par l'utilisateur", p.essais_annules, { detail: "l'utilisateur a coupé le renouvellement" }),
+      p.ventes_relance && kase("Ventes −50 % (stores)", p.ventes_relance, { detail: "achats de l'offre de relance vus par App Store et Google Play" }),
     ]),
-    grille("Les 4 paywalls", types.map((t) => kase(t.nom, t.conversion, { detail: `${nb(t.convertis?.v)} / ${nb(t.vus?.v)}` }))),
-    conv,
-    h("div", { class: "ia-groupe" }, surtitre("Relance -50 %, par chemin"), h("div", { class: "bl-chemins" }, (p.chemins ?? []).map(marches))),
-    winback(etiquettes),
+    // le test A/B (variante, design) se lit à un seul endroit : Segments > Paywalls
+    note("Test A/B des paywalls : voir Segments, onglet Paywalls (tirage du serveur)."),
+    chemins.length ? h("div", { class: "ia-groupe" }, surtitre("Relance −50 %, par chemin"), h("div", { class: "bl-chemins" }, chemins.map(marches))) : null,
   ];
 }
 

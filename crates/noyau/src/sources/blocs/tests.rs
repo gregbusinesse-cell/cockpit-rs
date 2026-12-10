@@ -52,7 +52,10 @@ fn paywall_convertit_par_type_et_ignore_le_moins_50() {
         avec(ev(1, T - 4 * H, "purchase_completed", "FR"), Some("zest_premium_monthly"), None, None, None),
         avec(ev(3, T - 4 * H, "purchase_completed", "FR"), Some("zest_premium_annual_winback"), None, None, None),
     ];
-    let v = calcul(&Donnees { evs, ..Default::default() });
+    // la variante et le design viennent du tirage du serveur, pas de l'événement
+    let ab = [(1, ("hard", "da1")), (2, ("hard", "da1")), (3, ("freemium", "da2"))].into_iter()
+        .map(|(d, (v, de))| (d, (v.to_string(), de.to_string()))).collect();
+    let v = calcul(&Donnees { evs, ab, ..Default::default() });
     let types = v["vues"]["*"]["paywall"]["types"].as_array().unwrap();
     assert_eq!(types[1]["cle"], "da1_hard");
     assert_eq!(types[1]["vus"]["v"], 2.0);
@@ -67,12 +70,15 @@ fn relance_suit_les_trois_chemins() {
         ev(1, T - 5 * H, "winback_widget_tapped", "FR"),
         ev(1, T - 5 * H, "winback_page_viewed", "FR"),
         ev(1, T - 5 * H, "winback_purchase_started", "FR"),
-        avec(ev(1, T - 5 * H, "purchase_completed", "FR"), Some("zest_premium_annual_winback"), None, None, None),
         avec(ev(2, T - 5 * H, "paywall_step", "FR"), Some("gift"), None, None, None),
         avec(ev(2, T - 5 * H, "paywall_step", "FR"), Some("offer50"), None, None, None),
         ev(3, T - 5 * H, "winback_page_viewed", "FR"),
     ];
-    let v = calcul(&Donnees { evs, ..Default::default() });
+    // la vente vient des stores : rattachée à l'appareil 1, qui a lancé l'achat une minute avant
+    let abos = vec![Abo { id: "w".into(), type_: "INITIAL_PURCHASE".into(), periode: "INTRO".into(), t: T - 5 * H + 60,
+                          pays: Some("FR".into()), relance: true, ..Default::default() }];
+    let v = calcul(&Donnees { evs, abos, ..Default::default() });
+    assert_eq!(v["vues"]["*"]["paywall"]["ventes_relance"]["v"], 1.0);
     let c = v["vues"]["*"]["paywall"]["chemins"].as_array().unwrap();
     assert_eq!(c[0]["conversion"]["v"], 100.0);
     assert_eq!(c[1]["marches"][1]["v"], 1);
@@ -85,6 +91,7 @@ fn relance_suit_les_trois_chemins() {
 fn essais_annules_par_l_utilisateur_seulement() {
     let abo = |id: &str, type_: &str, raison: Option<&str>, t: i64| Abo {
         id: id.into(), type_: type_.into(), periode: "TRIAL".into(), raison: raison.map(Into::into), t, pays: Some("FR".into()),
+        ..Default::default()
     };
     let abos = vec![
         abo("a", "INITIAL_PURCHASE", None, T - 4 * 24 * H),
@@ -121,42 +128,4 @@ fn inapp_retention_quota_et_vues_par_pays() {
     assert_eq!(v["vues"]["US"]["inapp"]["verdict_bon"]["v"], 100.0);
     // les États-Unis ont toujours leur vue
     assert!(v["pays"].as_array().unwrap().iter().any(|p| p["code"] == "US"));
-}
-
-#[test]
-fn winback_par_etiquette_trie_par_vue() {
-    let mut e1 = ev(1, T - 5 * H, "winback_page_viewed", "FR");
-    e1.trigger_source = Some("paywall_close".to_string());
-
-    let mut e2 = ev(1, T - 5 * H, "winback_purchase_started", "FR");
-    e2.trigger_source = Some("paywall_close".to_string());
-
-    let mut e3 = ev(1, T - 5 * H, "winback_purchased", "FR");
-    e3.trigger_source = Some("paywall_close".to_string());
-
-    // Autre appareil avec une autre étiquette
-    let mut e4 = ev(2, T - 5 * H, "winback_page_viewed", "FR");
-    e4.trigger_source = Some("scan_abandon".to_string());
-
-    let mut e5 = ev(2, T - 5 * H, "winback_purchased", "FR");
-    e5.trigger_source = Some("scan_abandon".to_string());
-
-    // Une autre étiquette avec un tag explicite
-    let mut e6 = ev(3, T - 5 * H, "winback_page_viewed", "FR");
-    e6.winback_tag = Some("notif_3min".to_string());
-
-    let v = calcul(&Donnees { evs: vec![e1, e2, e3, e4, e5, e6], ..Default::default() });
-    let w = v["vues"]["*"]["paywall"]["winback_etiquettes"].as_array().unwrap();
-
-    // Doit avoir 2 étiquettes : transaction_abandonnee (paywall_close + scan_abandon) et notif_3min
-    assert_eq!(w.len(), 2);
-
-    let tags_vus: Vec<_> = w.iter()
-        .map(|x| (x["etiquette"].as_str(), x["vus"]["v"].as_f64()))
-        .collect();
-
-    // Vérifier que transaction_abandonnee a 2 appareils (e1 et e4)
-    assert!(tags_vus.iter().any(|(t, v)| *t == Some("transaction_abandonnee") && *v == Some(2.0)));
-    // Vérifier que notif_3min a 1 appareil (e6)
-    assert!(tags_vus.iter().any(|(t, v)| *t == Some("notif_3min") && *v == Some(1.0)));
 }

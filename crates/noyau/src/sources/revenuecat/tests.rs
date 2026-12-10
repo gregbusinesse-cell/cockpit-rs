@@ -93,7 +93,6 @@ fn series_ecrites() {
     assert_eq!(valeur(metrique::MRR_BRUT, "2026-11-11"), Some(947.95));
     // aujourd'hui vient de l'overview, pas du graphique incomplet
     assert_eq!(valeur(metrique::MRR_BRUT, "2026-11-12"), Some(947.0));
-    assert_eq!(valeur(metrique::MRR_NET, "2026-11-12"), Some(947.0 * metrique::PART_NETTE));
     assert_eq!(valeur(metrique::ABONNES, "2026-11-12"), Some(100.0));
     assert_eq!(valeur(metrique::ESSAIS_ACTIFS, "2026-11-11"), Some(20.0));
     assert_eq!(valeur(metrique::REVENU_28J, "2026-11-12"), Some(3268.0));

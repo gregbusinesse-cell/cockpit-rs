@@ -13,7 +13,7 @@ export const selecteurPeriode = (periode, quandChoisi) => segmente(PERIODES.map(
 const nombre = (n) => tri(n ? h("span", null, nb(n)) : h("small", { class: "nd-peu" }, "0"), n);
 
 export function tableau(titre, lignes) {
-  return tableArbre(titre, ["Compte", "Lien", "Clics", "Downloads", "Essais", "Convertis"],
+  return tableArbre(titre, ["Compte", "Lien", "Clics", "Premières ouvertures", "Essais", "Payants"],
     lignes.map((c) => ({ cases: [c.nom, c.lien, nombre(c.clics), nombre(c.installs), nombre(c.essais), nombre(c.payants)] })),
     null, "minmax(0, 2fr) minmax(0, 2fr) repeat(4, minmax(0, 1fr))");
 }

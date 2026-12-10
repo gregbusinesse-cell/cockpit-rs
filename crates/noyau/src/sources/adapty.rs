@@ -14,7 +14,6 @@ pub struct Adapty;
 pub const NOM_CLE: &str = "SUPABASE_KEY";
 const HISTORIQUE: i64 = 90;
 const RELECTURE: i64 = 7;
-const PART_NETTE: f64 = 0.72;
 
 #[async_trait]
 impl Source for Adapty {
@@ -116,7 +115,6 @@ async fn collecte(b: &Business, cle: &str, dernier: Option<Date>, ctx: &Contexte
     let mut points = 0;
     for (jour_key, (revenu, abonnes, essais, achats)) in par_jour {
         ctx.store.serie(&b.id, metrique::REVENU_ADAPTY, &jour_key, -1, revenu)?;
-        ctx.store.serie(&b.id, metrique::REVENU_NET_ADAPTY, &jour_key, -1, revenu * PART_NETTE)?;
         ctx.store.serie(&b.id, metrique::ABONNES_ADAPTY, &jour_key, -1, abonnes as f64)?;
         ctx.store.serie(&b.id, metrique::ESSAIS_ACTIFS_ADAPTY, &jour_key, -1, essais as f64)?;
         ctx.store.serie(&b.id, metrique::ACHATS_ADAPTY, &jour_key, -1, achats as f64)?;

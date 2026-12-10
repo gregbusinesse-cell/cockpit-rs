@@ -3,7 +3,7 @@
 
 import { h, segmente, rendu, bloc, enTetePanneau } from "../../composants.js";
 import { nb, dec, cartes, note } from "./nouveau.js";
-import { parLien, somme, telechargements, PREFIXE_UGC } from "./comptes.js";
+import { parLien, telechargements, PREFIXE_UGC } from "./comptes.js";
 import { tableau, selecteurPeriode } from "./comptes_bio.js";
 
 // chaque section a sa période
@@ -32,8 +32,11 @@ export async function liens_page(ctx, relire) {
     const r = parLien(s?.comptes, periode);
     return choix.groupe === "ugc" ? r.ugc : r.equipe;
   };
-  const lignes = groupe(0);
-  const total = somme(groupe(choix.total));
+  const tout = parLien(s?.comptes, 0);
+  const anciens = tout.anciens.clics || tout.anciens.installs
+    ? [{ nom: "Anciens liens", lien: "sources qui ne sont plus en bio", source: "", ...tout.anciens }] : [];
+  const lignes = choix.groupe === "ugc" ? tout.ugc : [...tout.equipe, ...anciens];
+  const total = parLien(s?.comptes, choix.total).total;
   const heure = s?.calcule ? new Date(s.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   return [
     h("div", { class: "nd-filtres" }, segmente(GROUPES.map(([id, libelle]) => ({ id, libelle })), choix.groupe, choisir("groupe"))),
@@ -42,7 +45,10 @@ export async function liens_page(ctx, relire) {
       : note(`Aucun UGC pour l'instant. Un lien dont la source commence par « ${PREFIXE_UGC} » apparaîtra ici.`),
     section("Downloads avec et sans lien", choix.downloads, choisir("downloads"), avec_et_sans(s?.downloads)),
     section("Total", choix.total, choisir("total"),
-      cartes(["Clics", nb(total.clics)], ["Downloads", nb(total.installs)], ["Essais", nb(total.essais)], ["Convertis", nb(total.payants)])),
+      cartes(
+        choix.total === 0 && s?.clics_bruts != null && ["Clics bruts", nb(s.clics_bruts), `dont ${nb(s.clics_robots ?? 0)} de robots retirés (même navigateur sur 3 liens ou plus le même jour)`],
+        ["Clics", nb(total.clics), "toutes les sources, robots retirés"], ["Premières ouvertures", nb(total.installs), "app ouverte après un lien"],
+        ["Essais", nb(total.essais)], ["Payants", nb(total.payants)])),
     note(heure ? `Mis à jour toutes les heures, dernier calcul le ${heure}.` : "Les liens ne sont pas encore calculés sur le serveur."),
   ];
 }

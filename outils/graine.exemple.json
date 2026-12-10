@@ -11,6 +11,7 @@
         "ascVendor": "80000000",
         "playPackage": "com.exemple.monapp",
         "posthogHost": "https://eu.posthog.com",
+        "catalogueUrl": "https://catalogue.exemple.com",
         "pays": ["fr", "us"],
         "genre": 6017,
         "objectifMensuelEUR": 5000,

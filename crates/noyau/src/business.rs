@@ -45,6 +45,9 @@ pub struct Config {
     pub posthog_host: Option<String>,
     #[serde(rename = "contenuDir", skip_serializing_if = "Option::is_none")]
     pub contenu_dir: Option<String>,
+    /// L'adresse publique du catalogue de l'app, qui sert `manifest.json` (écran Outils, docs/sources/outils.md).
+    #[serde(rename = "catalogueUrl", skip_serializing_if = "Option::is_none")]
+    pub catalogue_url: Option<String>,
     pub pays: Vec<String>,
     pub genre: i64,
     #[serde(rename = "objectifMensuelEUR")]
@@ -58,6 +61,7 @@ impl Default for Config {
         Config {
             app_store_id: None, asc_issuer: None, asc_vendor: None, play_package: None, play_bucket: None,
             play_bucket_nouveau: None, firebase_project: None, supabase_url: None, posthog_host: None, contenu_dir: None,
+            catalogue_url: None,
             pays: vec![], genre: 6017, objectif_mensuel_eur: 10_000.0, evenements: Evenements::default(),
             claude: "ANTHROPIC_API_KEY".into(),
         }

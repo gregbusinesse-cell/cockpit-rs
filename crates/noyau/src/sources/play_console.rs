@@ -223,7 +223,12 @@ pub fn compte(fichier: &Path) -> Res<CompteService> {
 
 /// Un jeton OAuth d'une heure, demandé avec un JWT RS256 signé par la clé du compte de service.
 pub async fn jeton(c: &CompteService, http: &Http, maintenant: &Date) -> Res<String> {
-    let assertion = assertion(c, maintenant)?;
+    jeton_pour(c, http, maintenant, PORTEE).await
+}
+
+/// Le même jeton pour une autre portée (l'API Google Play Developer de l'écran Outils).
+pub async fn jeton_pour(c: &CompteService, http: &Http, maintenant: &Date, portee: &str) -> Res<String> {
+    let assertion = assertion_pour(c, maintenant, portee)?;
     let r = Requete::new(&c.url_jeton, "POST")
         .formulaire(&[("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"), ("assertion", &assertion)]);
     http.objet(&r)
@@ -235,10 +240,14 @@ pub async fn jeton(c: &CompteService, http: &Http, maintenant: &Date) -> Res<Str
 }
 
 pub fn assertion(c: &CompteService, maintenant: &Date) -> Res<String> {
+    assertion_pour(c, maintenant, PORTEE)
+}
+
+fn assertion_pour(c: &CompteService, maintenant: &Date, portee: &str) -> Res<String> {
     #[derive(Serialize)]
     struct Charge<'a> { iss: &'a str, scope: &'a str, aud: &'a str, iat: i64, exp: i64 }
     let iat = maintenant.timestamp();
-    jwt::rs256(&Charge { iss: &c.email, scope: PORTEE, aud: &c.url_jeton, iat, exp: iat + 3600 }, &c.pem)
+    jwt::rs256(&Charge { iss: &c.email, scope: portee, aud: &c.url_jeton, iat, exp: iat + 3600 }, &c.pem)
 }
 
 #[cfg(test)]

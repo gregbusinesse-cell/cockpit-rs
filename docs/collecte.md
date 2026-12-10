@@ -170,6 +170,7 @@ Un business = une ligne de `business` avec sa `Config` (`crates/noyau/src/busine
 | `playPackage`, `playBucket` | `play_package`, `play_bucket` | Play Console : paquet Android et bucket des rapports groupés (`pubsite_prod_rev_…`, ou l'URI `gs://` copiée telle quelle) |
 | `pays`, `genre` | `pays`, `genre` | Classements (storefronts et catégorie, 6017 par défaut) |
 | `contenuDir` | `contenu_dir` | Contenu (dossier `bank` des fiches) |
+| `catalogueUrl` | `catalogue_url` | Outils (adresse publique du catalogue, qui sert `manifest.json`) |
 | `objectifMensuelEUR` | `objectif_mensuel_eur` | écran Data, 10 000 par défaut |
 | `claude` | `claude` | Veille : le nom du secret de la clé Anthropic, `ANTHROPIC_API_KEY` par défaut |
 | `evenements` | `evenements` | PostHog : le nom des six événements lus, `installation`, `etape`, `paywall`, `essai`, `achat`, `usage` ([`sources/posthog.md`](sources/posthog.md)). Graine seulement |

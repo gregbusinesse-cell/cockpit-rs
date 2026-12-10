@@ -15,7 +15,7 @@ pub type Rep<T> = Result<T, String>;
 pub fn texte<E: std::fmt::Display>(e: E) -> String { e.to_string() }
 
 /// Les réglages que la fenêtre relit au lancement.
-const REGLAGES: [&str; 5] = ["ecran", "business", "boutique", "accueil.reseau", "accueil.plan"];
+const REGLAGES: [&str; 6] = ["ecran", "business", "boutique", "accueil.reseau", "accueil.plan", "musique"];
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -199,4 +199,15 @@ pub async fn lien(app: AppHandle, url: String) -> Rep<()> {
         return Err(format!("lien refusé : {url}"));
     }
     app.opener().open_url(url, None::<&str>).map_err(texte)
+}
+
+/// Le chemin de la musique de fond de cette machine, ouvert au protocole `asset:`, ou None s'il n'y en a pas.
+#[tauri::command]
+pub async fn musique(app: AppHandle) -> Rep<Option<String>> {
+    let f = noyau::chemins::musique();
+    if !f.is_file() {
+        return Ok(None);
+    }
+    app.asset_protocol_scope().allow_file(&f).map_err(texte)?;
+    Ok(Some(f.to_string_lossy().into_owned()))
 }

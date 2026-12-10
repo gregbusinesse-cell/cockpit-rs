@@ -40,7 +40,7 @@ Membres au 10 déc. : adamfydpro@gmail.com `complet` ; noamrivet.pro@gmail.com e
 
 Rien à saisir : l'app s'ouvre sur l'Accueil. `powershell -ExecutionPolicy Bypass -File outils\construire_invite.ps1` construit l'installeur et le pose sur le Bureau (`Cockpit-Zest-invite-setup.exe`).
 
-- Le jeton (32 octets aléatoires) vit dans `%USERPROFILE%\.cockpit-cles\invite-zest.jeton`, hors du dépôt ; il entre dans le binaire par la variable `COCKPIT_JETON_INVITE` à la compilation, dans un dossier de compilation à part (`%LOCALAPPDATA%\cockpit-invite-build`). `publier.ps1` retire la variable : les releases, publiques, ne le contiennent jamais.
+- Le jeton (32 octets aléatoires) vit dans `%USERPROFILE%\.cockpit-cles\invite-zest.jeton`, hors du dépôt ; il entre dans le binaire par la variable `COCKPIT_JETON_INVITE` à la compilation, dans un dossier de compilation à part (`%LOCALAPPDATA%\cockpit-invite-build`). Les releases, publiques, sont fabriquées par GitHub (`publier.yml`) sans cette variable : elles ne le contiennent jamais.
 - **Qui a le fichier a l'accès** (lecture seule) : ne le donner qu'aux personnes prévues.
 - Au lancement, le jeton est rangé dans le gestionnaire d'identifiants : après une mise à jour par la release publique (qui ne l'embarque pas), le poste reste invité. La release doit être construite avec ce code.
 - Sur le PC du propriétaire (clé `SUPABASE_KEY` au coffre), le jeton n'est ni rangé ni suivi.

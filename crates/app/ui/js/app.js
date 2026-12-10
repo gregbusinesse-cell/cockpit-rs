@@ -32,6 +32,7 @@ import { indexer, surligner } from "./index_metriques.js";
 let ECRANS = [
   { id: "app", titre: "Accueil" },
   { id: "data", titre: "Data" },
+  { id: "onboarding", titre: "Onboarding" },
   { id: "vision", titre: "Vision" },
   { id: "videos", titre: "Vidéos" },
   { id: "sante", titre: "Santé" },
@@ -43,11 +44,11 @@ let ECRANS = [
 // un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
 const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
 // un membre « complet » (Adam) voit tous les écrans, sauf les Réglages : les clés restent chez le propriétaire
-const ECRANS_COMPLET = ["app", "data", "vision", "videos", "sante", "aTraiter", "apps", "equipe"];
+const ECRANS_COMPLET = ["app", "data", "onboarding", "vision", "videos", "sante", "aTraiter", "apps", "equipe"];
 let invite = false;
 let complet = false;
-let NAVIGATION = 7;
-let GAUCHE = 7;
+let NAVIGATION = 8;
+let GAUCHE = 8;
 const HORLOGE = 30_000;
 
 const etat = { ecran: "app", business: null, fenetre: null, version: -1, choix: null };
@@ -526,8 +527,8 @@ async function demarrer() {
   complet = invite && etat.fenetre.invite.niveau === "complet";
   if (invite) {
     ECRANS = (complet ? ECRANS_COMPLET : ECRANS_INVITE).map((id) => ECRANS.find((e) => e.id === id));
-    NAVIGATION = complet ? 7 : 3;
-    GAUCHE = complet ? 7 : 3;
+    NAVIGATION = complet ? 8 : 3;
+    GAUCHE = complet ? 8 : 3;
   }
   document.documentElement.classList.add(mac ? "mac" : "pc");
   const r = etat.fenetre.reglages;

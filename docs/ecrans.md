@@ -47,6 +47,10 @@ Au centre :
 - **Rétention** (`retention()`, `retention_build()`) : retours J1, J7, J14 et J30 (un scan fait N jours après l'install), pondérés par les installs sur les dernières cohortes complètes. **Cohortes** (`table_cohortes()`) : une ligne par jour d'install, la plus récente en haut ; l'opacité d'une case (`opacite`, calculée en Rust) suit son taux dans sa colonne ; une cohorte sans J1 est en italique.
 - **Usage et coûts** (`usage()`) : Actifs, Ronds finis, Ronds par actif, Coût IA pour 100 actifs ; sur une période relevée en partie, les ratios ne comptent que les jours relevés des deux séries.
 
+## Onboarding
+
+L'espace d'Adam pour suivre l'onboarding de Zest (`ui/js/ecrans/onboarding.js`, 10 déc. 2026), entre Data et Vision. Visible par le propriétaire et par un membre `complet` ; pas par un invité `lecture`. Adam dit ce qu'on y met ; en attendant, la page dit qu'elle est prête.
+
 ## Vision
 
 Écran `vision` (`ui/js/ecrans/vision.js`, onglet après Data, icône œil) : le rapport quotidien qu'un agent écrit dans la table Supabase `cockpit_vision` (format : [`VISION_FORMAT.md`](VISION_FORMAT.md), migration `supabase/migrations/20261208_cockpit_vision.sql`). Lu par la commande `vision_rapport(business)` de `crates/app/src/ecrans/vision.rs` (`GET /rest/v1/cockpit_vision`, 30 derniers jours, service_role, lecture seule), au plus toutes les 5 minutes. En haut le dernier rapport : la date, la synthèse, puis Onboarding, Paywall, In-app (ce qui marche en vert, ce qui marche moins en rouge, les actions). Dessous « Jours d'avant », repliés (`<details>`) : les lignes plus anciennes de la table, sinon l'`historique` du dernier rapport. Table vide : « Aucun rapport encore : le premier arrivera après le prochain passage de l'agent. » Table absente (404, PGRST205, 42P01) : « Aucun rapport encore : la table cockpit_vision n'existe pas encore dans Supabase. »

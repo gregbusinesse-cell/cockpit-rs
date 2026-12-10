@@ -16,7 +16,7 @@
 //   segmente(options, choisi, quandChoisi)   options : [{ id, libelle, avatar? }]
 //   pilule(libelle, quandClic, { icone, aide })
 //   chiffre(valeur, { format, cle })     un nombre qui roule depuis des zéros, puis depuis sa valeur gardée sous `cle`
-//   kpi({ titre, valeur, format, delta, ton, note, serie, inverse, grande, cle }), grilleKpi(...cartes)
+//   kpi({ titre, valeur, format, delta, ton, note, serie, inverse, grande, cle, maj }), grilleKpi(...cartes)
 //   sparkline(valeurs, { ton, couleur, inverse, large }) ; null dans valeurs coupe la courbe
 //   courbe({ series: [{ nom, valeurs, couleur }], etiquettes, format, hauteur })   avec viseur et bulle au survol
 //   barres(valeurs, { fantome, courante, axe, aide, hauteur })
@@ -330,13 +330,15 @@ export function chiffre(valeur, { format = F.entier, cle } = {}) {
 
 // KPI
 
-export function kpi({ titre, valeur, format, delta, ton = "neutre", note, serie, inverse = false, grande = false, cle }) {
+/** `maj` : l'heure (ISO) du dernier relevé réussi de la source, écrite « mis à jour il y a X min ». */
+export function kpi({ titre, valeur, format, delta, ton = "neutre", note, serie, inverse = false, grande = false, cle, maj }) {
   const gauche = h(
     "div",
     { class: "gauche" },
     h("div", { class: "haut" }, surtitre(titre), delta != null && pastille(delta, { couleur: couleurTon(ton) })),
     h("div", { class: "valeur" }, chiffre(valeur, { format, cle })),
     note != null && h("div", { class: "note" }, note),
+    maj && h("div", { class: "note maj" }, "mis à jour " + F.ilYa(Date.parse(maj))),
   );
   return h(
     "div",

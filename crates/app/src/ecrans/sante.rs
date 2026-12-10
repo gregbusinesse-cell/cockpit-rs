@@ -9,7 +9,7 @@ use noyau::lecture::format as F;
 use noyau::lecture::Lectures;
 use noyau::metrique as M;
 use noyau::modeles::{EtatPassage, Passage};
-use noyau::sources::firebase;
+use noyau::sources::{firebase, supabase};
 use serde::Serialize;
 use tauri::State;
 
@@ -177,8 +177,15 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
         .filter(|s| !etat.invite || passages.contains_key(s.id())).cloned().collect();
     let sources = &sources;
 
-    let pannes: Vec<&str> = sources.iter()
-        .filter(|s| passages.get(s.id()).is_some_and(|p| p.etat == EtatPassage::Erreur)).map(|s| s.nom()).collect();
+    // une source n'est en panne qu'après deux échecs de suite : un échec isolé (réseau, délai) se rattrape seul
+    let mut deux_echecs = std::collections::HashSet::new();
+    for s in sources.iter() {
+        let j = l.journal(Some(s.id()), 2).map_err(texte)?;
+        if j.len() == 2 && j.iter().all(|p| p.etat == EtatPassage::Erreur) {
+            deux_echecs.insert(s.id());
+        }
+    }
+    let pannes: Vec<&str> = sources.iter().filter(|s| deux_echecs.contains(s.id())).map(|s| s.nom()).collect();
     let ok = sources.iter().filter(|s| passages.get(s.id()).is_some_and(|p| p.etat == EtatPassage::Ok)).count();
     let configurees = sources.iter().filter(|s| passages.get(s.id()).is_some_and(|p| p.etat != EtatPassage::NonConfigure)).count();
     let mut sous_titre = format!("{} sources",
@@ -198,7 +205,7 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
         LigneSource {
             id: s.id(),
             nom: s.nom(),
-            etat: etat_source(p, en_cours.contains(s.id())),
+            etat: etat_source_suivi(p, en_cours.contains(s.id()), deux_echecs.contains(s.id())),
             en_cours: en_cours.contains(s.id()),
             cadence: F::cadence(s.cadence() as f64),
             dernier: p.map(|p| F::il_ya(&p.debut, &maintenant)).unwrap_or_else(|| F::VIDE.into()),
@@ -226,7 +233,7 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
     // les alertes : d'abord les sources en panne (depuis quand), puis celles lues dans Supabase
     let mut liste = Vec::new();
     for s in sources.iter() {
-        let Some(p) = passages.get(s.id()).filter(|p| p.etat == EtatPassage::Erreur) else { continue };
+        let Some(p) = passages.get(s.id()).filter(|_| deux_echecs.contains(s.id())) else { continue };
         let depuis = etat.store.db.query(
             "select min(debut) as d from collecte where source = ? and etat = 'erreur' and debut > coalesce((select max(debut) from collecte where source = ? and etat = 'ok'), '')",
             noyau::p![s.id(), s.id()]).map_err(texte)?.first().and_then(|l| l.texte("d")).and_then(|d| jour::depuis_iso(&d));
@@ -273,7 +280,8 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
         alertes_lues: jour::depuis_iso(&vues.lu).map(|d| F::il_ya(&d, &maintenant)),
         seuils,
         sous_titre,
-        kpis: kpis(&l, &jour, &pannes, ok)?,
+        kpis: kpis(&l, &jour, &pannes, ok, &etat.store.reglage(supabase::REGLAGE_IA).map_err(texte)?
+            .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())?,
         pause,
         sources: lignes,
         ia: ia(&l, if hier { jour::decale(&jour, -1) } else { jour.clone() }, &jour)?,
@@ -304,12 +312,17 @@ fn conseil(id: &str) -> Option<&'static str> {
     })
 }
 
-fn kpis(l: &Lectures, jour: &str, pannes: &[&str], ok: usize) -> Rep<Vec<Kpi>> {
-    let valeur = |m: &str| l.valeur(m, jour, false).map_err(texte);
-    let serie = |m: &str| l.jours(m, JOURS_COUT, jour, false).map_err(texte);
-    let echecs = valeur(M::ECHECS_IA)?;
-    let echecs7: Vec<f64> = l.jours(M::ECHECS_IA, 7, jour, false).map_err(texte)?.into_iter().flatten().collect();
-    Ok(vec![
+/// `ia` : le bloc `ia` de `cockpit_stats.sante()` (tables `ai_spend` et `ai_product_lookups`), relu toutes les 15 min.
+fn kpis(l: &Lectures, jour: &str, pannes: &[&str], ok: usize, ia: &serde_json::Value) -> Rep<Vec<Kpi>> {
+    let _ = (l, jour);
+    let n = |v: &serde_json::Value| v.as_f64();
+    let releve = ia["releve"].as_str().and_then(jour::depuis_iso)
+        .map(|d| format!(", relevé {}", F::il_ya(&d, &jour::maintenant()))).unwrap_or_default();
+    let jours: Vec<Option<f64>> = ia["jours"].as_array().map(|a| a.iter().map(|j| n(&j[1])).collect()).unwrap_or_default();
+    let recherches = ia["recherches_7j"].as_object();
+    let total7: f64 = recherches.map(|r| r.values().filter_map(|v| v.as_f64()).sum()).unwrap_or(0.0);
+    let echecs7 = recherches.and_then(|r| r.get("error")).and_then(|v| v.as_f64());
+    let mut kpis = vec![
         Kpi {
             titre: "Sources en panne",
             valeur: Some(pannes.len() as f64),
@@ -319,30 +332,25 @@ fn kpis(l: &Lectures, jour: &str, pannes: &[&str], ok: usize) -> Rep<Vec<Kpi>> {
             serie: None,
         },
         Kpi {
-            titre: "Coût IA du jour",
-            valeur: valeur(M::COUT_IA)?,
-            format: "euros",
-            delta: valeur(M::COUT_VOIX)?.map(F::dont_voix),
+            titre: "Coût IA du mois",
+            valeur: n(&ia["mois_usd"]),
+            format: "dollars",
+            delta: n(&ia["jour_usd"]).map(|j| format!("aujourd'hui {} $ (Supabase ai_spend{releve})", F::decimal(j, 2))),
             ton: "neutre",
-            serie: Some(serie(M::COUT_IA)?),
+            serie: (!jours.is_empty()).then_some(jours),
         },
         Kpi {
-            titre: "Échecs IA du jour",
-            valeur: echecs,
+            titre: "Recherches IA en échec (7 j)",
+            valeur: echecs7,
             format: "entier",
-            delta: (!echecs7.is_empty()).then(|| format!("7 j : {}", F::entier(echecs7.iter().sum()))),
-            ton: if echecs.unwrap_or(0.0) > 0.0 { "negatif" } else { "neutre" },
-            serie: Some(serie(M::ECHECS_IA)?),
+            delta: (total7 > 0.0).then(|| format!("sur {} recherches de produit (ai_product_lookups)", F::entier(total7))),
+            ton: if echecs7.unwrap_or(0.0) > 0.0 { "negatif" } else { "neutre" },
+            serie: None,
         },
-        Kpi {
-            titre: "Messages ouverts",
-            valeur: valeur(M::MESSAGES_OUVERTS)?,
-            format: "entier",
-            delta: valeur(M::RETOURS_NOUVEAUX)?.map(|n| format!("{} {}", F::entier(n), if n > 1.0 { "retours" } else { "retour" })),
-            ton: "neutre",
-            serie: Some(serie(M::MESSAGES_OUVERTS)?),
-        },
-    ])
+    ];
+    // Messages ouverts retiré : il venait de Firebase, source morte pour Zest
+    kpis.retain(|k| k.valeur.is_some());
+    Ok(kpis)
 }
 
 /// Les fournisseurs appelés ce jour-là, les plus sollicités d'abord ; la couleur suit l'ordre sur 14 jours.
@@ -393,14 +401,20 @@ fn cout(l: &Lectures, jour: &str) -> Rep<Cout> {
     Ok(Cout { mois: (!mois.is_empty()).then(|| format!("Ce mois : {}", F::euros(mois.iter().sum()))), jours })
 }
 
-/// L'état d'une source tel que le point le montre : en cours, jamais lue, ok, à régler ou en panne.
-pub fn etat_source(p: Option<&Passage>, en_cours: bool) -> EtatSource {
+/// L'état d'une source tel que le point le montre : en cours, jamais lue, ok, partiel, à régler ou en panne.
+pub fn etat_source(p: Option<&Passage>, en_cours: bool) -> EtatSource { etat_source_suivi(p, en_cours, true) }
+
+/// Comme `etat_source`, mais un échec isolé (`deux_echecs` faux) se lit « 1 échec », pas « panne » ; un passage qui a
+/// relevé une partie des chiffres (TikTok : vidéos et vues, pas les abonnés) se lit « partiel ».
+pub fn etat_source_suivi(p: Option<&Passage>, en_cours: bool, deux_echecs: bool) -> EtatSource {
     let (texte, couleur) = match p {
         _ if en_cours => ("…", "texte"),
         None => ("jamais lue", "tertiaire"),
         Some(p) => match p.etat {
             EtatPassage::Ok => ("ok", "succes"),
+            EtatPassage::NonConfigure if p.erreur.as_deref().is_some_and(|e| e.contains("relevées")) => ("partiel", "ambre"),
             EtatPassage::NonConfigure => ("à régler", "tertiaire"),
+            EtatPassage::Erreur if !deux_echecs => ("1 échec", "ambre"),
             EtatPassage::Erreur => ("panne", "danger"),
         },
     };

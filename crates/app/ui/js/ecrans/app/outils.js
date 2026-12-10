@@ -81,7 +81,7 @@ export function choixPays(ctx, pays, vus) {
 /** Une carte `Carte` de Rust, déjà écrite ; `cle` garde le chiffre d'un rendu à l'autre. */
 export function carteKpi(c, cle, { grande = false } = {}) {
   // une carte sans nombre mais avec un texte (« hors top ») montre son texte, pas « … »
-  return kpi({ titre: c.titre, valeur: c.valeur ?? (c.texte ? 0 : null), format: () => c.texte, delta: c.delta, ton: c.ton, note: c.note, serie: c.serie, inverse: c.inverse, grande, cle });
+  return kpi({ titre: c.titre, valeur: c.valeur ?? (c.texte ? 0 : null), format: () => c.texte, delta: c.delta, ton: c.ton, note: c.note, serie: c.serie, inverse: c.inverse, grande, cle, maj: c.maj });
 }
 
 /** Un taux `Taux` : accent et gras s'il est le meilleur de sa colonne, gris si sa base est trop petite. */

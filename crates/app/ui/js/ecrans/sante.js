@@ -8,7 +8,7 @@ import { avecGraphes } from "./data/tableau.js";
 import { brefSante } from "./en_bref.js";
 
 const v = (nom) => `var(--${nom})`;
-const FORMATS = { entier: F.entier, euros: F.euros };
+const FORMATS = { entier: F.entier, euros: F.euros, dollars: F.dollars };
 
 // l'état local, gardé d'un rendu à l'autre : le jour du panneau IA, la source du journal
 const local = { hier: false, source: null };

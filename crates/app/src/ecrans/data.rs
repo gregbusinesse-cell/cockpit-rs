@@ -1,7 +1,7 @@
 //! Les commandes de l'écran data : toute la data de l'app sur la période (l'argent, l'acquisition, la conversion,
 //! la rétention, l'usage), ou les installs d'un build comparés au build d'avant ; l'arbre des installs à part, pour
 //! qu'un clic dans l'arbre ne relise que lui.
-use super::accueil::{ton, Carte};
+use super::accueil::{maj, ton, Carte};
 use crate::commandes::{texte, Rep};
 use crate::Etat;
 use noyau::dimension::Dimension::{self, *};
@@ -210,6 +210,7 @@ fn carte(titre: &str, c: Chiffres, texte: fn(f64) -> String, delta: fn(Option<f6
         note: None,
         serie: c.serie,
         inverse,
+        maj: None,
     }
 }
 
@@ -481,9 +482,11 @@ fn sous_titre_cohortes() -> String {
 
 /// D'où viennent les euros, avec les montants en dollars du tableau de bord de RevenueCat pour comparer.
 fn texte_argent(l: &Lectures, jour: &str) -> Res<String> {
-    let base = "Montants bruts de RevenueCat (taxes et commissions des stores comprises, remboursements déduits), convertis en euros par RevenueCat, relus toutes les 5 minutes. Le net est dans le tableau Brut et net.";
+    let lu = l.dernier_succes("revenuecat")?.map(|d| format!(" Source : RevenueCat, lu à {}.", fmt::heure(&d))).unwrap_or_default();
+    let tous = if l.boutique.is_some() { " MRR et objectif : tous stores, le filtre boutique ne s'y applique pas." } else { "" };
+    let base = format!("Montants bruts de RevenueCat (taxes et commissions des stores comprises, remboursements déduits), convertis en euros par RevenueCat, relus toutes les 5 minutes. Le net est dans le tableau Brut et net.{lu}{tous}");
     let (Some(mrr), Some(rev)) = (l.valeur(m::MRR_BRUT, jour, false)?, l.valeur(m::REVENU_28J, jour, false)?) else {
-        return Ok(base.into());
+        return Ok(base);
     };
     Ok(format!("{base} En dollars, comme sur son tableau de bord : MRR {} $, revenu 28 j {} $.", fmt::entier(mrr), fmt::entier(rev)))
 }
@@ -493,16 +496,15 @@ fn argent(l: &Lectures, f: &Fenetre) -> Res<Argent> {
     let pas = (n / 5).max(1) as usize;
     let fin = f.fin();
     let aujourdhui = jour::cle(&l.maintenant);
-    let kpis = vec![
-        carte("MRR brut", f.mesure(l, m::MRR_EUR, None, Cumul::Dernier)?, fmt::euros, delta_euros, false),
+    let kpis = avec_maj(l, &["revenuecat"], vec![
+        carte("MRR brut (tous stores)", f.mesure(l, m::MRR_EUR, None, Cumul::Dernier)?, fmt::euros, delta_euros, false),
         carte("Revenu brut", f.mesure(l, m::REVENU_EUR, None, Cumul::Somme)?, fmt::euros, fmt::evolution, false),
         carte("Abonnés", f.mesure(l, m::ABONNES, None, Cumul::Dernier)?, entier, delta_unites, false),
         carte("Essais actifs", f.mesure(l, m::ESSAIS_ACTIFS, None, Cumul::Dernier)?, entier, delta_unites, false),
-        carte(if l.pays.is_some() { "Ventes" } else { "Nouveaux payants" }, f.mesure(l, m::ACHATS, None, Cumul::Somme)?, entier, fmt::evolution, false),
+        carte(if l.pays.is_some() { "Ventes et essais (renouvellements compris)" } else { "Payants (nouveaux)" }, f.mesure(l, m::ACHATS, None, Cumul::Somme)?, entier, fmt::evolution, false),
         carte("Revenu brut 28 j", f.mesure(l, m::REVENU_28J_EUR, None, Cumul::Dernier)?, fmt::euros, fmt::evolution, false),
-        carte("Coût IA", f.mesure(l, m::COUT_IA, None, Cumul::Somme)?, fmt::euros, fmt::evolution, true),
-        carte("Coût voix", f.mesure(l, m::COUT_VOIX, None, Cumul::Somme)?, fmt::euros, fmt::evolution, true),
-    ];
+        // Coût IA et Coût voix : source firebase morte pour Zest, cartes retirées (le coût IA réel est dans Santé)
+    ])?;
     let jours = jour::derniers(n, &fin);
     let etiquettes: Vec<String> = jours.iter().map(|j| fmt::jour_court_cle(j)).collect();
     let achats = l.jours(m::ACHATS, n, &fin, false)?;
@@ -546,14 +548,24 @@ fn argent(l: &Lectures, f: &Fenetre) -> Res<Argent> {
 }
 
 fn acquisition(l: &Lectures, f: &Fenetre) -> Res<Section> {
+    let mut kpis = vec![
+        carte("Téléchargements", f.mesure(l, m::TELECHARGEMENTS, None, Cumul::Somme)?, entier, fmt::evolution, false),
+        carte("Installs", f.mesure(l, m::INSTALLS, Some(m::INSTALLS_J7), Cumul::Somme)?, entier, fmt::evolution, false),
+        carte("Nouveaux clients", f.mesure(l, m::NOUVEAUX_CLIENTS, None, Cumul::Somme)?, entier, fmt::evolution, false),
+    ];
+    kpis.retain(|c| c.valeur.is_some());
+    for c in kpis.iter_mut() {
+        let sources: &[&str] = match c.titre.as_str() {
+            "Téléchargements" => &["asc", "playconsole"],
+            "Installs" => &["supabase", "posthog"],
+            _ => &["revenuecat"],
+        };
+        c.maj = maj(l, sources)?;
+    }
     Ok(Section {
         titre: "Acquisition",
         texte: "Téléchargements : comptés par les stores, app ouverte ou non, avec un à trois jours de retard ; un jour sans le chiffre de Google Play n'est pas totalisé. Installs : premier lancement vu par Supabase, mesuré depuis le 25 nov. (jours entiers à partir du 26). Nouveaux clients : premier lancement vu par RevenueCat.".into(),
-        kpis: vec![
-            carte("Téléchargements", f.mesure(l, m::TELECHARGEMENTS, None, Cumul::Somme)?, entier, fmt::evolution, false),
-            carte("Installs", f.mesure(l, m::INSTALLS, Some(m::INSTALLS_J7), Cumul::Somme)?, entier, fmt::evolution, false),
-            carte("Nouveaux clients", f.mesure(l, m::NOUVEAUX_CLIENTS, None, Cumul::Somme)?, entier, fmt::evolution, false),
-        ],
+        kpis,
     })
 }
 
@@ -623,6 +635,7 @@ fn cartes_conversion(tous: Option<&Segment>, avant: Option<&Segment>, jours: &[S
             note: None,
             serie: paywall.serie,
             inverse: false,
+            maj: None,
         },
         carte("Essais gratuits", compte(|s| s.essais), entier, fmt::evolution, false),
         carte("Payants", compte(|s| s.payants), entier, fmt::evolution, false),
@@ -695,6 +708,7 @@ fn carte_retour(titre: &str, jn: Jn, cohortes: &[Cohorte], r: Option<(f64, i64)>
         note: None,
         serie: serie(cohortes, jn).into_iter().map(Some).collect(),
         inverse: false,
+        maj: None,
     }
 }
 
@@ -720,18 +734,23 @@ fn table_cohortes(cohortes: &[Cohorte]) -> Vec<LigneCohorte> {
 fn usage(l: &Lectures, f: &Fenetre) -> Res<Section> {
     let actifs = f.mesure(l, m::ACTIFS, Some(m::ACTIFS_J7), Cumul::Moyenne)?;
     let ronds_par_actif = ratio(&f.mesure(l, m::RONDS, Some(m::RONDS_J7), Cumul::Moyenne)?, &actifs);
-    let ia_par_actif = ratio(&f.mesure(l, m::COUT_IA, None, Cumul::Moyenne)?, &actifs);
     Ok(Section {
         titre: "Usage et coûts",
-        texte: "Les actifs du jour, ce qu'ils font et ce qu'ils coûtent en IA.".into(),
-        kpis: vec![
+        texte: "Les actifs du jour et ce qu'ils font. Le coût IA réel (Supabase, en dollars) est dans Santé.".into(),
+        kpis: avec_maj(l, &["supabase", "posthog"], vec![
             carte(if f.jour() { "Actifs" } else { "Actifs / jour" }, actifs, entier, fmt::evolution, false),
             carte("Ronds finis", f.mesure(l, m::RONDS, Some(m::RONDS_J7), Cumul::Somme)?, entier, fmt::evolution, false),
             carte("Ronds par actif", ronds_par_actif, |v| fmt::decimal(v, 2), fmt::evolution, false),
-            // pour 100 : par actif, il s'arrondit à 0,00 €
-            carte("Coût IA / 100 actifs", ia_par_actif, |v| fmt::euros(v * 100.0), fmt::evolution, true),
-        ],
+        ])?,
     })
+}
+
+/// Les cartes qui ont un chiffre, chacune avec l'heure du dernier passage réussi de ses `sources`.
+fn avec_maj(l: &Lectures, sources: &[&str], mut kpis: Vec<Carte>) -> Res<Vec<Carte>> {
+    kpis.retain(|c| c.valeur.is_some());
+    let lu = maj(l, sources)?;
+    kpis.iter_mut().for_each(|c| c.maj = lu.clone());
+    Ok(kpis)
 }
 
 /// `a` par `b`, jour par jour et sur la période ; une période couverte en partie ne compte que les jours relevés des deux.

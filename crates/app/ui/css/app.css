@@ -127,7 +127,7 @@ input, textarea, [contenteditable] { user-select: text; }
   .bande-sources .points { gap: var(--e-xs); }
   /* « Agrandir » existe déjà dans les boutons de fenêtre */
   .barre-haut .agrandir { display: none; }
-  .barre-haut .fenetre { margin-right: calc(var(--e-m) * -1); }
+  .barre-haut .fenetre { margin-right: 0; }
 }
 /* à la plus petite largeur (1080), la fermeture de la fenêtre doit rester visible */
 @media (max-width: 1260px) {
@@ -140,7 +140,7 @@ input, textarea, [contenteditable] { user-select: text; }
   .item-nav { padding: 0 var(--e-s); font: var(--f-petit); }
   .bande-sources .points { display: none; }
   .bande-sources::before { content: "Sources"; font: var(--f-petit); }
-  .barre-haut .fenetre { margin-right: calc(var(--e-s) * -1); }
+  .barre-haut .fenetre { margin-right: 0; }
   .barre-haut .fenetre button { width: var(--t-segment); }
 }
 .bulle {
@@ -170,7 +170,7 @@ input, textarea, [contenteditable] { user-select: text; }
 .bulle .derniere { font: var(--f-mini); color: var(--tertiaire); }
 
 /* boutons de fenêtre, hors Mac */
-.fenetre { display: inline-flex; margin-right: calc(var(--e-xl) * -1); }
+.fenetre { display: inline-flex; margin-right: 0; }
 .fenetre button {
   width: var(--t-bouton-fenetre);
   height: var(--t-barre-haut);

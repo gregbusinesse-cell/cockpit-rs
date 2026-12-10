@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-10",
+  "synopsis": "Conversion essai stable (+0pp vs hier), rétention J1 en légère hausse (+2pp), scans payants stables. Continuer monitorage.",
+  "onboarding": {
+    "titre": "Onboarding",
+    "marche": {
+      "titre": "Ça marche",
+      "points": [
+        "Completion 56% (+3pp vs hier, +2pp vs sem.)"
+      ]
+    },
+    "moins": {
+      "titre": "Ça marche moins",
+      "points": [
+        "Écran 3 abandon +8% vs hier (25% → 27%)"
+      ]
+    },
+    "actions": [
+      "Revoir UX écran 3 : explication allergie pas assez claire"
+    ]
+  },
+  "paywall": {
+    "titre": "Paywall",
+    "marche": {
+      "titre": "Ça marche",
+      "points": [
+        "Conversion essai stable à 28% (vs 28% hier, 29% sem.)",
+        "Winback scan_abandon +4 conversions (12 → 16 total)"
+      ]
+    },
+    "moins": {
+      "titre": "Ça marche moins",
+      "points": [
+        "Affichages paywall -15% (68 → 58 unique users)"
+      ]
+    },
+    "actions": [
+      "Vérifier déploiement Adapty du 09/12 : paywall condition peut être plus agressif",
+      "Augmenter fréquence essai winback : 5 jours inactivité au lieu de 7"
+    ]
+  },
+  "in_app": {
+    "titre": "In-app",
+    "marche": {
+      "titre": "Ça marche",
+      "points": [
+        "Rétention J1 42% (+2pp vs hier, stable vs sem.)",
+        "Scans/jour payants 3.1 (stable, +0.1 vs hier)"
+      ]
+    },
+    "moins": {
+      "titre": "Ça marche moins",
+      "points": [
+        "DAU -8% (450 → 414 users), post-pics décembre probable"
+      ]
+    },
+    "actions": [
+      "À monitorer : pics décembre en cours, reprendre en janvier"
+    ]
+  },
+  "historique": [
+    {
+      "date": "2026-12-09",
+      "synopsis": "Conversion stable, rétention J1 +1pp, scans inchangés. Continuer.",
+      "expanded": false
+    },
+    {
+      "date": "2026-12-08",
+      "synopsis": "Rétention J1 en hausse (+3pp), conversion essai +2pp. Effet onboarding simplifié confirmé.",
+      "expanded": false
+    },
+    {
+      "date": "2026-12-07",
+      "synopsis": "Chute affichages paywall -20%, conversion essai -4pp. À investiguer post-déploiement Adapty.",
+      "expanded": false
+    }
+  ]
+}

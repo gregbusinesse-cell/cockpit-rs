@@ -1,0 +1,293 @@
+{
+  "version": "1.0",
+  "genere": "2026-12-10",
+  "description": "Playbook des pratiques d'optimisation pour apps à abonnement : onboarding, paywall, in-app, acquisition, rétention. Chaque pratique est sourcée.",
+  "pratiques": [
+    {
+      "id": "onboarding_completion_target",
+      "domaine": "onboarding",
+      "titre": "Taux de complétion onboarding",
+      "regle": "Un bon taux de complétion est 50-70% sur iOS, 40-60% sur Android. Zest doit viser 55%+ consolidé.",
+      "benchmark": "55",
+      "unite": "%",
+      "source": "Adjust Mobile App Trends Report 2024",
+      "url": "https://www.adjust.com/blog/mobile-app-trends-2024/",
+      "action_si_bas": "Raccourcir flow, réduire champs requis, ajouter skip optionnel"
+    },
+    {
+      "id": "paywall_conversion_first",
+      "domaine": "paywall",
+      "titre": "Conversion au premier affichage paywall",
+      "regle": "Le taux de conversion au premier paywall doit être 3-8%. Zest vise 5%+.",
+      "benchmark": "5",
+      "unite": "%",
+      "source": "Superwall State of Paywall 2024",
+      "url": "https://www.superwall.com/state-of-paywall-2024",
+      "action_si_bas": "A/B tester discount immédiat, urgence visuelle, réduire friction paiement"
+    },
+    {
+      "id": "trial_to_paid_conversion",
+      "domaine": "paywall",
+      "titre": "Conversion essai vers payant",
+      "regle": "Un bon taux d'essai vers payant est 25-40%. Zest vise 30%+.",
+      "benchmark": "30",
+      "unite": "%",
+      "source": "RevenueCat Subscription App Benchmarks 2024",
+      "url": "https://www.revenuecat.com/subscription-benchmarks",
+      "action_si_bas": "Augmenter durée essai (7 → 14 jours si taux < 20%), push de relance jour 5"
+    },
+    {
+      "id": "retention_j1",
+      "domaine": "in_app",
+      "titre": "Rétention J1",
+      "regle": "Une bonne rétention J1 est 35-50%. Zest vise 40%+.",
+      "benchmark": "40",
+      "unite": "%",
+      "source": "Adjust 2024 Benchmarks",
+      "url": "https://www.adjust.com/benchmarks/",
+      "action_si_bas": "Onboarding value-first, push personnalisée J1, gamification (streak)"
+    },
+    {
+      "id": "retention_j7",
+      "domaine": "in_app",
+      "titre": "Rétention J7",
+      "regle": "Une bonne rétention J7 est 15-25%. Zest vise 18%+.",
+      "benchmark": "18",
+      "unite": "%",
+      "source": "App Annie 2024",
+      "url": "https://sensortower.com/blog",
+      "action_si_bas": "Augmenter fréquence push optimale, contenu nouveau, winback campaign"
+    },
+    {
+      "id": "retention_j28",
+      "domaine": "in_app",
+      "titre": "Rétention J28",
+      "regle": "Une bonne rétention J28 est 5-12%. Zest vise 7%+.",
+      "benchmark": "7",
+      "unite": "%",
+      "source": "Adjust 2024",
+      "url": "https://www.adjust.com/benchmarks/",
+      "action_si_bas": "Implémenter habit-forming features, segmentation push, re-engagement deep links"
+    },
+    {
+      "id": "winback_conversion",
+      "domaine": "paywall",
+      "titre": "Conversion winback",
+      "regle": "Un bon taux de réactivation churned est 5-15%. Zest scan_abandon vise 8%+.",
+      "benchmark": "8",
+      "unite": "%",
+      "source": "RevenueCat 2024",
+      "url": "https://www.revenuecat.com/subscription-benchmarks",
+      "action_si_bas": "Offre spéciale winback, push après 5 jours inactivité, créative emotive"
+    },
+    {
+      "id": "cac_vs_ltv",
+      "domaine": "acquisition",
+      "titre": "Ratio CAC vs LTV",
+      "regle": "Le ratio doit être 1:3+ pour être rentable. Zest vise 1:5+.",
+      "benchmark": "5",
+      "unite": "ratio",
+      "source": "Bessemer SaaS Metrics Guide 2024",
+      "url": "https://www.kleinerperkins.com/perspectives/saas-metrics-guide",
+      "action_si_bas": "Réduire CAC (organic + referral), augmenter LTV"
+    },
+    {
+      "id": "uninstall_rate",
+      "domaine": "in_app",
+      "titre": "Taux de désinstallation",
+      "regle": "Un bon taux est < 20% cumulé à 7 jours. Zest vise < 15%.",
+      "benchmark": "15",
+      "unite": "%",
+      "source": "Adjust Benchmarks 2024",
+      "url": "https://www.adjust.com/benchmarks/",
+      "action_si_bas": "Montrer value immédiate, gérer push frequency, onboarding ne pas trop long"
+    },
+    {
+      "id": "ann_arpu_per_payer",
+      "domaine": "paywall",
+      "titre": "ARPU annuel par payant",
+      "regle": "Un bon ARPU est 25-60 EUR/an. Zest vise 35+ EUR/an.",
+      "benchmark": "35",
+      "unite": "EUR/an",
+      "source": "RevenueCat 2024",
+      "url": "https://www.revenuecat.com/subscription-benchmarks",
+      "action_si_bas": "Proposer upgrade annuel, upsell features premium tier"
+    },
+    {
+      "id": "push_opt_in_rate",
+      "domaine": "in_app",
+      "titre": "Taux d'acceptation des notifications push",
+      "regle": "Un bon taux est 60-75% sur iOS, 70-85% sur Android. Zest vise 70%+.",
+      "benchmark": "70",
+      "unite": "%",
+      "source": "Branch 2024 Mobile Benchmarks",
+      "url": "https://branch.io/resources/industry-benchmarks/",
+      "action_si_bas": "Soft ask avant iOS permission, timing après 2-3 scans"
+    },
+    {
+      "id": "content_discovery_scan",
+      "domaine": "in_app",
+      "titre": "Scans par utilisateur actif par jour",
+      "regle": "Un bon engagement est 2-4 scans/jour. Zest vise 2.5+.",
+      "benchmark": "2.5",
+      "unite": "scans/jour",
+      "source": "Zest data 2024",
+      "url": "internal",
+      "action_si_bas": "Gamifier (streak), recommendations engine, contextuel (aller courses)"
+    },
+    {
+      "id": "free_vs_paid_engagement",
+      "domaine": "in_app",
+      "titre": "Ratio engagement payant vs freemium",
+      "regle": "Les payants doivent faire 3-5x plus de scans. Zest vise 4x+.",
+      "benchmark": "4",
+      "unite": "ratio",
+      "source": "Zest data",
+      "url": "internal",
+      "action_si_bas": "Freemium paywall trop restrictif, ou payant features meilleures"
+    },
+    {
+      "id": "email_newsletter_signups",
+      "domaine": "acquisition",
+      "titre": "Inscriptions newsletter",
+      "regle": "15-30% des utilisateurs doivent s'inscrire. Zest vise 20%+.",
+      "benchmark": "20",
+      "unite": "%",
+      "source": "ConvertKit Report 2024",
+      "url": "https://convertkit.com/research",
+      "action_si_bas": "Ajouter CTA email après première recette, offrir digest hebdo"
+    },
+    {
+      "id": "referral_rate",
+      "domaine": "acquisition",
+      "titre": "Taux de partage / referral",
+      "regle": "5-15% des utilisateurs doivent partager. Zest vise 10%+.",
+      "benchmark": "10",
+      "unite": "%",
+      "source": "Viral Loops 2024",
+      "url": "https://www.virralloops.com/blog",
+      "action_si_bas": "Faciliter partage, incitatif (promo code pour referee + referrer)"
+    },
+    {
+      "id": "support_resolution_time",
+      "domaine": "data",
+      "titre": "Temps de résolution support",
+      "regle": "Résoudre en < 72h. Zest vise < 24h.",
+      "benchmark": "24",
+      "unite": "h",
+      "source": "Zendesk 2024",
+      "url": "https://www.zendesk.com/resources/2024-benchmarks",
+      "action_si_bas": "Augmenter priorité support, auto-resolve FAQ"
+    },
+    {
+      "id": "data_completeness",
+      "domaine": "data",
+      "titre": "Complétude catalogue produits",
+      "regle": "95%+ doivent avoir ingrédients + allergènes.",
+      "benchmark": "95",
+      "unite": "%",
+      "source": "Internal Zest",
+      "url": "internal",
+      "action_si_bas": "Audit crowdsourcing, combler gaps avec supplier data"
+    },
+    {
+      "id": "scan_accuracy",
+      "domaine": "in_app",
+      "titre": "Précision reconnaissance code-barres",
+      "regle": "Scanner 85%+ au premier essai. Zest vise 85%+.",
+      "benchmark": "85",
+      "unite": "%",
+      "source": "Zest data",
+      "url": "internal",
+      "action_si_bas": "Améliorer OCR, manual search fallback, crowdsource unrecognized"
+    },
+    {
+      "id": "crash_rate",
+      "domaine": "data",
+      "titre": "Taux de crash de l'app",
+      "regle": "< 0.1% des sessions. Zest vise < 0.05%.",
+      "benchmark": "0.05",
+      "unite": "%",
+      "source": "Firebase Benchmarks 2024",
+      "url": "https://firebase.google.com/blog",
+      "action_si_bas": "Vérifier logs crashlytics, reproduire crashes les plus fréquentes"
+    },
+    {
+      "id": "cold_launch_time",
+      "domaine": "data",
+      "titre": "Temps de lancement app",
+      "regle": "< 2s sur réseau 4G. Zest vise 1.5s.",
+      "benchmark": "1.5",
+      "unite": "s",
+      "source": "Firebase 2024",
+      "url": "https://firebase.google.com/blog/post/mobile-app-performance-benchmarks",
+      "action_si_bas": "Profiler startup, lazy-load catalogue, cache produits scannés"
+    },
+    {
+      "id": "battery_impact",
+      "domaine": "data",
+      "titre": "Impact batterie scanning",
+      "regle": "1h de scan < 5%. Zest vise < 3%.",
+      "benchmark": "3",
+      "unite": "%/h",
+      "source": "Firebase 2024",
+      "url": "https://firebase.google.com/blog",
+      "action_si_bas": "Désactiver localisation quand non-nécessaire, batch API calls"
+    },
+    {
+      "id": "android_ios_parity",
+      "domaine": "data",
+      "titre": "Parity iOS vs Android",
+      "regle": "95%+ des features core sur les deux. Zest vise 100%.",
+      "benchmark": "100",
+      "unite": "%",
+      "source": "Zest architecture unified",
+      "url": "internal",
+      "action_si_bas": "Vérifier écrans manquants, paywall parity, permissions"
+    },
+    {
+      "id": "payment_failure_retry",
+      "domaine": "paywall",
+      "titre": "Retry paiement échoué",
+      "regle": "30-50% doivent convertir au retry. Zest vise 50%+.",
+      "benchmark": "50",
+      "unite": "%",
+      "source": "Adyen 2024",
+      "url": "https://www.adyen.com/blog/payment-industry-insights",
+      "action_si_bas": "RevenueCat auto-retry jour 1-2-5, puis push manual retry"
+    },
+    {
+      "id": "seasonality_planning",
+      "domaine": "acquisition",
+      "titre": "Pics saisonniers anticipés",
+      "regle": "Janvier, été, décembre +30% installs.",
+      "benchmark": "30",
+      "unite": "%",
+      "source": "App Annie 2024",
+      "url": "https://sensortower.com/blog",
+      "action_si_bas": "Campagne ASA janvier, juin, déc adaptées à Zest"
+    },
+    {
+      "id": "competitive_monitoring",
+      "domaine": "data",
+      "titre": "Monitoring apps similaires",
+      "regle": "Suivi hebdo des rating/reviews Allerfy, Yazio, MyNetDiary.",
+      "benchmark": null,
+      "unite": "weekly",
+      "source": "Market research",
+      "url": "internal",
+      "action_si_bas": "Alertes si Zest rating < 4.0, intégrer feedback"
+    },
+    {
+      "id": "supabase_query_perf",
+      "domaine": "data",
+      "titre": "Performance requêtes Supabase",
+      "regle": "Catalogue search < 500ms (p95). Zest vise < 300ms p95.",
+      "benchmark": "300",
+      "unite": "ms",
+      "source": "Internal monitoring",
+      "url": "internal",
+      "action_si_bas": "Index manquants, cache trop agressif, volume données croissant"
+    }
+  ]
+}

@@ -273,3 +273,36 @@ input, textarea, [contenteditable] { user-select: text; }
 .toast.part { opacity: 0; }
 @keyframes toast-entre { from { opacity: 0; translate: 0 var(--e-m); } }
 .toast .point { margin-top: var(--e-point-toast); }
+
+/* === VISION === */
+
+.vision-synopsis { padding: var(--e-xl); }
+.vision-synopsis .vision-texte { margin: 0; font: var(--f-corps); line-height: 1.5; color: var(--texte); }
+
+.vision-blocs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--e-xl); margin-top: var(--e-xl); }
+.vision-bloc { padding: var(--e-xl); border-radius: var(--r-bloc); background: var(--surface); border: var(--filet) solid var(--border); }
+.vision-bloc h3 { margin: 0 0 var(--e-l) 0; font: var(--f-titre); color: var(--texte); font-size: 1.1rem; }
+
+.vision-partie { margin-top: var(--e-l); }
+.vision-partie:first-child { margin-top: 0; }
+.vision-sous-titre { display: block; font: var(--f-ligne); font-weight: 600; margin-bottom: var(--e-m); text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.5px; }
+.vision-sous-titre.vert { color: #2cc75f; }
+.vision-sous-titre.rouge { color: #e63946; }
+.vision-sous-titre.action { color: #ffa500; }
+
+.vision-liste { margin: 0; padding: 0; list-style: none; }
+.vision-point, .vision-action { margin: var(--e-m) 0; padding: 0 0 0 var(--e-l); font: var(--f-corps); line-height: 1.4; color: var(--texte); }
+.vision-point.vert::before { content: "✓ "; color: #2cc75f; font-weight: 600; }
+.vision-point.rouge::before { content: "✗ "; color: #e63946; font-weight: 600; }
+.vision-action::before { content: "→ "; color: #ffa500; font-weight: 600; }
+
+.vision-liste-historique { display: flex; flex-direction: column; gap: var(--e-m); margin-top: var(--e-l); }
+.vision-jour-passe { margin: var(--e-m) 0; padding: var(--e-l); background: var(--surface); border-radius: var(--r-ligne); }
+.vision-jour-passe[open] { background: var(--surfaceCard); }
+.vision-summary { cursor: pointer; display: flex; align-items: center; gap: var(--e-m); font: var(--f-ligne); color: var(--texte); user-select: none; }
+.vision-summary::marker { content: ""; }
+.vision-jour-passe[open] > .vision-summary { font-weight: 600; margin-bottom: var(--e-m); }
+.vision-jour-passe::-webkit-details-marker { display: none; }
+.vision-jour-passe::before { content: "▸"; margin-right: var(--e-m); display: inline-block; transition: transform 0.2s; color: var(--secondaire); }
+.vision-jour-passe[open]::before { transform: rotate(90deg); }
+

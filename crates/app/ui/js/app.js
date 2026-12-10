@@ -39,7 +39,10 @@ let ECRANS = [
 ];
 // un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
 const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
+// un membre « complet » (Adam) voit tous les écrans, sauf les Réglages : les clés restent chez le propriétaire
+const ECRANS_COMPLET = ["app", "data", "vision", "videos", "sante", "aTraiter", "apps", "equipe"];
 let invite = false;
+let complet = false;
 let NAVIGATION = 7;
 let GAUCHE = 7;
 const HORLOGE = 30_000;
@@ -147,7 +150,7 @@ function majBarre() {
   barre.pilules[0].aller(r < GAUCHE ? barre.items[r] : null);
   barre.pilules[1].aller(r >= GAUCHE && r < NAVIGATION ? barre.items[r] : null);
   barre.compteur.textContent = F.entier(f.aTraiter);
-  if (f.aTraiter > 0 && !invite) barre.items[rang("aTraiter")].append(barre.compteur);
+  if (f.aTraiter > 0 && (!invite || complet)) barre.items[rang("aTraiter")].append(barre.compteur);
   else barre.compteur.remove();
   if (f.alertes > 0 && rang("sante") >= 0) barre.items[rang("sante")].append(barre.attention);
   else barre.attention.remove();
@@ -240,6 +243,7 @@ function contexte(rafraichi) {
     aller,
     montrer: (genre, id) => montrerTrouve({ genre, id }),
     invite,
+    complet,
     business: etat.business,
     businesses: f.businesses,
     sources: f.sources,
@@ -384,6 +388,8 @@ function rafraichir(force) {
   enFile(async () => {
     rafraichissementPrevu = false;
     await lireEtat();
+    // le niveau d'accès a changé à la dernière lecture (accès complet donné ou retiré) : on redessine toute l'app
+    if (invite && (etat.fenetre.invite?.niveau === "complet") !== complet) return location.reload();
     majBarre();
     if (force || etat.fenetre.version !== etat.version) {
       etat.version = etat.fenetre.version;
@@ -423,7 +429,7 @@ function montrerTrouve(t) {
 }
 
 function chercher(texte) {
-  if (invite) return Promise.resolve([]);
+  if (invite && !complet) return Promise.resolve([]);
   return appeler("chercher", { business: etat.business, requete: texte }).then((trouves) =>
     trouves.map((t) => ({ icone: TROUVES[t.genre], titre: t.titre, detail: t.detail, faire: () => montrerTrouve(t) })),
   );
@@ -472,10 +478,11 @@ async function demarrer() {
   etat.version = etat.fenetre.version;
   mac = etat.fenetre.plateforme === "macos";
   invite = !!etat.fenetre.invite;
+  complet = invite && etat.fenetre.invite.niveau === "complet";
   if (invite) {
-    ECRANS = ECRANS_INVITE.map((id) => ECRANS.find((e) => e.id === id));
-    NAVIGATION = 3;
-    GAUCHE = 3;
+    ECRANS = (complet ? ECRANS_COMPLET : ECRANS_INVITE).map((id) => ECRANS.find((e) => e.id === id));
+    NAVIGATION = complet ? 7 : 3;
+    GAUCHE = complet ? 7 : 3;
   }
   document.documentElement.classList.add(mac ? "mac" : "pc");
   const r = etat.fenetre.reglages;

@@ -10,7 +10,31 @@ Ce n'est pas une source de collecte. Code : `crates/noyau/src/equipe/` (`mod.rs`
 | Base | `cockpit.sqlite` | `invite.sqlite`, à côté : la base du propriétaire n'est jamais touchée |
 | Collecte | oui | coupée (`Collecteur::couper`) |
 | Clés | les siennes | aucune ; seule la clé publique anon (`equipe/cle_publique.txt`) |
-| Écrans | tous | Accueil, Data, Santé, Équipe. Les autres commandes sont refusées (`ecrans::INVITE`) |
+| Écrans | tous | Accueil, Data, Santé, Équipe (niveau `lecture`) ; tous sauf Réglages (niveau `complet`, § Accès complet). Les autres commandes sont refusées (`ecrans::INVITE`, `INVITE_COMPLET`) |
+
+## Accès complet (10 déc. 2026, Adam)
+
+Un membre par e-mail a un niveau (`cockpit_stats.membre.niveau`) : `lecture` (défaut, l'accès décrit plus haut) ou
+`complet`. Un membre `complet` voit tous les écrans sauf les Réglages : Accueil avec Plan et À traiter, Data avec le
+Tableau de bord, Vision, Vidéos et Veille, Santé, SAV, Apps de potes, Équipe. Tout se lit ; les actions qui écrivent chez
+une source (répondre au SAV, suivre un compte, relancer, pause) restent sur l'ordinateur du propriétaire et répondent
+« Action réservée au Cockpit du propriétaire ». Il lit aussi `live`, `ventes`, `segments`, `argent` et `suivi`, comme
+l'installeur privé.
+
+- Propriétaire : après l'instantané de base, `equipe/complet.rs` publie des morceaux `complet:<table>` : `a_traiter`,
+  `plan`, `avis`, `sav_*`, `video_analyse`, `veille_*` en entier, le fil hors types de base (messages, avis, retours),
+  et les réglages `data.blocs.*` (Tableau de bord), `equipe.vision.*` et `equipe.inapp.*` (Vision et In-app lus avec sa
+  clé, au plus toutes les 30 min). Jamais une clé, un jeton, une session.
+- Serveur (`outils/supabase/cockpit_equipe_complet.sql`, retour `cockpit_equipe_complet_retour.sql`) : le manifeste
+  rend `niveau` ; les morceaux `complet:%` ne sortent que pour un membre `complet`, jamais par la porte à jeton.
+- Invité : la part complète s'écrit seulement si le manifeste dit `complet` ; sinon ses tables sont vidées. Un changement
+  de niveau recharge l'app.
+
+```sql
+update cockpit_stats.membre set niveau = 'complet' where email = 'adresse';  -- ou 'lecture' pour revenir
+```
+
+Membres au 10 déc. : adamfydpro@gmail.com `complet` ; noamrivet.pro@gmail.com et gregbusinesse@gmail.com `lecture`.
 
 ## Accès intégré (installeur privé « invité Zest »)
 

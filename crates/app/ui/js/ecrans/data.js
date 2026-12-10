@@ -39,8 +39,8 @@ function choisirOnglet(id) {
 async function rendre(racine, ctx) {
   dernier = { racine, ctx };
   // « Tableau de bord » lit Supabase avec la clé du propriétaire : un invité ne l'a pas
-  if (ctx.invite && onglet === "blocs") onglet = "segments";
-  const onglets = () => segmente(ONGLETS.filter((o) => !ctx.invite || o.id !== "blocs"), onglet, choisirOnglet);
+  if (ctx.invite && !ctx.complet && onglet === "blocs") onglet = "segments";
+  const onglets = () => segmente(ONGLETS.filter((o) => !ctx.invite || ctx.complet || o.id !== "blocs"), onglet, choisirOnglet);
   // « Stats » = les tableaux, « Graphiques » = les mêmes en barres ; chaque tableau a aussi son propre bouton.
   const vues = () => segmente([{ id: "stats", libelle: "Stats" }, { id: "graphiques", libelle: "Graphiques" }], vueChoisie(), (v) => {
     choisirVue(v);

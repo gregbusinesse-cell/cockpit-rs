@@ -16,6 +16,11 @@ pub async fn vision_rapport(etat: State<'_, Etat>, business: Option<String>) -> 
     let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
     let b = l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned()
         .ok_or("Ce business n'a pas d'adresse Supabase (Réglages, ou la graine : supabaseUrl).")?;
+    // un invité `complet` lit la copie publiée par le propriétaire (noyau::equipe::complet)
+    if etat.invite {
+        let v = etat.store.reglage(&format!("{}{}", noyau::equipe::complet::REGLAGE_VISION, b.id)).map_err(texte)?;
+        return Ok(v.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| json!({"etat": "vide"})));
+    }
     let url = b.config.supabase_url.as_deref().unwrap_or_default().trim_end_matches('/').to_string();
     let ctx = etat.collecteur.contexte().map_err(texte)?;
     let cle = ctx.secrets.valeur(noyau::sources::supabase::NOM_CLE, &b).await.map_err(texte)?;

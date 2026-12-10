@@ -14,6 +14,9 @@ pub async fn blocs(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde
     if let Some(v) = etat.store.reglage(&blocs::reglage(&b.id)).map_err(texte)? {
         return serde_json::from_str(&v).map_err(texte);
     }
+    if etat.invite {
+        return Err("Le Tableau de bord n'a pas encore été publié par le Cockpit du propriétaire.".into());
+    }
     let ctx = etat.collecteur.contexte().map_err(texte)?;
     let cle = ctx.secrets.valeur(noyau::sources::supabase::NOM_CLE, &b).await.map_err(texte)?;
     let v = blocs::lire_et_calculer(&b, &cle, &ctx).await.map_err(texte)?;

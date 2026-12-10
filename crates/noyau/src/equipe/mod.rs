@@ -2,6 +2,7 @@
 //! clé service_role) ; un invité le lit (`synchroniser`) avec la clé publique, plus soit le jeton de son installeur
 //! privé, soit une session ouverte par un code reçu par e-mail. Un invité n'a ni clé ni collecte, et sa base est à
 //! part de celle du propriétaire.
+pub mod complet;
 pub mod partage;
 
 use crate::business::{Business, Graine};
@@ -32,6 +33,8 @@ const JETON_EMBARQUE: Option<&str> = option_env!("COCKPIT_JETON_INVITE");
 pub const REGLAGE_PUBLIE: &str = "equipe.publie";
 pub const REGLAGE_LU: &str = "equipe.lu";
 pub const REGLAGE_ERREUR: &str = "equipe.erreur";
+/// Le niveau d'accès donné par le serveur : `lecture` (défaut) ou `complet` (tous les écrans, docs/sources/equipe.md).
+pub const REGLAGE_NIVEAU: &str = "equipe.niveau";
 const REGLAGE_PARTS: &str = "equipe.parts";
 /// Côté propriétaire : les empreintes déjà publiées, par business.
 const REGLAGE_PUBLIEES: &str = "equipe.publiees";
@@ -212,6 +215,8 @@ async fn lire_avec(http: &Http, porte: &Porte, corps: &Value) -> Res<Value> {
 
 #[derive(Deserialize)]
 struct Manifeste {
+    #[serde(default)]
+    niveau: Option<String>,
     publie: Option<String>,
     parts: Vec<Entree>,
 }
@@ -244,7 +249,8 @@ pub async fn synchroniser(http: &Http, store: &Store) -> Res<bool> {
         Err(e) => {
             if matches!(e, Erreur::Commande(m) if m == REFUS) {
                 partage::appliquer(store, &[])?;
-                for reglage in [REGLAGE_PARTS, REGLAGE_PUBLIE, REGLAGE_INDICATEURS] {
+                complet::appliquer(store, &[], false)?;
+                for reglage in [REGLAGE_PARTS, REGLAGE_PUBLIE, REGLAGE_INDICATEURS, REGLAGE_NIVEAU] {
                     store.regler(reglage, None)?;
                 }
             }
@@ -258,6 +264,9 @@ pub async fn synchroniser(http: &Http, store: &Store) -> Res<bool> {
 async fn lire_et_appliquer(http: &Http, store: &Store) -> Res<bool> {
     let porte = porte(http).await?;
     let m: Manifeste = serde_json::from_value(lire_avec(http, &porte, &json!({"quoi": "manifeste"})).await?)?;
+    // un membre `complet` (par e-mail seulement) reçoit aussi les morceaux `complet:` et les chiffres en direct
+    let est_complet = matches!(porte, Porte::Compte(_)) && m.niveau.as_deref() == Some("complet");
+    let niveau_change = store.reglage(REGLAGE_NIVEAU)?.as_deref() != m.niveau.as_deref();
     let mut gardes: BTreeMap<String, Part> = store.reglage(REGLAGE_PARTS)?
         .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let nom = |b: &str, c: &str| format!("{b}/{c}");
@@ -267,7 +276,7 @@ async fn lire_et_appliquer(http: &Http, store: &Store) -> Res<bool> {
     gardes.retain(|k, _| voulus.contains_key(k));
     let manquants: Vec<&String> = voulus.iter()
         .filter(|(k, e)| gardes.get(*k).is_none_or(|p| p.empreinte != **e)).map(|(k, _)| k).collect();
-    let change = !manquants.is_empty() || gardes.len() != avant;
+    let change = !manquants.is_empty() || gardes.len() != avant || niveau_change;
     if !manquants.is_empty() {
         let recus: Vec<Recue> = serde_json::from_value(
             lire_avec(http, &porte, &json!({"quoi": "parts", "p_cles": manquants})).await?)?;
@@ -279,22 +288,24 @@ async fn lire_et_appliquer(http: &Http, store: &Store) -> Res<bool> {
     // remplacent les séries, et ne dépendent pas de l'ordinateur du propriétaire
     let auj = jour::aujourdhui();
     let direct: Option<supabase::Direct> = match &porte {
-        Porte::Jeton(_) => {
+        Porte::Compte(_) if !est_complet => None,
+        _ => {
             let corps = json!({"quoi": "live", "p_depuis": jour::decale(&auj, -40)});
             Some(serde_json::from_value(lire_avec(http, &porte, &corps).await?)?)
         }
-        Porte::Compte(_) => None,
     };
     let argent: Option<Value> = match &porte {
-        Porte::Jeton(_) => Some(lire_avec(http, &porte, &json!({"quoi": "argent"})).await?),
-        Porte::Compte(_) => None,
+        Porte::Compte(_) if !est_complet => None,
+        _ => Some(lire_avec(http, &porte, &json!({"quoi": "argent"})).await?),
     };
     store.lot(|| {
         if change {
             let (indicateurs, tables): (Vec<Part>, Vec<Part>) =
                 gardes.values().cloned().partition(|p| p.cle == INDICATEURS);
-            // le business d'abord : les autres tables s'y rapportent
+            let (completes, tables): (Vec<Part>, Vec<Part>) = tables.into_iter().partition(|p| complet::est_complet(&p.cle));
+            // le business d'abord : les autres tables s'y rapportent ; la part complète vient après le fil de base
             partage::appliquer(store, &tables)?;
+            complet::appliquer(store, &completes, est_complet)?;
             store.regler(REGLAGE_INDICATEURS, indicateurs.first().map(|p| p.contenu.to_string()).as_deref())?;
             store.regler(REGLAGE_PARTS, Some(&serde_json::to_string(&gardes)?))?;
         }
@@ -307,6 +318,7 @@ async fn lire_et_appliquer(http: &Http, store: &Store) -> Res<bool> {
             store.regler(crate::sources::argent::REGLAGE, Some(&a.to_string()))?;
         }
         store.regler(REGLAGE_PUBLIE, m.publie.as_deref())?;
+        store.regler(REGLAGE_NIVEAU, m.niveau.as_deref())?;
         store.regler(REGLAGE_LU, Some(&jour::iso(&jour::maintenant())))
     })?;
     Ok(change)
@@ -362,7 +374,7 @@ pub async fn direct(http: &Http) -> Res<Value> {
 static INDICATEURS_LUS: Mutex<BTreeMap<String, (i64, Value)>> = Mutex::new(BTreeMap::new());
 const GARDE_INDICATEURS: i64 = 15 * 60;
 
-async fn indicateurs_gardes(b: &Business, ctx: &crate::collecte::Contexte) -> Res<Value> {
+async fn indicateurs_gardes(b: &Business, ctx: &crate::collecte::source::Contexte) -> Res<Value> {
     let maintenant = jour::maintenant().timestamp();
     if let Some((quand, v)) = INDICATEURS_LUS.lock().get(&b.id).cloned() {
         if maintenant - quand < GARDE_INDICATEURS {
@@ -387,6 +399,11 @@ pub async fn publier(collecteur: &Collecteur) -> Res<usize> {
         }
         let cle = ctx.secrets.valeur(supabase::NOM_CLE, b).await?;
         let mut parts = partage::construire(store, &b.id)?;
+        // Vision et In-app ne se lisent qu'avec la clé : gardés pour les membres `complet`, au plus toutes les 30 min
+        if let Err(e) = garder_vision_inapp(b, &cle, &ctx).await {
+            eprintln!("équipe, Vision et In-app : {e}");
+        }
+        parts.extend(complet::construire(store, &b.id)?);
         match indicateurs_gardes(b, &ctx).await {
             Ok(v) => parts.push(Part { cle: INDICATEURS.into(), empreinte: partage::empreinte(v.to_string().as_bytes()), contenu: v }),
             Err(Erreur::NonConfigure(_)) => {}
@@ -395,6 +412,32 @@ pub async fn publier(collecteur: &Collecteur) -> Res<usize> {
         envoyes += envoyer(&ctx.http, store, b, &cle, parts).await?;
     }
     Ok(envoyes)
+}
+
+/// Vision (table `cockpit_vision`) et In-app (`cockpit_stats_inapp`) tels que le propriétaire les voit, rangés en
+/// réglages pour la part complète. Une fois toutes les 30 minutes au plus.
+async fn garder_vision_inapp(b: &Business, cle: &str, ctx: &crate::collecte::source::Contexte) -> Res<()> {
+    let store = &ctx.store;
+    let quand = format!("{}quand.{}", complet::REGLAGE_VISION, b.id);
+    let maintenant = jour::maintenant();
+    if let Some(d) = store.reglage(&quand)?.and_then(|s| chrono::DateTime::parse_from_rfc3339(&s).ok()) {
+        if maintenant.signed_duration_since(d) < chrono::Duration::minutes(30) {
+            return Ok(());
+        }
+    }
+    store.regler(&quand, Some(&maintenant.to_rfc3339()))?;
+    let url = b.config.supabase_url.as_deref().unwrap_or_default().trim_end_matches('/');
+    let r = Requete::get(format!("{url}/rest/v1/cockpit_vision?select=date,contenu,maj&order=date.desc&limit=30"))
+        .jeton(cle).entete("apikey", cle).delai(30);
+    let vision = match ctx.http.json::<Vec<Value>>(&r).await {
+        Ok(l) if l.is_empty() => json!({"etat": "vide"}),
+        Ok(l) => json!({"etat": "ok", "rapports": l}),
+        Err(Erreur::Http(code, m)) if code == 404 || m.contains("PGRST205") || m.contains("42P01") => json!({"etat": "absent"}),
+        Err(e) => return Err(e),
+    };
+    store.regler(&format!("{}{}", complet::REGLAGE_VISION, b.id), Some(&vision.to_string()))?;
+    let inapp = supabase::inapp(b, ctx).await?;
+    store.regler(&format!("{}{}", complet::REGLAGE_INAPP, b.id), Some(&inapp.to_string()))
 }
 
 fn est_le_projet(url: &str) -> bool { url.trim_end_matches('/') == URL }

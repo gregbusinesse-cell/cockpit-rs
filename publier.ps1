@@ -1,4 +1,4 @@
-﻿﻿# Publie une nouvelle version de Cockpit depuis un PC Windows. Le pendant Mac est publier.sh (même fonctionnement).
+﻿# Publie une nouvelle version de Cockpit depuis un PC Windows. Le pendant Mac est publier.sh (même fonctionnement).
 #   powershell -ExecutionPolicy Bypass -File publier.ps1
 # Monte la version (0.2.22 -> 0.2.23), commit, pose le tag vX.Y.Z et pousse. GitHub fabrique alors l'installeur Windows
 # et les DMG Mac (.github/workflows/publier.yml, environ 20 minutes) et crée la release avec latest.json.

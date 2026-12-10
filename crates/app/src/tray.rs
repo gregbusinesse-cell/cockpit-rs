@@ -19,7 +19,7 @@ pub fn creer(app: &AppHandle) -> tauri::Result<()> {
         app,
         &[
             &MenuItem::with_id(app, "ouvrir", "Ouvrir Cockpit", true, None::<&str>)?,
-            &MenuItem::with_id(app, "sav", "SAV", true, None::<&str>)?,
+            &MenuItem::with_id(app, "sav", "À traiter", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "relancer", "Tout relancer", true, None::<&str>)?,
             &pause,

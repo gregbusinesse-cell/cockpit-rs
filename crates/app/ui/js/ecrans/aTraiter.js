@@ -1,20 +1,17 @@
-// SAV : les fils avec les users et la réponse qui part avec sa notif, les retours à traiter ; dessous, les autres
-// tâches, l'ajout à la main et les faites. Tout arrive formaté de la commande `sav` ; les couleurs y sont des noms de
-// variables de theme.css. La page est construite une fois : un rafraîchissement remplace les listes, jamais le champ
-// de réponse ni celui d'ajout.
+// À traiter : les signalements de l'app (Supabase, en lecture), puis les tâches ouvertes par genre, l'ajout à la main
+// et les faites. Les tâches arrivent formatées de la commande `sav`, les signalements de `signalements` ; les couleurs
+// sont des noms de variables de theme.css. La page est construite une fois : un rafraîchissement remplace les listes,
+// jamais le champ d'ajout.
 
 import { brefSav } from "./en_bref.js";
-import { enBref, categories } from "../composants.js";
-import { h, panneau, rangee, segmente, pastille, point, vide, pilule, caseRonde, boutonRelancer } from "../composants.js";
+import { enBref } from "../composants.js";
+import { h, panneau, pastille, point, vide, caseRonde } from "../composants.js";
 
 const v = (nom) => `var(--${nom})`;
-const LIMITE_RETOURS = 10;
 const LIMITE_GROUPE = 8;
 
 // l'état local, gardé d'un rendu à l'autre
-const local = { fil: null, traites: false, toutRetours: false, toutGroupes: new Set(), faitesOuvert: false };
-
-const meme = (a, b) => a?.business === b?.business && a?.uid === b?.uid;
+const local = { toutGroupes: new Set(), faitesOuvert: false };
 
 function etiquette(e) {
   return e && pastille(e.texte, { couleur: v(e.couleur) });
@@ -29,160 +26,20 @@ function boutonVoir(n, tout, basculer) {
   return h("button", { class: "voir-tout", onclick: basculer }, tout ? "Réduire" : `Voir les ${n}`);
 }
 
-// fils
+// signalements
 
-function ligneFil(f, choisi, choisir) {
-  return h(
-    "button",
-    { class: choisi ? "fil-sav choisi" : "fil-sav", onclick: () => choisir(f.cle) },
-    h("div", { class: "haut" }, h("span", { class: "nom" }, f.nom), h("span", { class: "quand" }, f.quand)),
-    h("div", { class: "bas" }, h("span", { class: "apercu" }, f.apercu), etiquette(f.etat)),
-  );
-}
-
-// conversation
-
-function bulles(messages) {
-  const el = h(
-    "div",
-    { class: "bulles" },
-    messages.map((m) =>
-      h(
-        "div",
-        { class: m.equipe ? "bulle-sav equipe" : "bulle-sav" },
-        h("div", { class: "texte" }, m.texte),
-        h("div", { class: "quand" }, m.quand),
-      ),
-    ),
-    !messages.length && vide("Le premier message part d'ici, avec une notif sur son téléphone."),
-  );
-  // le dernier en bas
-  requestAnimationFrame(() => (el.scrollTop = el.scrollHeight));
-  return el;
-}
-
-/** Le champ de réponse et ses boutons ; gardé d'un rafraîchissement à l'autre, remis à zéro quand le fil change. */
-function zoneReponse(vue) {
-  const champ = h("textarea", {
-    class: "reponse-sav",
-    placeholder: "Ta réponse, elle arrive dans l'app avec une notif",
-    oninput: () => majBoutons(),
-    onkeydown: (e) => {
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        envoyer();
-      }
-    },
-  });
-  const compteur = h("span", { class: "compteur-sav" });
-  const resultat = h("span", { class: "resultat-sav" });
-  const fermer = pilule("Marquer traité sans répondre", () => agir(() => vue.ctx.appeler("sav_fermer", { cle: vue.d.choisi })));
-  const envoi = boutonPrincipal("Envoyer", envoyer);
-  envoi.title = vue.ctx.plateforme === "macos" ? "⌘ Entrée" : "Ctrl Entrée";
-  let enCours = false;
-
-  function majBoutons() {
-    const n = [...champ.value.trim()].length;
-    const max = vue.d.longueurReponse;
-    compteur.textContent = `${n} / ${max}`;
-    compteur.classList.toggle("trop", n > max);
-    envoi.disabled = enCours || n === 0 || n > max;
-    envoi.textContent = enCours ? "Envoi…" : "Envoyer";
-    champ.disabled = enCours;
-    fermer.disabled = enCours;
-    fermer.hidden = !vue.d.conversation?.ouvert;
-  }
-
-  /** Lance une action réseau, son résultat ou son erreur sous le champ. */
-  async function agir(action, apres) {
-    enCours = true;
-    resultat.textContent = "";
-    majBoutons();
-    try {
-      resultat.textContent = await action();
-      resultat.classList.remove("erreur");
-      apres?.();
-    } catch (e) {
-      resultat.textContent = e.message;
-      resultat.classList.add("erreur");
-    }
-    resultat.title = resultat.textContent;
-    enCours = false;
-    majBoutons();
-  }
-
-  function envoyer() {
-    if (envoi.disabled) return;
-    const cle = vue.d.choisi;
-    agir(
-      () => vue.ctx.appeler("sav_repondre", { texteReponse: champ.value, cle }),
-      () => (champ.value = ""),
-    );
-  }
-
-  return {
-    el: h("div", { class: "zone-reponse" }, champ, h("div", { class: "pied-reponse" }, compteur, resultat, h("span", { class: "espace" }), fermer, envoi)),
-    majBoutons,
-    vider() {
-      champ.value = "";
-      resultat.textContent = "";
-    },
-  };
-}
-
-// retours
-
-function carteRetour(r, vue) {
-  const erreur = h("span", { class: "erreur-sav" });
-  const bascule = pilule(r.traite ? "Rouvrir" : "Marquer traité", async () => {
-    bascule.disabled = true;
-    erreur.textContent = "";
-    try {
-      await vue.ctx.appeler("sav_traiter", { business: r.business, id: r.id, traite: !r.traite });
-    } catch (e) {
-      erreur.textContent = erreur.title = e.message;
-    }
-    bascule.disabled = false;
-  });
-  return h(
-    "div",
-    { class: "carte-retour" },
-    h(
-      "div",
-      { class: "haut" },
-      pastille(r.source, { couleur: v("secondaire") }),
-      etiquette(r.categorie),
-      etiquette(r.etoiles),
-      h("span", { class: "espace" }),
-      h("span", { class: "quand" }, r.quand),
-    ),
-    r.citation && h("div", { class: "citation" }, `« ${r.citation} »`),
-    r.message && h("div", { class: "message" }, r.message),
-    h(
-      "div",
-      { class: "pied" },
-      h("span", { class: "detail" }, r.pied),
-      h("span", { class: "espace" }),
-      erreur,
-      r.fil && pilule("Répondre", () => vue.ouvrir(r.fil, true)),
-      bascule,
-    ),
-  );
-}
-
-function contenuRetours(d, vue) {
-  if (!d.retours.length) return vide(local.traites === false ? "Aucun retour à traiter." : "Aucun retour.");
-  const montres = local.toutRetours ? d.retours : d.retours.slice(0, LIMITE_RETOURS);
-  return h(
-    "div",
-    { class: "retours" },
-    montres.map((r) => carteRetour(r, vue)),
-    d.retours.length > LIMITE_RETOURS &&
-      boutonVoir(d.retours.length, local.toutRetours, () => {
-        local.toutRetours = !local.toutRetours;
-        vue.maj();
-      }),
-  );
+/** Les signalements de produit en attente et les avis « pas utile » commentés d'un scan ; rien s'il n'y en a pas. */
+function panneauxSignalements(s) {
+  if (!s) return [];
+  const carte = (titre, texte, pied) => h("div", { class: "signalement-sav" }, h("b", null, titre), texte && h("span", null, texte), h("small", null, pied));
+  const liste = (s.liste ?? []).map((r) =>
+    carte(r.produit || r.code || "Produit", [r.raison, r.commentaire].filter(Boolean).join(" : "), [r.code, r.quand].filter(Boolean).join(" · ")));
+  const avis = (s.avis_scan ?? []).map((a) =>
+    carte(`Scan ${a.code ?? ""}, verdict ${a.verdict ?? "?"}`, [a.raison, a.commentaire].filter(Boolean).join(" : "), a.quand ?? ""));
+  return [
+    liste.length && panneau({ titre: `Signalements de produit en attente (${s.attente})`, accessoire: h("span", { class: "accessoire-texte" }, s.lu) }, h("div", { class: "taches" }, liste)),
+    avis.length && panneau({ titre: `Scans jugés pas utiles, 7 jours (${s.avis_scan7})`, accessoire: h("span", { class: "accessoire-texte" }, s.lu) }, h("div", { class: "taches" }, avis)),
+  ].filter(Boolean);
 }
 
 // tâches
@@ -300,96 +157,35 @@ function panneauFaites(d, vue) {
 
 // la page
 
-function outils(d, ctx) {
-  return h(
-    "div",
-    { class: "outils-sav" },
-    point(v(d.outils.couleur), { enCours: d.outils.enCours }),
-    h("span", { class: "lu", title: d.outils.aide }, d.outils.texte),
-    boutonRelancer(d.outils.enCours, () => ctx.appeler("relancer", { source: "firebase" })),
-  );
-}
-
 async function rendre(racine, ctx) {
-  const vue = { ctx, d: null };
-  const filsCorps = h("div", { class: "fils-sav" });
-  const filsCompte = h("span");
-  const convEtat = h("span");
-  const convCorps = h("div", { class: "corps-panneau" });
-  const reponse = zoneReponse(vue);
-  const retoursCorps = h("div", { class: "corps-panneau" });
+  const vue = { ctx, d: null, s: null };
+  const signalements = h("div", { class: "colonne-sav" });
   const groupes = h("div", { class: "colonne-sav" });
   const ajout = panneauAjout(vue);
-  const faites = h("div", { class: "corps-panneau" });
-  const segments = segmente(
-    [
-      { id: false, libelle: "À traiter" },
-      { id: true, libelle: "Traités" },
-      { id: null, libelle: "Tous" },
-    ],
-    local.traites,
-    (t) => {
-      local.traites = t;
-      local.toutRetours = false;
-      charger();
-    },
-  );
+  const bref = h("div", { class: "bref-sav" });
 
-  /** Ouvre un fil ; depuis un retour, remonte en haut de l'écran. */
-  vue.ouvrir = (cle, remonter) => {
-    if (!meme(cle, local.fil)) reponse.vider();
-    local.fil = cle;
-    charger();
-    if (remonter) racine.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  /** Redessine les listes avec la dernière lecture. */
   vue.maj = () => {
     const d = vue.d;
-    const conv = d.conversation;
-    filsCompte.replaceChildren(pastille(String(d.fils.length), { couleur: v("secondaire") }));
-    filsCorps.replaceChildren(
-      ...(d.fils.length
-        ? d.fils.map((f) => ligneFil(f, meme(f.cle, d.choisi), (cle) => vue.ouvrir(cle, false)))
-        : [vide("Aucun fil. Un message écrit depuis l'app arrive ici au passage suivant de Firebase.")]),
-    );
-    convEtat.replaceChildren(etiquette(conv?.etat) ?? "");
-    reponse.el.hidden = !conv;
-    convCorps.replaceChildren(
-      ...(conv
-        ? [h("div", { class: "entete-conv" }, h("div", { class: "h2" }, conv.nom), h("div", { class: "ident" }, conv.ident)), bulles(conv.messages)]
-        : [h("div", { class: "conv-vide" }, vide("Choisis un fil ou un retour pour lui répondre."))]),
-    );
-    reponse.majBoutons();
-    retoursCorps.replaceChildren(contenuRetours(d, vue));
+    signalements.replaceChildren(...panneauxSignalements(vue.s));
     groupes.replaceChildren(...(d.groupes.length ? d.groupes.map((g) => panneauGroupe(g, vue)) : [panneauRien(d)]), ajout.el, panneauFaites(d, vue));
     ajout.maj();
   };
 
-  const bref = h("div", { class: "bref-sav" });
-
   async function charger() {
-    const d = await vue.ctx.appeler("sav", { business: vue.ctx.business, fil: local.fil, traites: local.traites });
+    const [d, s] = await Promise.all([
+      vue.ctx.appeler("sav", { business: vue.ctx.business }),
+      vue.ctx.appeler("signalements", { business: vue.ctx.business }),
+    ]);
     vue.d = d;
-    bref.replaceChildren(enBref(brefSav(d)));
+    vue.s = s;
+    bref.replaceChildren(enBref(brefSav(d, s)));
     vue.ctx.page.sousTitre(d.sousTitre);
-    vue.ctx.page.outils(outils(d, vue.ctx));
     vue.maj();
   }
 
   racine.replaceChildren(bref);
   await charger();
-  const bas = rangee([3, 2], [panneau({ titre: "Retours", accessoire: segments }, retoursCorps), groupes]);
-  bas.classList.add("haut");
-  const haut = rangee(
-    [2, 3],
-    [
-      panneau({ titre: "Fils", accessoire: filsCompte }, filsCorps),
-      panneau({ titre: "Conversation", accessoire: convEtat }, convCorps, reponse.el),
-    ],
-    { meneur: 1 },
-  );
-  racine.replaceChildren(bref, categories("sav", [["Conversations", [haut]], ["Retours et tâches", [bas]]]), haut, bas);
+  racine.replaceChildren(bref, signalements, groupes);
   ctx.abonner((c) => {
     vue.ctx = c;
     return charger();
@@ -397,7 +193,7 @@ async function rendre(racine, ctx) {
 }
 
 export default {
-  titre: "SAV",
-  sousTitre: "Rien à répondre",
+  titre: "À traiter",
+  sousTitre: "Rien à traiter",
   rendre,
 };

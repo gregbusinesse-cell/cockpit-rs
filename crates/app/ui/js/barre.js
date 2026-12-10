@@ -24,7 +24,7 @@ async function rendre() {
     { class: "barre-menus" },
     h("div", { class: "tete" }, h("span", { class: "h2" }, "Cockpit"), h("span", { class: "collecte" }, d.collecte)),
     h("div", { class: "chiffres-barre" }, d.chiffres.map((c) => h("div", { class: "chiffre-barre" }, h("span", { class: "libelle" }, c.libelle), h("span", { class: "valeur chiffres" }, c.valeur)))),
-    !d.invite && h("button", { class: "ligne-sav", onclick: () => ouvrir("aTraiter") }, h("span", null, "SAV"), pastille(String(sav), { couleur: sav > 0 ? "var(--ambre)" : "var(--secondaire)" })),
+    !d.invite && h("button", { class: "ligne-sav", onclick: () => ouvrir("aTraiter") }, h("span", null, "À traiter"), pastille(String(sav), { couleur: sav > 0 ? "var(--ambre)" : "var(--secondaire)" })),
     h("div", { class: "fil" }, d.fil.length ? d.fil.map((e) => ligneFil(e)) : vide("Rien de nouveau.")),
     h(
       "div",

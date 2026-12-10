@@ -217,6 +217,53 @@ function chemin(id, titre, rangs, explication, suite) {
       detail: passages[i] == null ? "départ" : dec(100 * passages[i], 0) + " %" })), explication, suites(suite));
 }
 
+// Le test de la semaine : deux réglages tirés au sort par appareil (`pw_access`, `pw_price`), lus un par un sur tout le monde
+const TESTS = [
+  ["acces", "Accès : freemium contre hard paywall", [["freemium", "Freemium (accès gratuit)"], ["hard", "Hard paywall"]]],
+  ["prix", "Prix annuel : 79,99 € contre 59,99 €", [["p7999", "79,99 € par an"], ["p5999", "59,99 € par an"]]],
+];
+
+/** Le gagnant du réglage : le revenu par install à 14 jours, sinon à 7 jours, sinon trop tôt. */
+function gagnant(a, b) {
+  for (const [base, rev, jours] of [["base14", "rev14", 14], ["base7", "rev7", 7]]) {
+    if (a[base] >= MINIMUM && b[base] >= MINIMUM) {
+      const [ra, rb] = [a[rev] / a[base], b[rev] / b[base]];
+      return ra === rb ? null : { vainqueur: ra > rb ? a : b, perdant: ra > rb ? b : a, jours, ecart: Math.max(ra, rb) - Math.min(ra, rb) };
+    }
+  }
+  return null;
+}
+
+function testSemaine(s) {
+  const lignes = s.test_semaine ?? [];
+  if (!lignes.length) return note("Test de la semaine : il n'a pas encore démarré, l'app n'envoie pas encore les deux réglages (accès et prix annuel).");
+  const dans = (reglage, valeur) => lignes.find((x) => x.reglage === reglage && x.valeur === valeur);
+  const gris = (peu) => (peu ? "pw-case nd-peu" : "pw-case");
+  const taux = (n, base) => (base ? tri(h("span", { class: gris(base < MINIMUM), title: base < MINIMUM ? "Trop peu de données pour conclure" : null },
+    dec((100 * n) / base) + " %", h("small", null, ` ${nb(n)}/${nb(base)}`)), (100 * n) / base) : "");
+  const revenu = (euros_, base, gagne) => (base ? tri(h("span", { class: gris(base < MINIMUM), title: base < MINIMUM ? "Trop peu d'installs assez anciens pour conclure" : `${nb(base)} installs assez anciens` },
+    h("span", { class: gagne ? "ton-ok-texte" : null }, dec(euros_ / base) + " €"), h("small", null, ` sur ${nb(base)}`)), euros_ / base) : h("span", { class: "pw-case nd-peu", title: "Aucun install assez ancien" }, "pas encore"));
+  const phrases = [];
+  const blocs = TESTS.map(([reglage, titre, valeurs]) => {
+    const [a, b] = valeurs.map(([v]) => dans(reglage, v));
+    const verdict = a && b ? gagnant(a, b) : null;
+    if (verdict) {
+      const nomDe = (x) => valeurs.find(([v]) => v === x.valeur)[1];
+      phrases.push(`${titre.split(" : ")[0]} : « ${nomDe(verdict.vainqueur)} » gagne pour l'instant, ${dec(verdict.ecart)} € de plus par install à ${verdict.jours} jours.`);
+    } else phrases.push(`${titre.split(" : ")[0]} : trop tôt pour dire qui gagne.`);
+    return table(titre, ["Groupe", "Installs", "Paywall vu", "Essais", "Payés", "Revenu par install à 7 jours", "à 14 jours"],
+      valeurs.map(([v, libelle]) => {
+        const x = dans(reglage, v);
+        const gagne = verdict?.vainqueur === x;
+        if (!x) return [libelle, "0", "", "", "", "", ""];
+        return [h("span", { class: gagne ? "ton-ok-texte" : null }, libelle), nb(x.installs), taux(x.vus, x.installs), taux(x.essais, x.installs), taux(x.payes, x.installs),
+          revenu(x.rev7, x.base7, gagne && verdict.jours === 7), revenu(x.rev14, x.base14, gagne && verdict.jours === 14)];
+      }),
+      "essais et payés : achats des stores rattachés à l'appareil ; revenu : ce que chaque install a payé dans ses 7 puis 14 jours, seulement sur les installs assez anciens");
+  });
+  return [note(h("span", null, h("strong", null, "Test de la semaine. "), phrases.join(" "))), ...blocs];
+}
+
 function paywalls(s, g, relire) {
   const maj = choix.versions === "maj";
   const boutons = h("div", { class: "nd-filtres" }, segmente(VERSIONS.map(([id, libelle]) => ({ id, libelle })), choix.versions, (v) => { choix.versions = v; rendu.calme = true; relire(); }));
@@ -242,6 +289,7 @@ function paywalls(s, g, relire) {
   meilleures?.querySelectorAll(".valeur").forEach((v, i) => v.classList.add(i ? "ton-mauvais-texte" : "ton-ok-texte"));
   return [
     boutons,
+    testSemaine(s),
     maj ? note("Seulement les installs dont la première version est la 2.2.10 ou plus (arrivée le 7 déc.). Peu de recul : attendre quelques centaines de vues par paywall avant de conclure.") : null,
     total ? cartesAnimees([["Installs", total.installs], ["Paywall vu", total.paywall, `${dec((100 * total.paywall) / total.installs)} % des installs`],
       ["Achat lancé", total.lances, `${dec((100 * total.lances) / (total.paywall || 1))} % des vus`], ["Achat réussi dans l'app", total.achats, `${dec((100 * total.achats) / (total.paywall || 1))} % des vus`]]) : null,

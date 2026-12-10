@@ -296,7 +296,6 @@ fn conseil(id: &str) -> Option<&'static str> {
     Some(match id {
         "asc" => "La clé App Store Connect est reconnue mais n'a pas le droit de lire ces rapports. App Store Connect, Utilisateurs et accès, Intégrations : créer une clé au rôle Admin ou Finances, poser son fichier AuthKey_<id>.p8 dans .appstoreconnect\\private_keys de ton dossier personnel, et vérifier l'Issuer ID dans Réglages, Business.",
         "playconsole" => "Le compte de service n'a pas accès aux rapports. Play Console, Utilisateurs et autorisations : ajouter cockpit@zest-restaurant-map-greg.iam.gserviceaccount.com avec le droit de voir les informations de l'application et de télécharger les rapports groupés (compte entier). Compter jusqu'à 24 h.",
-        "firebase" => "L'API Cloud Firestore est désactivée sur le projet Firebase indiqué, et Zest ne s'en sert pas. Pour éteindre cette panne : vider « Projet Firebase » dans Réglages, Business (vérifier ensuite que Play Console reste identique).",
         "tiktok" => "Les vidéos publiques sont relevées. Les vues détaillées demandent une session dans CETTE app : une connexion dans Chrome, ou un compte suivi dans Vidéos, ne compte pas. Réglages, Sessions, TikTok, Se connecter, avec un compte suivi, puis Relancer.",
         "instagram" => "Aucun cookie de session Instagram dans cette app (une connexion dans Chrome, ou un compte suivi, ne compte pas). Réglages, Sessions, Instagram, Se connecter, puis Relancer.",
         "facebook" => "Aucune Page Facebook suivie : facultatif, à ajouter dans Vidéos.",

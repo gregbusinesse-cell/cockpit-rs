@@ -1,5 +1,7 @@
 # Firebase (Firestore de Roleo)
 
+> **Retirée du registre sur la branche `zest` (10 déc. 2026).** Zest n'envoie rien d'utile à Firebase : ni Crashlytics, ni Analytics, ni Firestore ; seul FCM sert aux notifications push, et la vérité des envois est dans Supabase (`push_log`, ligne « Notifications push » de l'écran Outils). `sources::toutes()` ne lance plus `firebase::Firebase`, l'écran SAV est devenu À traiter (signalements Supabase). Le module reste pour Roleo et pour `nom_fournisseur` (Santé).
+
 Fichiers : `crates/noyau/src/sources/firebase/mod.rs` (le passage, la charge IA, messages et retours), `firebase/firestore.rs` (client REST), `firebase/cout.rs` (coût, voir [couts.md](couts.md)) et `firebase/sav.rs` (le SAV). id `firebase` (`ids_sav::SOURCE`), cadence 15 min. Aucune clé : le jeton du compte Google de gcloud (`ctx.gcloud.jeton()`, ADC, voir [../collecte.md](../collecte.md)).
 
 Ce que le backend de Roleo compte lui-même dans Firestore : la charge IA heure par heure, les fils de messagerie sans réponse, les retours pas encore lus, et tout ce que montrera l'écran SAV (fils, messages, retours, emails). Lecture seule pendant un passage, sur le `firebase_project` de chaque business qui en a un ; aucun projet : `non_configure`, « aucun business n'a de projet Firebase ». Un business en échec arrête le passage, l'erreur est préfixée de son nom.

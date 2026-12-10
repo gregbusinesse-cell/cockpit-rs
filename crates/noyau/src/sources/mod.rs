@@ -9,6 +9,7 @@ pub mod facebook;
 pub mod firebase;
 pub mod instagram;
 pub mod notes;
+pub mod outils;
 pub mod pays_fr;
 pub mod play_console;
 pub mod posthog;
@@ -37,7 +38,6 @@ pub fn toutes() -> Vec<Arc<dyn Source>> {
         Arc::new(youtube::YouTube),
         Arc::new(facebook::Facebook),
         Arc::new(contenu::Contenu),
-        Arc::new(firebase::Firebase),
         Arc::new(classements::Classements),
         Arc::new(notes::Notes),
         Arc::new(veille::Veille),

@@ -19,6 +19,10 @@ Les noms d'événements sont ceux de `config.evenements` du business, avec les v
 
 Restent propres à Roleo, en dur dans le code : la liste des écrans du tunnel (`ECRANS`, où `paywall_viewed` sert de clé quel que soit le nom de l'événement `paywall`), les propriétés de réponse des dimensions, `RONDS_DEPUIS` et les noms des portes (`NOMS_PORTES`).
 
+## L'écran Outils
+
+`tunnel_hier` lit à la demande, pour le groupe « PostHog, tunnel d'hier » de l'écran Outils ([`outils.md`](outils.md)), les quatre étapes de `TUNNEL` sur le jour de Paris d'hier (événements et personnes) et l'heure du dernier événement reçu. Rien n'est écrit en base : c'est le contrôle que le relais Supabase vers PostHog livre bien tout le tunnel.
+
 ## L'appel
 
 ```

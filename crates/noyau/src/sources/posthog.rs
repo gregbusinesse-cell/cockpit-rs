@@ -130,6 +130,41 @@ pub const JOURS_INSTALLS: i64 = 97;
 
 const OS: &str = "properties.$os";
 
+/// Les étapes du tunnel que l'écran Outils compare entre PostHog et Supabase (`tunnel_hier` de cockpit_outils.sql).
+pub const TUNNEL: [(&str, &str); 4] = [
+    ("onboarding_step_viewed", "Onboarding vu"),
+    ("paywall_shown", "Paywall vu"),
+    ("purchase_started", "Achat lancé"),
+    ("purchase_completed", "Achat réussi"),
+];
+
+/// Le tunnel d'hier (jour de Paris) dans PostHog : par étape de `TUNNEL`, événements et personnes ; et l'instant Unix
+/// du dernier événement reçu, toutes étapes confondues, sur 48 h (0 si aucun). Lu à la demande par l'écran Outils.
+pub async fn tunnel_hier(b: &Business, ctx: &Contexte) -> Res<(Vec<(String, i64, i64)>, i64)> {
+    let projet = ctx.secrets.valeur(CLE_PROJET, b).await?;
+    let cle = ctx.secrets.valeur(CLE_API, b).await?;
+    let url = format!("{}/api/projects/{projet}/query/", b.config.posthog_host.as_deref().unwrap_or(""));
+    let aujourdhui = jour::cle(&jour::maintenant());
+    let (debut, fin) = (minuit(&jour::decale(&aujourdhui, -1))?, minuit(&aujourdhui)?);
+    let noms = TUNNEL.iter().map(|(e, _)| format!("'{e}'")).collect::<Vec<_>>().join(", ");
+    let requetes = [
+        format!("select event, count(), uniq(person_id) from events where timestamp >= fromUnixTimestamp({debut}) \
+                 and timestamp < fromUnixTimestamp({fin}) and event in ({noms}) group by event limit 10"),
+        format!("select toUnixTimestamp(max(timestamp)) from events where timestamp > now() - interval 2 day and event in ({noms}) limit 1"),
+    ];
+    let mut reponses = vec![];
+    for q in requetes {
+        let r = Requete::new(url.as_str(), "POST").jeton(&cle).json(&json!({"query": {"kind": "HogQLQuery", "query": q}})).delai(60);
+        reponses.push(decodage::lignes(&ctx.http.objet(&r).await?)?);
+    }
+    let entier = |v: Option<&Value>| v.and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse().ok()))).unwrap_or(0);
+    let etapes = reponses[0].iter()
+        .filter_map(|l| Some((l.first()?.as_str()?.to_string(), entier(l.get(1)), entier(l.get(2)))))
+        .collect();
+    let dernier = reponses[1].first().map(|l| entier(l.first())).unwrap_or(0);
+    Ok((etapes, dernier))
+}
+
 /// Secondes Unix de minuit à Paris.
 pub fn minuit(j: &str) -> Res<i64> {
     jour::date(j).map(|d| d.timestamp()).ok_or_else(|| format_err(format!("jour illisible : {j}")))

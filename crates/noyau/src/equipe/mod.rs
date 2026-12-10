@@ -414,8 +414,8 @@ pub async fn publier(collecteur: &Collecteur) -> Res<usize> {
     Ok(envoyes)
 }
 
-/// Vision (table `cockpit_vision`) et In-app (`cockpit_stats_inapp`) tels que le propriétaire les voit, rangés en
-/// réglages pour la part complète. Une fois toutes les 30 minutes au plus.
+/// Vision (table `cockpit_vision`), In-app (`cockpit_stats_inapp`) et Onboarding (`cockpit_stats_onboarding`) tels que le
+/// propriétaire les voit, rangés en réglages pour la part complète. Une fois toutes les 30 minutes au plus.
 async fn garder_vision_inapp(b: &Business, cle: &str, ctx: &crate::collecte::source::Contexte) -> Res<()> {
     let store = &ctx.store;
     let quand = format!("{}quand.{}", complet::REGLAGE_VISION, b.id);
@@ -437,7 +437,12 @@ async fn garder_vision_inapp(b: &Business, cle: &str, ctx: &crate::collecte::sou
     };
     store.regler(&format!("{}{}", complet::REGLAGE_VISION, b.id), Some(&vision.to_string()))?;
     let inapp = supabase::inapp(b, ctx).await?;
-    store.regler(&format!("{}{}", complet::REGLAGE_INAPP, b.id), Some(&inapp.to_string()))
+    store.regler(&format!("{}{}", complet::REGLAGE_INAPP, b.id), Some(&inapp.to_string()))?;
+    // l'onglet Onboarding : son absence (SQL v32 pas encore posé) ne bloque pas Vision ni In-app
+    match supabase::onboarding(b, ctx).await {
+        Ok(v) => store.regler(&format!("{}{}", complet::REGLAGE_ONBOARDING, b.id), Some(&v.to_string())),
+        Err(e) => { eprintln!("équipe, Onboarding : {e}"); Ok(()) }
+    }
 }
 
 fn est_le_projet(url: &str) -> bool { url.trim_end_matches('/') == URL }

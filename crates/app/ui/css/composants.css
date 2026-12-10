@@ -1835,3 +1835,17 @@ button.etape:hover { background: var(--blanc-survol); }
 .vision-jour-passe[open] { display: flex; flex-direction: column; gap: var(--e-m); }
 .vision-summary { cursor: pointer; color: var(--secondaire); }
 .vision-summary:hover { color: var(--texte); }
+/* Onboarding (l'espace d'Adam) : filtres sur une ligne, l'œil de chaque écran, la capture en grand */
+.ob-filtres { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.ob-graphe { grid-template-columns: minmax(0, 1.4fr) minmax(0, 3fr) minmax(0, 2.2fr); }
+.ob-nom { display: flex; align-items: center; gap: var(--e-m); }
+.ob-rang { min-width: 2ch; color: var(--tertiaire); text-align: right; }
+.ob-etape { overflow: hidden; text-overflow: ellipsis; }
+.ob-oeil { display: inline-flex; flex: none; padding: var(--e-xs); border-radius: var(--r-capsule); color: var(--secondaire); }
+.ob-oeil:hover { color: var(--texte); background: var(--blanc-survol); }
+.ob-oeil .icone { width: 16px; height: 16px; }
+.nd-piste.ton-mauvais i { background: var(--danger); }
+.ob-voile { align-items: center; padding: var(--e-page); }
+.ob-capture { --rayon: var(--r-panneau); display: flex; flex-direction: column; gap: var(--e-m); padding: var(--e-xl); max-height: 100%; }
+.ob-haut { display: flex; align-items: center; justify-content: space-between; gap: var(--e-xl); font: var(--f-petit); color: var(--secondaire); }
+.ob-image { display: block; max-height: calc(100vh - 2 * var(--e-page) - 80px); max-width: min(420px, 90vw); border-radius: var(--r-bloc); object-fit: contain; }

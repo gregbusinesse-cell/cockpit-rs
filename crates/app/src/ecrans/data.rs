@@ -349,6 +349,33 @@ pub async fn inapp(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde
     Ok(v)
 }
 
+/// « Onboarding » (l'espace d'Adam) : écrans vus par store, pays, restriction et version, précalculés toutes les heures
+/// (cockpit_stats_v32_onboarding.sql). L'écran fait les sommes selon les filtres. L'invité complet lit la copie du propriétaire.
+static CACHE_ONBOARDING: std::sync::Mutex<Option<(String, std::time::Instant, serde_json::Value)>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+pub async fn onboarding(etat: State<'_, Etat>, business: Option<String>) -> Rep<serde_json::Value> {
+    let l = crate::ecrans::lectures(&etat.store, business.as_deref())?;
+    let b = l.businesses.iter().find(|b| b.config.supabase_url.is_some()).cloned()
+        .ok_or("Ce business n'a pas d'adresse Supabase (Réglages, ou la graine : supabaseUrl).")?;
+    if let Some(v) = CACHE_ONBOARDING.lock().ok().and_then(|c| {
+        c.as_ref().filter(|x| x.0 == b.id && x.1.elapsed() < GARDE_NOUVEAU).map(|x| x.2.clone())
+    }) {
+        return Ok(v);
+    }
+    if etat.invite {
+        let v = etat.store.reglage(&format!("{}{}", noyau::equipe::complet::REGLAGE_ONBOARDING, b.id)).map_err(texte)?;
+        return v.and_then(|s| serde_json::from_str(&s).ok())
+            .ok_or_else(|| "L'onboarding n'a pas encore été publié par le Cockpit du propriétaire (toutes les 30 min).".into());
+    }
+    let ctx = etat.collecteur.contexte().map_err(texte)?;
+    let v = supabase::onboarding(&b, &ctx).await.map_err(texte)?;
+    if let Ok(mut c) = CACHE_ONBOARDING.lock() {
+        *c = Some((b.id, std::time::Instant::now(), v.clone()));
+    }
+    Ok(v)
+}
+
 /// Commande de cet écran qui lit le réseau (docs/sources/supabase.md) : les filtres sont trop nombreux pour
 /// être tous rangés en base à l'avance.
 #[tauri::command]

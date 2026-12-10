@@ -72,8 +72,8 @@ const INVITE: [&str; 25] = [
 /// En plus pour un membre `complet` (docs/sources/equipe.md § Accès complet) : tous les écrans, en lecture. Les
 /// actions qui écrivent chez une source (répondre au SAV, suivre un compte, relancer…) restent sur l'ordinateur du
 /// propriétaire, qui a les clés.
-const INVITE_COMPLET: [&str; 10] =
-    ["sav", "apps", "videos", "handle_compte", "veille", "fiche_veille", "chercher", "blocs", "vision_rapport", "inapp"];
+const INVITE_COMPLET: [&str; 11] =
+    ["sav", "apps", "videos", "handle_compte", "veille", "fiche_veille", "chercher", "blocs", "vision_rapport", "inapp", "onboarding"];
 pub const REFUS_COMPLET: &str =
     "Action réservée au Cockpit du propriétaire (il a les clés) : en accès complet, tout se lit, rien ne part chez les sources.";
 
@@ -157,6 +157,7 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         data::suivi,
         data::liens,
         data::inapp,
+        data::onboarding,
         blocs::blocs,
         vision::vision_rapport,
         argent::argent,

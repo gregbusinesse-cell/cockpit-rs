@@ -23,7 +23,7 @@ l'installeur privé.
 
 - Propriétaire : après l'instantané de base, `equipe/complet.rs` publie des morceaux `complet:<table>` : `a_traiter`,
   `plan`, `avis`, `sav_*`, `video_analyse`, `veille_*` en entier, le fil hors types de base (messages, avis, retours),
-  et les réglages `data.blocs.*` (Tableau de bord), `equipe.vision.*` et `equipe.inapp.*` (Vision et In-app lus avec sa
+  et les réglages `data.blocs.*` (Tableau de bord), `equipe.vision.*`, `equipe.inapp.*` et `equipe.onboarding.*` (Vision, In-app et Onboarding lus avec sa
   clé, au plus toutes les 30 min). Jamais une clé, un jeton, une session.
 - Serveur (`outils/supabase/cockpit_equipe_complet.sql`, retour `cockpit_equipe_complet_retour.sql`) : le manifeste
   rend `niveau` ; les morceaux `complet:%` ne sortent que pour un membre `complet`, jamais par la porte à jeton.

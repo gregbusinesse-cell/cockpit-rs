@@ -49,7 +49,12 @@ Au centre :
 
 ## Onboarding
 
-L'espace d'Adam pour suivre l'onboarding de Zest (`ui/js/ecrans/onboarding.js`, 10 déc. 2026), entre Data et Vision. Visible par le propriétaire et par un membre `complet` ; pas par un invité `lecture`. Adam dit ce qu'on y met ; en attendant, la page dit qu'elle est prête.
+L'espace d'Adam pour suivre l'onboarding de Zest (`ui/js/ecrans/onboarding.js`, 10 déc. 2026), entre Data et Vision. Visible par le propriétaire et par un membre `complet` ; pas par un invité `lecture`.
+
+- Données : commande `onboarding` (`cockpit_stats_v32_onboarding.sql`, chaque heure). Installations App Store et Play Store seulement (`install_source`), jamais TestFlight, local, tests ni téléphones de l'équipe.
+- Filtres : store (les deux, App Store, Play Store), pays du téléphone (International ou un pays), restriction choisie dans l'onboarding (une seule possible : le dernier toucher `restriction`), version de l'app au début de l'onboarding.
+- En haut : part qui va jusqu'au paywall, nombre de départs, écran qui perd le plus. Dessous : chaque écran dans l'ordre de l'enum ZP (lu dans les événements, donc à jour tout seul quand le code change), % de ceux qui ont commencé, et « parties ici » (dernier écran vu).
+- L'œil d'un écran ouvre sa capture (parcours de la restriction choisie si elle a des captures, sinon halal), servie par le bucket public Supabase `cockpit-onboarding`, refaite par le workflow GitHub `captures-onboarding` du dépôt de l'app dès que `lib/features/onboarding` change sur `adapty-unified`. La CSP autorise `https://riudbtyyqehibxomwhnn.supabase.co` en `img-src` pour ces images.
 
 ## Vision
 

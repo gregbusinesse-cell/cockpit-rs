@@ -144,6 +144,14 @@ pub async fn inapp(b: &Business, ctx: &Contexte) -> Res<Value> {
     crate::collecte::http::decoder(&data)
 }
 
+/// Les chiffres de l'onglet « Onboarding » (cockpit_stats_v32_onboarding.sql), précalculés toutes les heures : écrans vus
+/// par store, pays, restriction et version, installations des stores seulement.
+pub async fn onboarding(b: &Business, ctx: &Contexte) -> Res<Value> {
+    let cle = ctx.secrets.valeur(NOM_CLE, b).await?;
+    let data = ctx.http.donnees(&appel(b, &cle, "cockpit_stats_onboarding", &json!({}))?).await?;
+    crate::collecte::http::decoder(&data)
+}
+
 /// Les ventes des stores par offre réelle (cockpit_stats_v20_offres_paywalls.sql), jours de Paris inclus.
 pub async fn offres(b: &Business, ctx: &Contexte, du: &str, au: &str) -> Res<Value> {
     let cle = ctx.secrets.valeur(NOM_CLE, b).await?;

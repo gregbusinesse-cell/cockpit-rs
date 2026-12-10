@@ -22,10 +22,12 @@ pub const TABLES: [&str; 16] = [
     "veille_video",
 ];
 /// Les réglages partagés : des résultats déjà calculés par le propriétaire, aucun secret.
-pub const REGLAGES: [&str; 3] = ["data.blocs.", REGLAGE_VISION, REGLAGE_INAPP];
+pub const REGLAGES: [&str; 4] = ["data.blocs.", REGLAGE_VISION, REGLAGE_INAPP, REGLAGE_ONBOARDING];
 /// Vision et In-app lus par le propriétaire avec sa clé, gardés pour l'invité.
 pub const REGLAGE_VISION: &str = "equipe.vision.";
 pub const REGLAGE_INAPP: &str = "equipe.inapp.";
+/// L'onglet Onboarding (l'espace d'Adam), lu par le propriétaire avec sa clé, gardé pour l'invité.
+pub const REGLAGE_ONBOARDING: &str = "equipe.onboarding.";
 /// Les types du fil que l'instantané de base ne contient pas (messages, avis, retours…).
 const FIL_DE_BASE: [&str; 5] = ["ESSAI", "ACHAT", "VIDEO", "RANG", "VERSION"];
 const LIGNES_PAR_PART: usize = 5000;

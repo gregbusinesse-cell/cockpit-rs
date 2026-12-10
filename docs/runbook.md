@@ -100,15 +100,28 @@ Changer d'écran sans clavier : le réglage `ecran` puis une relance, `sqlite3 <
 
 **Notifications muettes** : Mac, Réglages Système, Notifications, Cockpit ; Windows, Paramètres, Système, Notifications, Cockpit. En debug sous Windows, les notifications portent le nom de PowerShell : c'est l'app installée qui a son nom.
 
-## Publier une version (Windows)
+## Publier une version (PC ou Mac, une seule chaîne)
 
-`powershell -ExecutionPolicy Bypass -File publier.ps1` monte la version, compile, signe, commit et crée la release GitHub (`--meme-version` pour ne pas la monter). Le script fait `git add -A` : relire `git status` avant (dépôt public).
+Depuis le PC de Grégoire : `powershell -ExecutionPolicy Bypass -File publier.ps1`. Depuis le Mac d'Adam : `./publier.sh`.
+Les deux font la même chose en quelques secondes : reprennent `zest` (ce que l'autre a publié), montent la version
+au-dessus de la plus haute connue, commit, posent le tag `vX.Y.Z` et poussent. Rien ne se compile sur la machine et
+aucune clé n'y est lue. Le tag déclenche `.github/workflows/publier.yml` : GitHub compile l'installeur Windows et les
+deux DMG Mac en parallèle, signe avec la clé d'updater des secrets, puis crée la release avec un `latest.json` qui
+couvre `windows-x86_64`, `darwin-aarch64` et `darwin-x86_64` (environ 20 minutes). Tous les Cockpit la prennent au
+bouton « Actualiser » (installe et relance seul), au démarrage et toutes les 30 minutes.
+
+- Les scripts font `git add -A` : relire `git status` avant (dépôt public).
+- Deux publications en même temps : le second `push` est refusé, le script défait sa version et demande de relancer.
+  Côté GitHub, une seule publication tourne à la fois (`concurrency`).
+- Mac raté (machines Mac de GitHub saturées : « job was not acquired ») : Windows sort quand même. Onglet Actions,
+  « Publier Cockpit », « Re-run failed jobs » : le Mac complète la même release.
+- Adam publie avec son compte GitHub `Adamfydpro-zest`, collaborateur du dépôt (droit d'écriture).
 
 Clé de signature des mises à jour : dossier `.cockpit-cles\updater\` du profil Windows (`cockpit.key`, `motdepasse.txt`), hors dépôt, à garder en copie en lieu sûr. La clé publique est dans `crates/app/tauri.conf.json`. Paire refaite le 5 déc. 2026, l'ancienne étant introuvable : un Cockpit installé avant (0.1.1) refusera la mise à jour, il faut lancer une fois le nouvel installeur sur chaque PC. Les données restent en place.
 
-## Cockpit sur Mac, mise à jour par « Actualiser » (`.github/workflows/mac.yml`)
+## Cockpit sur Mac, mise à jour par « Actualiser »
 
-Windows ne compile pas pour Mac : un runner macOS de GitHub Actions le fait. Le workflow se déclenche tout seul quand `publier.ps1` publie la release (événement `release: published`), compile Apple Silicon (`aarch64`) et Intel (`x86_64`), signe les `.app.tar.gz` avec la même clé d'updater, puis ajoute `darwin-aarch64` et `darwin-x86_64` au `latest.json` de la même release. L'entrée `windows-x86_64` n'est pas touchée (le workflow refuse de publier si elle manque ou si les versions diffèrent). Durée : 15 à 25 minutes après la release ; Windows est déjà à jour pendant ce temps, le Mac suit.
+Depuis le 10 déc. 2026, `publier.yml` fabrique le Mac avec Windows (section précédente). `mac.yml` reste pour une release créée à l'ancienne : il se déclenche quand une release est publiée par un humain (événement `release: published`), compile Apple Silicon (`aarch64`) et Intel (`x86_64`), signe les `.app.tar.gz` avec la même clé d'updater, puis ajoute `darwin-aarch64` et `darwin-x86_64` au `latest.json` de la même release. L'entrée `windows-x86_64` n'est pas touchée (le workflow refuse de publier si elle manque ou si les versions diffèrent). Durée : 15 à 25 minutes après la release ; Windows est déjà à jour pendant ce temps, le Mac suit.
 
 **Une seule fois, par Grégoire** : dépôt GitHub, Settings, Secrets and variables, Actions, New repository secret :
 - `TAURI_SIGNING_PRIVATE_KEY` : le contenu du fichier `%USERPROFILE%\.cockpit-cles\updater\cockpit.key` ;

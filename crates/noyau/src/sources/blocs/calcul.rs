@@ -13,8 +13,7 @@ pub const ACTIFS_PAYS: usize = 20;
 const RECUL_ESSAIS: i64 = 3 * 86_400;
 
 /// Un événement de `public.app_events`, réduit à ce que le calcul lit. `a`, `b`, `c`, `n` dépendent de l'événement
-/// (voir `champs` dans `blocs.rs`). Pour les événements winback, `trigger_source` et `winback_tag` contiennent
-/// les propriétés correspondantes (ou des valeurs inférées).
+/// (voir `champs` dans `blocs.rs`). `rc` : l'identifiant RevenueCat de l'appareil, quand l'app l'envoie.
 #[derive(Debug, Clone, Default)]
 pub struct Ev {
     pub dev: u32,
@@ -27,12 +26,12 @@ pub struct Ev {
     pub b: Option<String>,
     pub c: Option<String>,
     pub n: Option<f64>,
-    pub trigger_source: Option<String>,
-    pub winback_tag: Option<String>,
+    pub rc: Option<u32>,
 }
 
-/// Une ligne de `store_events` (production).
-#[derive(Debug, Clone)]
+/// Une ligne de `store_events` (production). `user` et `rc` : le compte et l'identifiant RevenueCat, aux mêmes
+/// numéros que ceux des événements ; `relance` : un achat de l'offre -50 %.
+#[derive(Debug, Clone, Default)]
 pub struct Abo {
     pub id: String,
     pub type_: String,
@@ -40,6 +39,9 @@ pub struct Abo {
     pub raison: Option<String>,
     pub t: i64,
     pub pays: Option<String>,
+    pub user: Option<u32>,
+    pub rc: Option<u32>,
+    pub relance: bool,
 }
 
 /// Une ligne de `product_submissions` : une fiche produit envoyée par un utilisateur (crowdsourcing).
@@ -55,10 +57,12 @@ pub struct Donnees {
     pub evs: Vec<Ev>,
     pub abos: Vec<Abo>,
     pub soumissions: Vec<Soumission>,
+    /// Le test A/B du paywall tiré par le serveur (`paywall_ab_assignments`) : appareil -> (variante, design).
+    pub ab: HashMap<u32, (String, String)>,
 }
 
-/// Les noms affichés des écrans de l'onboarding (clé sans le préfixe `g_`).
-const NOMS_ETAPES: [(&str, &str); 28] = [
+/// Les noms affichés des écrans de l'onboarding (clé sans le préfixe `g_` ou `z_`).
+const NOMS_ETAPES: &[(&str, &str)] = &[
     ("floHello", "Bonjour"), ("floClaim", "Promesse"), ("whom", "Pour qui"), ("name", "Prénom"), ("hello", "Salut"),
     ("source", "Connu comment"), ("restrictions", "Restrictions"), ("gWelcome", "Bienvenue"), ("question", "Question"),
     ("gWorry", "Inquiétude"), ("feel", "Ressenti"), ("answer", "Réponse"), ("noMore", "Plus jamais"), ("analyse", "Analyse"),
@@ -66,10 +70,17 @@ const NOMS_ETAPES: [(&str, &str); 28] = [
     ("weeks", "Semaines"), ("weeksConfirm", "Semaines confirmées"), ("pIntro", "Grossesse"), ("worry", "Inquiétude grossesse"),
     ("toxo", "Toxoplasmose"), ("doubts", "Doutes"), ("cravings", "Envies"), ("firstQ", "Première question"), ("age", "Âge"),
     ("expert", "Expert"),
+    // 2.2.10 (`z_…`)
+    ("splash", "Ouverture"), ("restriction", "Restriction choisie"), ("nice", "Enchanté"), ("forWho", "Pour qui"),
+    ("since", "Depuis quand"), ("dietitians", "Diététiciennes"), ("noMoreReply", "Réponse plus jamais"), ("ready", "Prêt"),
+    ("why", "Pourquoi"), ("looks", "Aperçu"), ("specialty", "Spécialité"), ("reviews", "Avis"), ("aisle", "Rayon"),
+    ("product", "Produit"), ("days", "Jours"), ("hours", "Heures"), ("shelf", "Étagère"), ("analysis", "Analyse"),
+    ("trap", "Piège"), ("store", "Magasin"), ("people", "Personnes"), ("recipes", "Recettes"), ("cooking", "Cuisine"),
+    ("everywhere", "Partout"), ("withZest", "Avec Zest"),
 ];
 
 fn nom_etape(cle: &str) -> String {
-    let court = cle.strip_prefix("g_").unwrap_or(cle);
+    let court = cle.strip_prefix("g_").or_else(|| cle.strip_prefix("z_")).unwrap_or(cle);
     NOMS_ETAPES.iter().find(|(k, _)| *k == court).map_or_else(|| court.to_string(), |(_, n)| n.to_string())
 }
 
@@ -112,6 +123,40 @@ struct Vue<'a> {
     pays_dev: &'a HashMap<u32, String>,
     pays_user: &'a HashMap<u32, String>,
     pays: Option<&'a str>,
+    relance: &'a [Vente],
+}
+
+/// Une vente -50 % des stores (achat initial) : l'appareil quand on le retrouve, l'instant, le pays du store.
+#[derive(Clone)]
+struct Vente {
+    dev: Option<u32>,
+    t: i64,
+    pays: Option<String>,
+}
+
+/// Les ventes -50 % de `store_events`, rattachées à un appareil : par l'identifiant RevenueCat, puis par le compte, puis
+/// à l'appareil qui a lancé un achat -50 % dans les 10 minutes avant (le plus proche).
+fn ventes_relance(d: &Donnees) -> Vec<Vente> {
+    let mut par_rc: HashMap<u32, (i64, u32)> = HashMap::new();
+    let mut par_user: HashMap<u32, (i64, u32)> = HashMap::new();
+    for e in &d.evs {
+        if let Some(r) = e.rc {
+            let x = par_rc.entry(r).or_insert((e.t, e.dev));
+            if e.t >= x.0 { *x = (e.t, e.dev); }
+        }
+        if let Some(u) = e.user {
+            let x = par_user.entry(u).or_insert((e.t, e.dev));
+            if e.t >= x.0 { *x = (e.t, e.dev); }
+        }
+    }
+    let lances: Vec<(u32, i64)> = d.evs.iter()
+        .filter(|e| e.event == "winback_purchase_started" || e.event == "purchase_started" && e.a.as_deref().is_some_and(|p| p.contains("winback")))
+        .map(|e| (e.dev, e.t)).collect();
+    d.abos.iter().filter(|a| a.relance && a.type_ == "INITIAL_PURCHASE").map(|a| {
+        let dev = a.rc.and_then(|r| par_rc.get(&r)).or_else(|| a.user.and_then(|u| par_user.get(&u))).map(|x| x.1)
+            .or_else(|| lances.iter().filter(|(_, t)| *t <= a.t + 60 && *t >= a.t - 600).min_by_key(|(_, t)| (a.t - t).abs()).map(|x| x.0));
+        Vente { dev, t: a.t, pays: a.pays.clone() }
+    }).collect()
 }
 
 impl Vue<'_> {
@@ -150,7 +195,8 @@ pub fn calculer(d: &Donnees, maintenant: &Date) -> Value {
     let t = maintenant.timestamp();
     let c = Fen { d: t - SEMAINE, f: t };
     let (pays_dev, pays_user) = pays_connus(d);
-    let globale = Vue { d, pays_dev: &pays_dev, pays_user: &pays_user, pays: None };
+    let relance = ventes_relance(d);
+    let globale = Vue { d, pays_dev: &pays_dev, pays_user: &pays_user, pays: None, relance: &relance };
     let mut par_pays: BTreeMap<String, usize> = BTreeMap::new();
     for dev in globale.actifs(c) {
         if let Some(p) = pays_dev.get(&dev) {
@@ -167,7 +213,7 @@ pub fn calculer(d: &Donnees, maintenant: &Date) -> Value {
     let mut vues = serde_json::Map::new();
     vues.insert("*".into(), vue(&globale, t, &rangs));
     for (p, _) in &pays {
-        let v = Vue { d, pays_dev: &pays_dev, pays_user: &pays_user, pays: Some(p) };
+        let v = Vue { d, pays_dev: &pays_dev, pays_user: &pays_user, pays: Some(p), relance: &relance };
         vues.insert(p.clone(), vue(&v, t, &rangs));
     }
     json!({
@@ -278,7 +324,8 @@ fn onboarding(v: &Vue, c: Fen, p: Fen, rangs: &HashMap<String, f64>) -> Value {
 
 // ───────── paywall ─────────
 
-/// Les 4 paywalls de la 2.2.10 : design (source `flow_da1` / `flow_da2`) × accès gratuit (`freemium`) ou non (`hard`).
+/// Les 4 paywalls de la 2.2.10 : design (`da1` / `da2`) × accès gratuit (`freemium`) ou non (`hard`), tels que le serveur
+/// les tire (`paywall_ab_assignments`), la même source que Segments.
 pub const TYPES_PAYWALL: [(&str, &str, &str, &str); 4] = [
     ("da1_freemium", "Design 1, accès gratuit", "flow_da1", "freemium"),
     ("da1_hard", "Design 1, hard paywall", "flow_da1", "hard"),
@@ -288,31 +335,38 @@ pub const TYPES_PAYWALL: [(&str, &str, &str, &str); 4] = [
 
 const ACHATS: [&str; 2] = ["purchase_completed", "subscription_success"];
 
-fn est_relance(e: &Ev) -> bool { e.a.as_deref().is_some_and(|p| p.contains("winback")) }
+/// Un achat de l'app est un -50 % : son produit le dit, ou une vente -50 % des stores rattachée à l'appareil tombe à
+/// 10 minutes près.
+fn est_relance(v: &Vue, e: &Ev) -> bool {
+    e.a.as_deref().is_some_and(|p| p.contains("winback"))
+        || v.relance.iter().any(|x| x.dev == Some(e.dev) && (x.t - e.t).abs() <= 600)
+}
 
-/// Par paywall : ceux qui l'ont vu, puis ceux d'entre eux qui ont acheté ou pris un essai ensuite (hors -50 %).
+/// Par paywall du test A/B : ceux qui ont vu un paywall, puis ceux d'entre eux qui ont acheté ou pris un essai ensuite
+/// (hors -50 %).
 fn types_paywall(v: &Vue, f: Fen) -> Vec<(usize, usize)> {
-    let mut vu: HashMap<u32, (i64, &str, &str)> = HashMap::new();
-    for e in v.evs("paywall_shown", f) {
-        let (Some(src), Some(var)) = (e.a.as_deref(), e.b.as_deref()) else { continue };
-        if !src.starts_with("flow_da") {
-            continue;
-        }
-        let x = vu.entry(e.dev).or_insert((e.t, src, var));
-        if e.t < x.0 {
-            *x = (e.t, src, var);
-        }
+    let mut vu: HashMap<u32, i64> = HashMap::new();
+    for e in v.evs("paywall_shown", f).filter(|e| v.d.ab.contains_key(&e.dev)) {
+        let x = vu.entry(e.dev).or_insert(e.t);
+        *x = (*x).min(e.t);
     }
     let mut achat: HashMap<u32, i64> = HashMap::new();
-    for e in v.evs_de(&ACHATS, f).filter(|e| !est_relance(e)) {
+    for e in v.evs_de(&ACHATS, f).filter(|e| !est_relance(v, e)) {
         let x = achat.entry(e.dev).or_insert(e.t);
         *x = (*x).max(e.t);
     }
     TYPES_PAYWALL.iter().map(|(_, _, src, var)| {
-        let devs: Vec<(&u32, &(i64, &str, &str))> = vu.iter().filter(|(_, x)| x.1 == *src && x.2 == *var).collect();
-        let convertis = devs.iter().filter(|(d, x)| achat.get(d).is_some_and(|t| *t >= x.0)).count();
+        let design = src.trim_start_matches("flow_");
+        let devs: Vec<(&u32, &i64)> = vu.iter()
+            .filter(|(d, _)| v.d.ab.get(d).is_some_and(|(va, de)| va == var && de == design)).collect();
+        let convertis = devs.iter().filter(|(d, t)| achat.get(d).is_some_and(|a| a >= t)).count();
         (devs.len(), convertis)
     }).collect()
+}
+
+/// Les ventes -50 % des stores dans la fenêtre (le pays est celui du store).
+fn nb_ventes_relance(v: &Vue, f: Fen) -> usize {
+    v.relance.iter().filter(|x| f.dedans(x.t) && v.pays.is_none_or(|p| x.pays.as_deref() == Some(p))).count()
 }
 
 /// Les trois chemins vers l'annuel -50 % : chaque marche compte ceux qui ont aussi franchi les précédentes.
@@ -320,7 +374,8 @@ fn chemins_relance(v: &Vue, f: Fen) -> [Vec<usize>; 3] {
     let evs: Vec<&Ev> = v.d.evs.iter().filter(|e| f.dedans(e.t) && v.garde(e.dev)).collect();
     let qui = |test: &dyn Fn(&Ev) -> bool| -> HashSet<u32> { evs.iter().filter(|e| test(e)).map(|e| e.dev).collect() };
     let pas = |e: &Ev, ev: &str, pas: &[&str]| e.event == ev && e.a.as_deref().is_some_and(|s| pas.contains(&s));
-    let paye = qui(&|e| e.event == "winback_purchased" || ACHATS.contains(&e.event.as_str()) && est_relance(e));
+    // payé : une vente -50 % des stores rattachée à l'appareil (winback_purchased de l'app n'arrive pas)
+    let paye: HashSet<u32> = v.relance.iter().filter(|x| f.dedans(x.t)).filter_map(|x| x.dev).filter(|d| v.garde(*d)).collect();
     let lance = qui(&|e| e.event == "winback_purchase_started");
     let page = qui(&|e| e.event == "winback_page_viewed");
     // le bouton cadeau de l'app (en bas à gauche de l'accueil et du scan)
@@ -361,69 +416,6 @@ fn essais(v: &Vue, f: Fen) -> (usize, usize) {
     (debuts.len(), annules.len())
 }
 
-/// Déduit le `winback_tag` depuis `trigger_source` si absent.
-fn deduit_tag(e: &Ev) -> Option<String> {
-    if let Some(tag) = &e.winback_tag {
-        return Some(tag.clone());
-    }
-    e.trigger_source.as_deref().map(|source| {
-        match source {
-            "paywall_close" | "scan_abandon" => "transaction_abandonnee".to_string(),
-            "expiring_notification" => "notif_3min".to_string(),
-            _ => "relance_autre".to_string(),
-        }
-    })
-}
-
-/// Les statistiques winback par étiquette : appareils ayant vu, lancé l'achat, payé.
-fn winback_par_etiquette(v: &Vue, f: Fen) -> BTreeMap<String, (usize, usize, usize)> {
-    let mut par_etiquette: BTreeMap<String, HashSet<u32>> = BTreeMap::new();
-    let mut par_etiquette_lance: BTreeMap<String, HashSet<u32>> = BTreeMap::new();
-    let mut par_etiquette_paye: BTreeMap<String, HashSet<u32>> = BTreeMap::new();
-
-    // Événements winback vus (page_viewed)
-    for e in v.evs("winback_page_viewed", f) {
-        if let Some(tag) = deduit_tag(e) {
-            par_etiquette.entry(tag).or_default().insert(e.dev);
-        }
-    }
-
-    // Achats lancés
-    for e in v.evs("winback_purchase_started", f) {
-        if let Some(tag) = deduit_tag(e) {
-            par_etiquette_lance.entry(tag).or_default().insert(e.dev);
-        }
-    }
-
-    // Achats réussis
-    for e in v.evs("winback_purchased", f) {
-        if let Some(tag) = deduit_tag(e) {
-            par_etiquette_paye.entry(tag).or_default().insert(e.dev);
-        }
-    }
-
-    // Fusion des étiquettes vues et calcul des statistiques
-    let mut resultat = BTreeMap::new();
-    for (tag, devs_vus) in par_etiquette {
-        let lance = par_etiquette_lance.get(&tag).map(|d| d.len()).unwrap_or(0);
-        let paye = par_etiquette_paye.get(&tag).map(|d| d.len()).unwrap_or(0);
-        resultat.insert(tag, (devs_vus.len(), lance, paye));
-    }
-    // Ajouter les étiquettes lancées ou payées mais non vues
-    for (tag, devs) in par_etiquette_lance {
-        if !resultat.contains_key(&tag) {
-            let paye = par_etiquette_paye.get(&tag).map(|d| d.len()).unwrap_or(0);
-            resultat.insert(tag, (0, devs.len(), paye));
-        }
-    }
-    for (tag, devs) in par_etiquette_paye {
-        if !resultat.contains_key(&tag) {
-            resultat.insert(tag, (0, 0, devs.len()));
-        }
-    }
-    resultat
-}
-
 fn paywall(v: &Vue, c: Fen, p: Fen) -> Value {
     let tc = types_paywall(v, c);
     let tp = types_paywall(v, p);
@@ -460,20 +452,7 @@ fn paywall(v: &Vue, c: Fen, p: Fen) -> Value {
     let vus_p = v.devs(&["paywall_shown"], p).len();
     let achats_c = v.evs_de(&ACHATS, c).map(|e| e.dev).collect::<HashSet<_>>().len();
     let achats_p = v.evs_de(&ACHATS, p).map(|e| e.dev).collect::<HashSet<_>>().len();
-
-    // Statistiques winback par étiquette
-    let wb_c = winback_par_etiquette(v, c);
-    let wb_p = winback_par_etiquette(v, p);
-    let winback_etiquettes: Vec<Value> = wb_c.iter().map(|(etiq, (vus, lance, paye))| {
-        let (vus_p, lance_p, paye_p) = wb_p.get(etiq).copied().unwrap_or((0, 0, 0));
-        json!({
-            "etiquette": etiq,
-            "vus": k(Some(*vus as f64), Some(vus_p as f64), *vus, vus_p, "nb", 1),
-            "lance": k(Some(*lance as f64), Some(lance_p as f64), *vus, vus_p, "nb", 1),
-            "paye": k(Some(*paye as f64), Some(paye_p as f64), *vus, vus_p, "nb", 1),
-            "conversion": k(part(*paye, *vus), part(paye_p, vus_p), *vus, vus_p, "%", 1),
-        })
-    }).collect();
+    let (rv_c, rv_p) = (nb_ventes_relance(v, c), nb_ventes_relance(v, p));
 
     json!({
         "vus": k(Some(vus_c as f64), Some(vus_p as f64), vus_c, vus_p, "nb", 1),
@@ -483,7 +462,7 @@ fn paywall(v: &Vue, c: Fen, p: Fen) -> Value {
         "chemins": chemins,
         "essais": k(Some(ec as f64), Some(ep as f64), ec, ep, "nb", 1),
         "essais_annules": k(part(ac, ec), part(ap, ep), ec, ep, "%", -1),
-        "winback_etiquettes": winback_etiquettes,
+        "ventes_relance": k(Some(rv_c as f64), Some(rv_p as f64), rv_c, rv_p, "nb", 1),
     })
 }
 

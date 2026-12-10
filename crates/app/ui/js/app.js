@@ -32,12 +32,13 @@ import { indexer, surligner } from "./index_metriques.js";
 let ECRANS = [
   { id: "app", titre: "Accueil" },
   { id: "data", titre: "Data" },
+  { id: "retention", titre: "Rétention" },
   { id: "onboarding", titre: "Onboarding" },
   { id: "vision", titre: "Vision" },
   { id: "videos", titre: "Vidéos" },
   { id: "sante", titre: "Santé" },
   { id: "outils", titre: "Outils" },
-  { id: "aTraiter", titre: "À traiter" },
+  { id: "aTraiter", titre: "SAV" },
   { id: "apps", titre: "Apps de potes" },
   { id: "reglages", titre: "Réglages" },
   { id: "equipe", titre: "Équipe" },
@@ -45,11 +46,11 @@ let ECRANS = [
 // un invité ne voit que les écrans nourris par les données partagées ; les autres sortent de la liste
 const ECRANS_INVITE = ["app", "data", "sante", "equipe"];
 // un membre « complet » (Adam) voit tous les écrans, sauf les Réglages : les clés restent chez le propriétaire
-const ECRANS_COMPLET = ["app", "data", "onboarding", "vision", "videos", "sante", "outils", "aTraiter", "apps", "equipe"];
+const ECRANS_COMPLET = ["app", "data", "retention", "onboarding", "vision", "videos", "sante", "outils", "aTraiter", "apps", "equipe"];
 let invite = false;
 let complet = false;
-let NAVIGATION = 8;
-let GAUCHE = 8;
+let NAVIGATION = 9;
+let GAUCHE = 9;
 const HORLOGE = 30_000;
 
 const etat = { ecran: "app", business: null, fenetre: null, version: -1, choix: null };
@@ -549,7 +550,7 @@ function clavier(e) {
     return;
   }
   if (!(mac ? e.metaKey : e.ctrlKey) || e.altKey) return;
-  const chiffre = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+  const chiffre = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
   const touche = e.key.toLowerCase();
   if (chiffre && +chiffre[1] <= NAVIGATION) aller(ECRANS[+chiffre[1] - 1].id);
   else if (touche === "k") palette();
@@ -567,8 +568,8 @@ async function demarrer() {
   complet = invite && etat.fenetre.invite.niveau === "complet";
   if (invite) {
     ECRANS = (complet ? ECRANS_COMPLET : ECRANS_INVITE).map((id) => ECRANS.find((e) => e.id === id));
-    NAVIGATION = complet ? 8 : 3;
-    GAUCHE = complet ? 8 : 3;
+    NAVIGATION = complet ? 9 : 3;
+    GAUCHE = complet ? 9 : 3;
   }
   document.documentElement.classList.add(mac ? "mac" : "pc");
   const r = etat.fenetre.reglages;

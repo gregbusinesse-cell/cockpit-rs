@@ -170,6 +170,7 @@ const ICONES = {
   silence: ["path d=M9,18V5l12-2v13", "circle cx=6 cy=18 r=3", "circle cx=18 cy=16 r=3", "path d=M3,3L21,21"],
   app: ["path d=M3,11l9-7,9,7v9a1,1,0,0,1-1,1h-5v-6h-6v6H4a1,1,0,0,1-1-1Z"],
   data: ["path d=M5,20V11M12,20V5M19,20v-6"],
+  retention: ["path d=M20,12a8,8,0,1,1-2.3-5.7", "path d=M20,4v5h-5"],
   vision: ["path d=M2,12c3-5,6.5-7,10-7s7,2,10,7c-3,5-6.5,7-10,7S5,17,2,12Z", "circle cx=12 cy=12 r=3"],
   videos: ["rect x=3 y=5 width=18 height=14 rx=3", "path d=M10,9l5,3-5,3Z"],
   sante: ["path d=M3,12h4l3-8,4,16,3-8h4"],

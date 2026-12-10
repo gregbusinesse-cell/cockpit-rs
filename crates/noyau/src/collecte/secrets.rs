@@ -83,30 +83,193 @@ impl Secrets {
 }
 
 /// Mots de passe génériques du trousseau du système.
+///
+/// Sur Mac (10 déc. 2026, demande d'Adam) : l'app est signée « ad hoc », donc chaque mise à jour est une nouvelle app pour
+/// le Trousseau, qui redemandait le mot de passe de session à chaque version. Les clés vivent donc dans un fichier réservé
+/// à l'utilisateur (`~/Library/Application Support/Cockpit/cles.json`, droits 600), repris une seule fois du Trousseau :
+/// une dernière fenêtre au premier passage, puis plus aucune. Windows et Linux gardent le gestionnaire du système.
 pub mod trousseau {
-    use super::SERVICE;
     use crate::erreur::{Erreur, Res};
 
-    fn entree(compte: &str) -> Res<keyring::Entry> {
-        keyring::Entry::new(SERVICE, compte).map_err(erreur)
-    }
+    #[cfg(not(target_os = "macos"))]
+    pub fn lire(compte: &str) -> Res<Option<String>> { systeme::lire(compte) }
+    #[cfg(not(target_os = "macos"))]
+    pub fn ecrire(compte: &str, valeur: &str) -> Res<()> { systeme::ecrire(compte, valeur) }
+    #[cfg(not(target_os = "macos"))]
+    pub fn effacer(compte: &str) -> Res<()> { systeme::effacer(compte) }
 
-    pub fn lire(compte: &str) -> Res<Option<String>> {
-        match entree(compte)?.get_password() {
-            Ok(v) => Ok(Some(v)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(erreur(e)),
+    #[cfg(target_os = "macos")]
+    pub fn lire(compte: &str) -> Res<Option<String>> { fichier::lire(compte) }
+    #[cfg(target_os = "macos")]
+    pub fn ecrire(compte: &str, valeur: &str) -> Res<()> { fichier::ecrire(compte, valeur) }
+    #[cfg(target_os = "macos")]
+    pub fn effacer(compte: &str) -> Res<()> { fichier::effacer(compte) }
+
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    mod systeme {
+        use super::super::SERVICE;
+        use super::erreur;
+        use crate::erreur::Res;
+
+        fn entree(compte: &str) -> Res<keyring::Entry> { keyring::Entry::new(SERVICE, compte).map_err(erreur) }
+
+        pub fn lire(compte: &str) -> Res<Option<String>> {
+            match entree(compte)?.get_password() {
+                Ok(v) => Ok(Some(v)),
+                Err(keyring::Error::NoEntry) => Ok(None),
+                Err(e) => Err(erreur(e)),
+            }
+        }
+
+        pub fn ecrire(compte: &str, valeur: &str) -> Res<()> { entree(compte)?.set_password(valeur).map_err(erreur) }
+
+        pub fn effacer(compte: &str) -> Res<()> {
+            match entree(compte)?.delete_credential() {
+                Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+                Err(e) => Err(erreur(e)),
+            }
         }
     }
 
-    pub fn ecrire(compte: &str, valeur: &str) -> Res<()> { entree(compte)?.set_password(valeur).map_err(erreur) }
+    /// Le fichier des clés du Mac : `valeurs` (compte → clé) et `repris` (comptes déjà cherchés une fois dans le Trousseau,
+    /// trouvés ou non, pour ne plus jamais l'interroger, ni faire revenir une clé effacée).
+    #[cfg(any(target_os = "macos", test))]
+    mod fichier {
+        use super::erreur_fichier;
+        use crate::erreur::Res;
+        use parking_lot::Mutex;
+        use serde::{Deserialize, Serialize};
+        use std::collections::{BTreeMap, BTreeSet};
+        use std::path::{Path, PathBuf};
 
-    pub fn effacer(compte: &str) -> Res<()> {
-        match entree(compte)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(erreur(e)),
+        #[derive(Default, Serialize, Deserialize)]
+        pub(super) struct Cles {
+            #[serde(default)]
+            pub valeurs: BTreeMap<String, String>,
+            #[serde(default)]
+            pub repris: BTreeSet<String>,
         }
+
+        static VERROU: Mutex<()> = Mutex::new(());
+
+        fn chemin() -> PathBuf { crate::chemins::donnees().join("cles.json") }
+
+        pub(super) fn charger(p: &Path) -> Res<Cles> {
+            match std::fs::read(p) {
+                Ok(b) => serde_json::from_slice(&b).map_err(|e| erreur_fichier(&e.to_string())),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Cles::default()),
+                Err(e) => Err(erreur_fichier(&e.to_string())),
+            }
+        }
+
+        /// Écrit à côté puis renomme (jamais de fichier à moitié écrit), lisible par l'utilisateur seul.
+        pub(super) fn garder(p: &Path, c: &Cles) -> Res<()> {
+            let dossier = p.parent().ok_or_else(|| erreur_fichier("dossier introuvable"))?;
+            std::fs::create_dir_all(dossier).map_err(|e| erreur_fichier(&e.to_string()))?;
+            let tmp = p.with_extension("json.tmp");
+            let octets = serde_json::to_vec_pretty(c).map_err(|e| erreur_fichier(&e.to_string()))?;
+            {
+                use std::io::Write;
+                let mut o = std::fs::OpenOptions::new();
+                o.write(true).create(true).truncate(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt;
+                    o.mode(0o600);
+                }
+                let mut f = o.open(&tmp).map_err(|e| erreur_fichier(&e.to_string()))?;
+                f.write_all(&octets).map_err(|e| erreur_fichier(&e.to_string()))?;
+                f.sync_all().map_err(|e| erreur_fichier(&e.to_string()))?;
+            }
+            std::fs::rename(&tmp, p).map_err(|e| erreur_fichier(&e.to_string()))
+        }
+
+        /// `ancien` : la lecture dans le Trousseau, faite une seule fois par compte.
+        pub(super) fn lire_avec(p: &Path, compte: &str, ancien: impl FnOnce(&str) -> Res<Option<String>>) -> Res<Option<String>> {
+            let _v = VERROU.lock();
+            let mut c = charger(p)?;
+            if let Some(v) = c.valeurs.get(compte) {
+                return Ok(Some(v.clone()));
+            }
+            if c.repris.contains(compte) {
+                return Ok(None);
+            }
+            // un Trousseau refusé (« Refuser ») ne bloque rien : le compte sera redemandé au prochain lancement
+            let v = ancien(compte)?;
+            c.repris.insert(compte.to_string());
+            if let Some(v) = &v {
+                c.valeurs.insert(compte.to_string(), v.clone());
+            }
+            garder(p, &c)?;
+            Ok(v)
+        }
+
+        pub(super) fn ecrire_dans(p: &Path, compte: &str, valeur: &str) -> Res<()> {
+            let _v = VERROU.lock();
+            let mut c = charger(p)?;
+            c.valeurs.insert(compte.to_string(), valeur.to_string());
+            c.repris.insert(compte.to_string());
+            garder(p, &c)
+        }
+
+        pub(super) fn effacer_dans(p: &Path, compte: &str) -> Res<()> {
+            let _v = VERROU.lock();
+            let mut c = charger(p)?;
+            c.valeurs.remove(compte);
+            c.repris.insert(compte.to_string());
+            garder(p, &c)
+        }
+
+        #[cfg(target_os = "macos")]
+        pub fn lire(compte: &str) -> Res<Option<String>> { lire_avec(&chemin(), compte, super::systeme::lire) }
+        #[cfg(target_os = "macos")]
+        pub fn ecrire(compte: &str, valeur: &str) -> Res<()> { ecrire_dans(&chemin(), compte, valeur) }
+        #[cfg(target_os = "macos")]
+        pub fn effacer(compte: &str) -> Res<()> { effacer_dans(&chemin(), compte) }
+        #[cfg(not(target_os = "macos"))]
+        #[allow(dead_code)]
+        fn _chemin() -> PathBuf { chemin() }
     }
 
     fn erreur(e: keyring::Error) -> Erreur { Erreur::Commande(format!("trousseau du système : {e}")) }
+
+    #[cfg(any(target_os = "macos", test))]
+    fn erreur_fichier(e: &str) -> Erreur { Erreur::Commande(format!("fichier des clés : {e}")) }
+
+    #[cfg(test)]
+    mod tests {
+        use super::fichier::*;
+        use std::cell::Cell;
+
+        #[test]
+        fn reprend_le_trousseau_une_seule_fois_puis_ne_le_demande_plus() {
+            let d = tempfile_dossier();
+            let p = d.join("cles.json");
+            let appels = Cell::new(0);
+            let ancien = |_: &str| { appels.set(appels.get() + 1); Ok(Some("secret".to_string())) };
+            assert_eq!(lire_avec(&p, "zest.CLE", ancien).unwrap().as_deref(), Some("secret"));
+            assert_eq!(lire_avec(&p, "zest.CLE", |_: &str| panic!("Trousseau redemandé")).unwrap().as_deref(), Some("secret"));
+            assert_eq!(appels.get(), 1);
+            // un compte absent du Trousseau n'est cherché qu'une fois
+            assert_eq!(lire_avec(&p, "zest.AUTRE", |_: &str| Ok(None)).unwrap(), None);
+            assert_eq!(lire_avec(&p, "zest.AUTRE", |_: &str| panic!("Trousseau redemandé")).unwrap(), None);
+            // une clé effacée ne revient pas du Trousseau
+            effacer_dans(&p, "zest.CLE").unwrap();
+            assert_eq!(lire_avec(&p, "zest.CLE", |_: &str| panic!("Trousseau redemandé")).unwrap(), None);
+            ecrire_dans(&p, "zest.CLE", "nouveau").unwrap();
+            assert_eq!(lire_avec(&p, "zest.CLE", |_: &str| panic!("Trousseau redemandé")).unwrap().as_deref(), Some("nouveau"));
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+            }
+            let _ = std::fs::remove_dir_all(&d);
+        }
+
+        fn tempfile_dossier() -> std::path::PathBuf {
+            let d = std::env::temp_dir().join(format!("cockpit-cles-{}", std::process::id()));
+            std::fs::create_dir_all(&d).unwrap();
+            d
+        }
+    }
 }

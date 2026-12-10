@@ -1849,6 +1849,16 @@ button.etape:hover { background: var(--blanc-survol); }
 .ob-capture { --rayon: var(--r-panneau); display: flex; flex-direction: column; gap: var(--e-m); padding: var(--e-xl); max-height: 100%; }
 .ob-haut { display: flex; align-items: center; justify-content: space-between; gap: var(--e-xl); font: var(--f-petit); color: var(--secondaire); }
 .ob-image { display: block; max-height: calc(100vh - 2 * var(--e-page) - 80px); max-width: min(420px, 90vw); border-radius: var(--r-bloc); object-fit: contain; }
+.ob-ouvrir { display: inline-flex; align-items: center; gap: var(--e-xs); min-width: 0; padding: 0; color: var(--texte); font: inherit; text-decoration: underline dotted var(--tertiaire); text-underline-offset: 3px; }
+.ob-ouvrir:hover { color: var(--accent, var(--texte)); }
+.ob-ouvrir .icone { flex: none; width: 14px; height: 14px; color: var(--tertiaire); transition: transform .15s; }
+.ob-ouvrir.ouvert .icone { transform: rotate(180deg); }
+.ob-reponses { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 2fr) minmax(0, 1.4fr); align-items: center; gap: var(--e-s) var(--e-xl); margin: calc(-1 * var(--e-s)) 0 var(--e-m) calc(2ch + var(--e-m)); padding: var(--e-m) var(--e-l); border-radius: var(--r-bloc); background: var(--blanc-ligne); font: var(--f-mini); }
+.ob-reponse { display: contents; }
+.ob-libelle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte); }
+.ob-reponses .nd-piste { height: 10px; }
+.ob-reponses .nd-valeur b { font: inherit; font-weight: 600; color: var(--texte); }
+.ob-precision { grid-column: 1 / -1; color: var(--tertiaire); }
 
 /* Outils */
 .outils-liste { display: flex; flex-direction: column; gap: var(--e-xs); }

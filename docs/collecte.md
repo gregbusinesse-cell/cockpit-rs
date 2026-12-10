@@ -133,9 +133,9 @@ Sans aucun des quatre : `NonConfigure` « clé `NOM` absente du trousseau du sys
 
 | Trousseau | Mac | Windows |
 |---|---|---|
-| où | Trousseau de session, service `cockpit`, compte `<business>.<NOM>` | Gestionnaire d'identification, « Informations d'identification Windows », `<business>.<NOM>.cockpit` |
+| où | Fichier `~/Library/Application Support/Cockpit/cles.json` (lisible par l'utilisateur seul), repris une fois du Trousseau de session, service `cockpit`, compte `<business>.<NOM>` | Gestionnaire d'identification, « Informations d'identification Windows », `<business>.<NOM>.cockpit` |
 
-Sur Mac, c'est le trousseau de la version Swift : les deux apps lisent les mêmes clés.
+Sur Mac, l'app est signée ad hoc : chaque mise à jour change sa signature, et le Trousseau redemandait le mot de passe à chaque lancement (demande d'Adam, 10 déc. 2026). Depuis la v0.2.32, une clé est lue une seule fois dans le Trousseau (une dernière fenêtre « Toujours autoriser »), recopiée dans `cles.json`, et n'est plus jamais redemandée ; les clés saisies ou effacées ensuite ne passent plus par le Trousseau. Windows et Linux ne changent pas.
 
 Le jeton Google (`GCloud`, `crates/noyau/src/collecte/gcloud.rs`) ouvre Secret Manager et Firestore, avec l'en-tête `x-goog-user-project`. Il vient des identifiants par défaut de type `authorized_user` (créés par `gcloud auth application-default login`), rafraîchis en HTTP ; sinon de `gcloud auth print-access-token`. Il est gardé jusqu'à 5 minutes de son expiration.
 

@@ -160,6 +160,7 @@ const ICONES = {
   ],
   relancer: ["path d=M20,12a8,8,0,1,1-2.34-5.66", "path d=M20,4v5h-5"],
   chevrons: ["path d=M8,9l4-4,4,4", "path d=M8,15l4,4,4-4"],
+  chevron: ["path d=M8,10l4,4,4-4"],
   reduire: ["path d=M6,12h12"],
   agrandir: ["rect x=6 y=6 width=12 height=12 rx=1"],
   fermer: ["path d=M6,6L18,18M18,6L6,18"],

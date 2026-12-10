@@ -273,3 +273,76 @@ input, textarea, [contenteditable] { user-select: text; }
 .toast.part { opacity: 0; }
 @keyframes toast-entre { from { opacity: 0; translate: 0 var(--e-m); } }
 .toast .point { margin-top: var(--e-point-toast); }
+
+/* === VISION === */
+
+.vision-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--e-xl); margin-bottom: var(--e-xl); }
+.vision-chiffre-cle { display: flex; flex-direction: column; gap: var(--e-s); padding: var(--e-xl) var(--e-xxl); border-radius: var(--r-bloc); background: var(--blanc-bloc); border: var(--filet) solid var(--blanc-bord); min-width: 0; }
+.vision-chiffre-cle .vision-valeur { font: var(--f-h2); color: var(--texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vision-chiffre-cle .vision-bas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-m); }
+.vision-avant { font: var(--f-petit); color: var(--tertiaire); }
+.vision-repere { font: var(--f-mini); color: var(--tertiaire); line-height: 1.4; overflow-wrap: anywhere; }
+.vision-repere .vision-source { white-space: normal; }
+
+.vision-synopsis { padding: var(--e-xl) var(--e-xxl); }
+.vision-synopsis .vision-texte { margin: var(--e-m) 0 0; font: var(--f-corps); line-height: 1.55; color: var(--texte); }
+
+.vision-blocs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--e-xl); margin-top: var(--e-xl); }
+.vision-bloc { padding: var(--e-xl) var(--e-xxl); border-radius: var(--r-bloc); background: var(--blanc-bloc); border: var(--filet) solid var(--blanc-bord); margin-top: var(--e-xl); }
+.vision-blocs > .vision-bloc { margin-top: 0; }
+.vision-bloc h3 { margin: 0 0 var(--e-l) 0; font: var(--f-h2); color: var(--texte); }
+
+.vision-partie { margin-top: var(--e-xl); }
+.vision-partie:first-of-type { margin-top: 0; }
+.vision-sous-titre { display: block; font: var(--f-mini); font-weight: 600; margin-bottom: var(--e-s); text-transform: uppercase; letter-spacing: .05em; }
+.vision-sous-titre.vert { color: var(--succes); }
+.vision-sous-titre.rouge { color: var(--danger); }
+.vision-sous-titre.action { color: var(--ambre); }
+
+.vision-liste { margin: 0; padding: 0; list-style: none; }
+.vision-point, .vision-action { position: relative; margin: var(--e-m) 0; padding-left: var(--e-xxl); font: var(--f-corps); line-height: 1.45; color: var(--secondaire); }
+.vision-point::before, .vision-action::before { position: absolute; left: 0; font-weight: 700; }
+.vision-point.v-ok::before { content: "✓"; color: var(--succes); }
+.vision-point.v-ko::before { content: "✗"; color: var(--danger); }
+.vision-point.v-plus::before { content: "+"; color: var(--bleu); }
+.vision-point.v-moins::before { content: "−"; color: var(--tertiaire); }
+.vision-point.v-doute::before { content: "?"; color: var(--ambre); }
+.vision-action::before { content: "→"; color: var(--ambre); }
+.vision-chiffre { color: var(--texte); font-weight: 700; margin-right: var(--e-s); }
+.vision-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--e-m); margin-left: var(--e-m); vertical-align: baseline; }
+
+.vision-tendance { display: inline-flex; align-items: center; padding: var(--e-pastille-v) var(--e-pastille-h); border-radius: var(--r-capsule); font: var(--f-mini); font-weight: 600; white-space: nowrap; background: var(--blanc-pilule); color: var(--secondaire); }
+.vision-tendance.bon { color: var(--succes); background: color-mix(in srgb, var(--succes) 14%, transparent); }
+.vision-tendance.mauvais { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+
+.vision-source { all: unset; cursor: pointer; font: var(--f-mini); color: var(--bleu); white-space: nowrap; }
+.vision-source:hover { text-decoration: underline; }
+.vision-source.muet { cursor: default; color: var(--tertiaire); }
+.vision-source.muet:hover { text-decoration: none; }
+
+.vision-classees { counter-reset: rang; }
+.vision-classee { counter-increment: rang; position: relative; padding: var(--e-l) 0 var(--e-l) calc(var(--e-xxl) + var(--e-l)); border-top: var(--filet) solid var(--blanc-bord); }
+.vision-classee:first-child { border-top: 0; }
+.vision-classee::before { content: counter(rang); position: absolute; left: 0; top: var(--e-l); font: var(--f-h2); color: var(--tertiaire); }
+.vision-classee-haut { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--e-m); }
+.vision-classee-haut b { font: var(--f-corps); font-weight: 600; color: var(--texte); }
+.vision-niveaux { display: inline-flex; gap: var(--e-s); }
+.vision-niveau { padding: var(--e-pastille-v) var(--e-pastille-h); border-radius: var(--r-capsule); font: var(--f-mini); background: var(--blanc-pilule); color: var(--secondaire); white-space: nowrap; }
+.vision-niveau.impact.n3 { color: var(--succes); }
+.vision-niveau.effort.n1 { color: var(--succes); }
+.vision-niveau.effort.n3 { color: var(--ambre); }
+.vision-pourquoi { margin-top: var(--e-s); font: var(--f-petit); line-height: 1.45; color: var(--secondaire); }
+.vision-classee .vision-meta { margin: var(--e-s) 0 0; }
+.vision-source-texte { display: block; margin-top: var(--e-s); font: var(--f-mini); color: var(--tertiaire); }
+
+.vision-liste-historique { display: flex; flex-direction: column; gap: var(--e-m); margin-top: var(--e-l); }
+.vision-jour-passe { padding: var(--e-l) var(--e-xl); background: var(--blanc-ligne); border-radius: var(--r-ligne); }
+.vision-jour-passe[open] { background: var(--blanc-bloc); }
+.vision-summary { cursor: pointer; list-style: none; font: var(--f-ligne); color: var(--secondaire); user-select: none; }
+.vision-summary::-webkit-details-marker { display: none; }
+.vision-summary::before { content: "▸"; display: inline-block; margin-right: var(--e-m); transition: transform .2s; color: var(--tertiaire); }
+.vision-jour-passe[open] > .vision-summary::before { transform: rotate(90deg); }
+.vision-jour-passe[open] > .vision-summary { color: var(--texte); margin-bottom: var(--e-m); }
+
+/* Bandeau si le rapport a plus de 26 h */
+.vision-bandeau-perime { margin-bottom: var(--e-xl); padding: var(--e-l) var(--e-xl); border-radius: var(--r-ligne); background: color-mix(in srgb, var(--ambre) 12%, transparent); border: var(--filet) solid color-mix(in srgb, var(--ambre) 40%, transparent); color: var(--ambre); font: var(--f-petit); }

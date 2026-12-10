@@ -1,0 +1,608 @@
+{
+  "version": "2.0",
+  "verifie_le": "2026-12-10",
+  "methode": "Chaque pratique : URL récupérée par WebFetch le 10/12/2026, chiffre et citation (moins de 15 mots, texte original) relus dans la page. Toute pratique sans source vérifiable a été supprimée.",
+  "regle_de_lecture": "metrique_zest = clé calculée par ~/.claude/tools/vision/requetes.sql ou rc_vision.py (ou donnée à ajouter). Comparer le chiffre Zest au benchmark ; si plus bas, proposer action_si_bas en citant la source (éditeur + URL).",
+  "pratiques": [
+    {
+      "id": "essais_le_jour_meme",
+      "domaine": "onboarding",
+      "titre": "Les essais se jouent le jour de l'installation",
+      "regle": "82 % des essais démarrent le jour même de l'installation. Si le paywall n'est pas vu le premier jour, l'essai est presque perdu.",
+      "benchmark": 82,
+      "unite": "%",
+      "metrique_zest": "paywall_vu_par_nouveau_pct",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2025",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2025"
+      },
+      "citation": "82% of trial starts occur the same day a user installs an app",
+      "action_si_bas": "Montrer le paywall à la fin de l'onboarding, avant tout écran facultatif ; vérifier qu'aucune version ne le saute.",
+      "note": "Citation tirée du commentaire de Phil Carter dans le rapport."
+    },
+    {
+      "id": "paywall_vu_j1_80",
+      "domaine": "onboarding",
+      "titre": "Au moins 80 % des nouveaux voient le paywall le 1er jour",
+      "regle": "Taux de vue du paywall le jour 1 : viser 80 % ou plus des nouveaux utilisateurs.",
+      "benchmark": 80,
+      "unite": "%",
+      "metrique_zest": "paywall_vu_par_nouveau_pct",
+      "source": {
+        "editeur": "Lenny's Newsletter (Phil Carter)",
+        "titre": "The Subscription Value Loop: A framework for growing consumer subscription businesses",
+        "annee": 2024,
+        "url": "https://www.lennysnewsletter.com/p/the-subscription-value-loop-a-framework"
+      },
+      "citation": "Ideally, you want Day 1 Paywall View Rate to be at or above 80%.",
+      "action_si_bas": "Chercher les chemins de l'onboarding qui n'aboutissent pas au paywall (étapes z_ perdues, plantages) et les fermer."
+    },
+    {
+      "id": "paywall_onboarding_avec_essai",
+      "domaine": "onboarding",
+      "titre": "Le paywall d'onboarding avec essai convertit le mieux",
+      "regle": "Paywall d'onboarding avec essai : 1,35 % des installations deviennent payantes, contre 0,89 % pour un paywall in-app avec essai.",
+      "benchmark": 1.35,
+      "unite": "%",
+      "metrique_zest": "conv_nouveau_client_payant_7j_pct",
+      "source": {
+        "editeur": "Adapty",
+        "titre": "What does a high-performing paywall look like in 2026?",
+        "annee": 2026,
+        "url": "https://adapty.io/blog/high-performing-paywall-2026/"
+      },
+      "citation": "With trial, onboarding converts at 1.35% vs 0.89% in-app.",
+      "action_si_bas": "Mettre l'effort d'optimisation sur le paywall de fin d'onboarding avant les paywalls in-app."
+    },
+    {
+      "id": "install_payant_onboarding_178",
+      "domaine": "onboarding",
+      "titre": "Install → payant via paywall d'onboarding : 1,78 %",
+      "regle": "Toutes catégories, les paywalls d'onboarding avec essai donnent la meilleure conversion installation → payant : 1,78 % en moyenne.",
+      "benchmark": 1.78,
+      "unite": "%",
+      "metrique_zest": "conv_nouveau_client_payant_7j_pct",
+      "source": {
+        "editeur": "Adapty",
+        "titre": "In-app subscription benchmarks for Health & Fitness apps",
+        "annee": 2026,
+        "url": "https://adapty.io/blog/health-fitness-app-subscription-benchmarks/"
+      },
+      "citation": "onboarding paywalls with trials produce the highest install-to-paid conversion at 1.78%",
+      "action_si_bas": "Si Zest est sous 1 % : travailler l'offre d'essai du paywall d'onboarding (durée, plan par défaut, rappel de fin d'essai)."
+    },
+    {
+      "id": "install_essai_median_112",
+      "domaine": "onboarding",
+      "titre": "Installation → essai : médiane 11,2 %",
+      "regle": "La médiane mondiale d'installation → essai, toutes catégories, est de 11,2 % (14,5 % en Amérique du Nord).",
+      "benchmark": 11.2,
+      "unite": "%",
+      "metrique_zest": "taux_install_essai_pct",
+      "source": {
+        "editeur": "Adapty",
+        "titre": "In-app subscription benchmarks for Health & Fitness apps",
+        "annee": 2026,
+        "url": "https://adapty.io/blog/health-fitness-app-subscription-benchmarks/"
+      },
+      "citation": "The global median install-to-trial rate across all categories is 11.2%.",
+      "action_si_bas": "Comparer essais (RevenueCat) / nouveaux appareils ; si très en dessous, tester un essai plus visible (bouton principal = essai)."
+    },
+    {
+      "id": "telechargement_payant_30j",
+      "domaine": "paywall",
+      "titre": "Téléchargement → payant à 30 jours : 1,7 %",
+      "regle": "Sur l'ensemble des apps suivies par RevenueCat, 1,7 % des téléchargements deviennent abonnés payants dans les 30 premiers jours.",
+      "benchmark": 1.7,
+      "unite": "%",
+      "metrique_zest": "conv_nouveau_client_payant_7j_pct",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2024",
+        "annee": 2024,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2024"
+      },
+      "citation": "1.7% of downloads turned into paying subscribers in their first 30 days",
+      "action_si_bas": "Si Zest est en dessous : prioriser paywall d'onboarding et offre d'abandon avant d'acheter plus de trafic.",
+      "note": "Zest mesure à 7 jours (RevenueCat conversion_to_paying) : comparaison prudente, le chiffre à 30 jours est plus haut."
+    },
+    {
+      "id": "top_quartile_1_sur_20",
+      "domaine": "paywall",
+      "titre": "Le top quartile convertit 1 installation sur 20",
+      "regle": "Même les meilleures apps à abonnement (top quartile) ne convertissent qu'environ 1 installation sur 20 en abonné payant.",
+      "benchmark": 5,
+      "unite": "%",
+      "metrique_zest": "conv_nouveau_client_payant_7j_pct",
+      "source": {
+        "editeur": "Lenny's Newsletter (Phil Carter)",
+        "titre": "The Subscription Value Loop: A framework for growing consumer subscription businesses",
+        "annee": 2024,
+        "url": "https://www.lennysnewsletter.com/p/the-subscription-value-loop-a-framework"
+      },
+      "citation": "top-quartile consumer subscription apps only convert roughly 1 in 20 installs",
+      "action_si_bas": "Viser d'abord la médiane (1,7 %) ; 5 % est le plafond réaliste, pas l'objectif du mois."
+    },
+    {
+      "id": "hard_vs_freemium_conversion",
+      "domaine": "paywall",
+      "titre": "Paywall dur : 12,11 % contre 2,18 % en freemium",
+      "regle": "Médiane téléchargement → payant : 12,11 % pour les apps à paywall dur contre 2,18 % pour le freemium.",
+      "benchmark": 12.11,
+      "unite": "%",
+      "metrique_zest": "ab_hard_vs_freemium",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2025",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2025"
+      },
+      "citation": "we see 12.11% median conversion versus just 2.18% for freemium",
+      "action_si_bas": "Laisser tourner le test hard / freemium jusqu'à 7 jours de recul par cohorte, puis trancher sur le revenu net de remboursements.",
+      "note": "Commentaire d'Hannah Parvaz dans le rapport."
+    },
+    {
+      "id": "hard_paywall_ltv",
+      "domaine": "paywall",
+      "titre": "Paywall dur : LTV +21 %",
+      "regle": "Les paywalls durs (accès bloqué, pas de gratuit) produisent une LTV 21 % plus haute que les paywalls souples.",
+      "benchmark": 21,
+      "unite": "%",
+      "metrique_zest": "ab_hard_vs_freemium",
+      "source": {
+        "editeur": "Adapty",
+        "titre": "What does a high-performing paywall look like in 2026?",
+        "annee": 2026,
+        "url": "https://adapty.io/blog/high-performing-paywall-2026/"
+      },
+      "citation": "Hard paywalls produce 21% higher LTV.",
+      "action_si_bas": "Juger le test A/B sur le revenu par appareil assigné, pas seulement sur le taux d'achat."
+    },
+    {
+      "id": "hard_paywall_remboursements",
+      "domaine": "paywall",
+      "titre": "Paywall dur = plus de remboursements",
+      "regle": "Les apps à paywall dur ont nettement plus de remboursements (5,8 %) que les apps freemium (3,4 %).",
+      "benchmark": 5.8,
+      "unite": "%",
+      "metrique_zest": "taux_remboursement_pct",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2025",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2025"
+      },
+      "citation": "Hard paywall apps see significantly higher refund rates (5.8%)",
+      "action_si_bas": "Suivre les remboursements de la variante hard séparément ; si elle dépasse 6 %, l'avantage de conversion est en partie mangé."
+    },
+    {
+      "id": "multi_page_paywall",
+      "domaine": "paywall",
+      "titre": "Paywall en plusieurs pages : 5,2 % contre 2,7 %",
+      "regle": "App médiane : 5,2 % des vues d'un paywall multi-pages convertissent, contre 2,7 % pour une seule page ; moins de 3 % des apps l'utilisent.",
+      "benchmark": 5.2,
+      "unite": "%",
+      "metrique_zest": "conv_paywall_achat_pct",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "Multi-step paywalls: why they can convert better and how to test your own",
+        "annee": 2026,
+        "url": "https://www.revenuecat.com/blog/growth/multi-step-paywall"
+      },
+      "citation": "5.2% of multi-page paywall views convert, versus 2.7% for single-page",
+      "action_si_bas": "Tester un paywall en 2-3 pages (bénéfice → preuve → prix) contre le paywall actuel."
+    },
+    {
+      "id": "animations_paywall",
+      "domaine": "paywall",
+      "titre": "Éléments animés sur le paywall : +12 à 18 %",
+      "regle": "Bien faits, les éléments animés augmentent la conversion de 12 à 18 % par rapport à un paywall statique.",
+      "benchmark": 15,
+      "unite": "%",
+      "metrique_zest": "conv_paywall_achat_pct",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "5 overlooked paywall improvements that drive more conversions",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/blog/growth/paywall-conversion-boosters"
+      },
+      "citation": "animated elements typically increase conversion rates by 12-18% compared to static alternatives",
+      "action_si_bas": "Test léger : animer le bouton d'essai ou l'aperçu du scan sur le design da1 (le moins bon)."
+    },
+    {
+      "id": "onboarding_vs_post_onboarding",
+      "domaine": "paywall",
+      "titre": "Analyser à part paywall d'onboarding et paywalls suivants",
+      "regle": "En A/B test, séparer l'analyse du paywall d'onboarding de celle des paywalls après l'onboarding : ce ne sont pas les mêmes utilisateurs.",
+      "benchmark": null,
+      "unite": null,
+      "metrique_zest": "conv_paywall_par_source",
+      "source": {
+        "editeur": "Sub Club (RevenueCat), Sylvain Gauchet",
+        "titre": "How to Build More Successful Paywalls",
+        "annee": null,
+        "url": "https://subclub.com/episode/how-to-build-more-successful-paywalls-sylvain-gauchet"
+      },
+      "citation": "separate the analysis between the onboarding paywall and the post-onboarding paywalls",
+      "action_si_bas": "Ajouter au rapport la conversion par props.source de paywall_shown (onboarding contre le reste)."
+    },
+    {
+      "id": "achats_commences_50",
+      "domaine": "paywall",
+      "titre": "Seuls ~50 % des achats commencés aboutissent",
+      "regle": "Environ la moitié des utilisateurs qui lancent un achat in-app le terminent ; l'autre moitié est récupérable.",
+      "benchmark": 50,
+      "unite": "%",
+      "metrique_zest": "abandon_achat_lance_pct",
+      "source": {
+        "editeur": "Superwall (Jake Mor)",
+        "titre": "17% Revenue Boost with Transaction Abandon Paywalls - A Case Study",
+        "annee": 2024,
+        "url": "https://superwall.com/blog/17-revenue-boost-with-transaction-abandon-paywalls-a-case-study"
+      },
+      "citation": "only around 50% of users complete in-app purchases once they start.",
+      "action_si_bas": "Si plus de 50 % abandonnent : vérifier la feuille de paiement (prix affiché, essai compris), puis brancher une offre d'abandon."
+    },
+    {
+      "id": "offre_abandon_17pct",
+      "domaine": "paywall",
+      "titre": "Offre d'abandon de transaction : 17 % du revenu",
+      "regle": "Montrer une offre à qui ferme la feuille de paiement : 17 % du revenu total sur 18 apps, avec moins de remboursements que le groupe témoin.",
+      "benchmark": 17,
+      "unite": "%",
+      "metrique_zest": "ventes_winback",
+      "source": {
+        "editeur": "Superwall (Jake Mor)",
+        "titre": "17% Revenue Boost with Transaction Abandon Paywalls - A Case Study",
+        "annee": 2024,
+        "url": "https://superwall.com/blog/17-revenue-boost-with-transaction-abandon-paywalls-a-case-study"
+      },
+      "citation": "Transaction abandon paywalls account for 17% of total revenue.",
+      "action_si_bas": "Brancher premium_exit_offer sur l'annulation de la feuille de paiement (purchase_cancelled) et mesurer les ventes dans store_events."
+    },
+    {
+      "id": "offre_abandon_5_22",
+      "domaine": "in_app",
+      "titre": "Une offre d'abandon convertit 5 à 22 % de ceux qui la voient",
+      "regle": "Au premier lancement, une campagne d'abandon convertit en général 5 à 22 % des utilisateurs qui y entrent.",
+      "benchmark": 5,
+      "unite": "%",
+      "metrique_zest": "conv_winback_pct",
+      "source": {
+        "editeur": "Superwall",
+        "titre": "Growth Sessions: Transaction Abandon Recap",
+        "annee": 2025,
+        "url": "https://superwall.com/blog/growth-sessions-transaction-abandon-recap"
+      },
+      "citation": "It typically ranges from 5–22% of users who enter that campaign.",
+      "action_si_bas": "Si la conversion winback est sous 5 % : changer l'offre (essai plus long plutôt que prix) ou le moment."
+    },
+    {
+      "id": "essai_vers_payant_sante",
+      "domaine": "in_app",
+      "titre": "Essai → payant en Santé & Forme : médiane 39,9 %",
+      "regle": "Santé & Forme : médiane essai → payant de 39,9 %, top 10 % à 68,3 %.",
+      "benchmark": 39.9,
+      "unite": "%",
+      "metrique_zest": "essai_vers_payant_pct",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2025",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2025"
+      },
+      "citation": "Health & Fitness apps have a median of 39.9%, the top 10% convert",
+      "action_si_bas": "Rappel avant fin d'essai (J-1), montrer la valeur déjà obtenue (scans, alertes), plan annuel par défaut."
+    },
+    {
+      "id": "duree_essai",
+      "domaine": "in_app",
+      "titre": "Les essais longs convertissent mieux",
+      "regle": "Les essais de 17 à 32 jours ont la meilleure conversion médiane : 45,7 %, contre 26,8 % pour les essais courts.",
+      "benchmark": 45.7,
+      "unite": "%",
+      "metrique_zest": "essai_vers_payant_pct",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2025",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2025"
+      },
+      "citation": "Trials lasting 17–32 days have the highest median conversion at 45.7%",
+      "action_si_bas": "Tester un essai plus long (ex. 14 jours) contre l'essai court actuel, sur le revenu net à 30 jours."
+    },
+    {
+      "id": "retirer_essai_ltv",
+      "domaine": "in_app",
+      "titre": "Retirer l'essai peut presque doubler la LTV",
+      "regle": "Cas réel : sans essai gratuit, la LTV par client payant est passée de 35-40 $ à plus de 60 $ en un mois.",
+      "benchmark": 60,
+      "unite": "$",
+      "metrique_zest": "ab_hard_vs_freemium",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "Is it time to stop offering free trials? Here's why you should A/B test it",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/blog/growth/should-your-app-stop-offering-free-trials"
+      },
+      "citation": "We almost doubled LTV per paying customer from $35–40 to over $60",
+      "action_si_bas": "Garder en réserve : un bras « sans essai » dans un prochain test, seulement après la fin du test hard / freemium."
+    },
+    {
+      "id": "natal_sans_essai",
+      "domaine": "in_app",
+      "titre": "Natal (santé) : sans essai, abonnements mensuels ×20",
+      "regle": "Opératrice Santé : download → essai à 17 % contre 6 % de moyenne santé ; en retirant l'essai, les abonnements mensuels ont fait +2 000 %.",
+      "benchmark": 6,
+      "unite": "%",
+      "metrique_zest": "taux_install_essai_pct",
+      "source": {
+        "editeur": "Sub Club (RevenueCat), Nancy Anderson (Natal)",
+        "titre": "How Removing the Free Trial Grew Monthly Subs 2000%",
+        "annee": null,
+        "url": "https://subclub.com/episode/how-removing-the-free-trial-grew-monthly-subs-2000-nancy-anderson-natal"
+      },
+      "citation": "download to trial I think is 17% against a 6% health and fitness average",
+      "action_si_bas": "Si l'installation → essai de Zest est sous 6 % : la confiance avant le paywall manque (preuves, démonstration du scan)."
+    },
+    {
+      "id": "churn_annuel_1er_mois",
+      "domaine": "retention",
+      "titre": "30 % des annuels annulent le premier mois",
+      "regle": "Près de 30 % des abonnements annuels sont annulés dans le premier mois : c'est là que se joue la rétention payante.",
+      "benchmark": 30,
+      "unite": "%",
+      "metrique_zest": "churn_pct_periode",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2025",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2025"
+      },
+      "citation": "Nearly 30% of annual subscriptions are canceled in the first month.",
+      "action_si_bas": "Parcours de bienvenue des nouveaux payants (J1, J3, J7) : montrer la valeur obtenue avant que la décision d'annuler se prenne."
+    },
+    {
+      "id": "annuel_vs_mensuel",
+      "domaine": "retention",
+      "titre": "Annuel : 44,1 % encore là à un an, mensuel : 17,0 %",
+      "regle": "Rétention à 1 an : 44,1 % pour les plans annuels contre 17,0 % pour les mensuels.",
+      "benchmark": 44.1,
+      "unite": "%",
+      "metrique_zest": "part_annuel",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2025",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2025"
+      },
+      "citation": "retention has slightly declined from 47.1% in the previous period to 44.1%",
+      "action_si_bas": "Mettre l'annuel par défaut sur le paywall ; suivre la part d'annuel dans les nouveaux payants (donnée à ajouter)."
+    },
+    {
+      "id": "remboursements_sante",
+      "domaine": "retention",
+      "titre": "Santé & Forme : 4,71 % de remboursements",
+      "regle": "Éducation et Santé & Forme ont les taux de remboursement les plus hauts : 4,86 % et 4,71 %.",
+      "benchmark": 4.71,
+      "unite": "%",
+      "metrique_zest": "taux_remboursement_pct",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2025",
+        "annee": 2025,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2025"
+      },
+      "citation": "highest refund rates, at 4.86% and 4.71% respectively",
+      "action_si_bas": "Au-dessus de 5 % : lire les motifs (cancel_reason), vérifier que le prix et l'essai sont clairs sur la feuille de paiement."
+    },
+    {
+      "id": "churn_involontaire",
+      "domaine": "retention",
+      "titre": "Les échecs de paiement font 20 à 40 % du churn",
+      "regle": "Le churn involontaire (paiements échoués) représente 20 à 40 % du problème de churn : il se récupère sans toucher au produit.",
+      "benchmark": 30,
+      "unite": "%",
+      "metrique_zest": "problemes_paiement",
+      "source": {
+        "editeur": "Lenny's Newsletter (Phil Carter)",
+        "titre": "The Subscription Value Loop: A framework for growing consumer subscription businesses",
+        "annee": 2024,
+        "url": "https://www.lennysnewsletter.com/p/the-subscription-value-loop-a-framework"
+      },
+      "citation": "estimate that 20% to 40% (or more) of the churn problem",
+      "action_si_bas": "Activer la période de grâce des stores et un message in-app « mets à jour ton moyen de paiement » sur BILLING_ISSUE."
+    },
+    {
+      "id": "retention_d1_reference",
+      "domaine": "retention",
+      "titre": "Rétention J1 de référence : 21 à 24 %",
+      "regle": "Rétention moyenne au jour 1 : 21,1 % sur Android, 23,9 % sur iOS ; elle tombe à 2,1 % et 3,7 % à J30.",
+      "benchmark": 22.5,
+      "unite": "%",
+      "metrique_zest": "retention_d1_pct",
+      "source": {
+        "editeur": "Phiture (Mobile Growth Stack)",
+        "titre": "App user retention strategies",
+        "annee": null,
+        "url": "https://phiture.com/mobilegrowthstack/app-user-retention-strategies/"
+      },
+      "citation": "The average Day 1 retention rate is 21.1% on Android and 23.9% on iOS",
+      "action_si_bas": "Si J1 est loin dessous : le premier scan réussi (activation) doit arriver dans la 1re session ; relance push le lendemain.",
+      "note": "Chiffres de Business of Apps repris par Phiture ; année non indiquée sur la page."
+    },
+    {
+      "id": "courbe_retention_andrew_chen",
+      "domaine": "retention",
+      "titre": "Une app moyenne perd 77 % de ses actifs en 3 jours",
+      "regle": "L'app moyenne perd 77 % de ses utilisateurs actifs dans les 3 jours après l'installation ; les meilleures gardent des J1/J7/J30 bien plus hauts.",
+      "benchmark": null,
+      "unite": null,
+      "metrique_zest": "retention_d7_pct",
+      "source": {
+        "editeur": "Andrew Chen",
+        "titre": "New data shows losing 80% of mobile users is normal, and why the best apps do better",
+        "annee": 2015,
+        "url": "https://andrewchen.com/new-data-shows-why-losing-80-of-your-mobile-users-is-normal-and-that-the-best-apps-do-much-better/"
+      },
+      "citation": "the average app loses 77% of its DAUs within the first 3 days",
+      "action_si_bas": "Mesurer J1, J7 et l'activation chaque semaine ; c'est la pente des 3 premiers jours qu'il faut casser.",
+      "note": "Données de 2015 : ordre de grandeur, pas une cible."
+    },
+    {
+      "id": "crm_onboarding_headspace",
+      "domaine": "retention",
+      "titre": "Messages d'onboarding : +109 % de rétention semaine 1 (Headspace)",
+      "regle": "Phiture avec Headspace : une séquence de messages d'onboarding a plus que doublé la rétention de la première semaine.",
+      "benchmark": 109,
+      "unite": "%",
+      "metrique_zest": "retention_d7_pct",
+      "source": {
+        "editeur": "Phiture (Mobile Growth Stack)",
+        "titre": "App user retention strategies",
+        "annee": null,
+        "url": "https://phiture.com/mobilegrowthstack/app-user-retention-strategies/"
+      },
+      "citation": "they saw a 109% uplift in Week 1 retention",
+      "action_si_bas": "Séquence J0-J7 : J0 premier scan, J1 rappel liste de courses, J3 recette compatible, J6 rappel fin d'essai."
+    },
+    {
+      "id": "retenir_coute_moins",
+      "domaine": "acquisition",
+      "titre": "Retenir coûte 5 à 25 fois moins qu'acquérir",
+      "regle": "Acquérir un nouveau client coûte 5 à 25 fois plus cher que garder un client existant.",
+      "benchmark": null,
+      "unite": null,
+      "metrique_zest": "retention_d1_pct",
+      "source": {
+        "editeur": "Phiture (Mobile Growth Stack)",
+        "titre": "App user retention strategies",
+        "annee": null,
+        "url": "https://phiture.com/mobilegrowthstack/app-user-retention-strategies/"
+      },
+      "citation": "acquiring a new customer can cost 5 to 25 times more than retaining",
+      "action_si_bas": "Tant que J1 est très bas, chaque euro de liens ou de créateurs rapporte peu : réparer l'activation avant d'augmenter l'acquisition."
+    },
+    {
+      "id": "push_proteger_canal",
+      "domaine": "in_app",
+      "titre": "Push : protéger le canal",
+      "regle": "Duolingo : une règle de base pour les notifications, protéger le canal (peu de messages, très pertinents) pour ne pas perdre l'autorisation.",
+      "benchmark": null,
+      "unite": null,
+      "metrique_zest": "taux_notif_ok_pct",
+      "source": {
+        "editeur": "Lenny's Newsletter (Jorge Mazal, ex-Duolingo)",
+        "titre": "How Duolingo reignited user growth",
+        "annee": 2023,
+        "url": "https://www.lennysnewsletter.com/p/how-duolingo-reignited-user-growth"
+      },
+      "citation": "For our push notifications, we established one foundational rule: protect the channel.",
+      "action_si_bas": "Demander la permission après un premier scan réussi plutôt qu'à froid ; limiter à 1 push par jour."
+    },
+    {
+      "id": "curr_duolingo",
+      "domaine": "retention",
+      "titre": "Duolingo : la rétention des actifs courants (CURR) d'abord",
+      "regle": "Chez Duolingo, la rétention des actifs courants avait 5 fois plus d'effet sur les actifs quotidiens que la métrique suivante ; elle a été montée de 21 % en 4 ans.",
+      "benchmark": 21,
+      "unite": "%",
+      "metrique_zest": "retention_d7_pct",
+      "source": {
+        "editeur": "Lenny's Newsletter (Jorge Mazal, ex-Duolingo)",
+        "titre": "How Duolingo reignited user growth",
+        "annee": 2023,
+        "url": "https://www.lennysnewsletter.com/p/how-duolingo-reignited-user-growth"
+      },
+      "citation": "we were able to increase CURR by 21%",
+      "action_si_bas": "Suivre chaque semaine la part des actifs de la semaine passée qui reviennent (donnée à ajouter)."
+    },
+    {
+      "id": "ligues_duolingo",
+      "domaine": "in_app",
+      "titre": "Classements : +17 % de temps d'apprentissage",
+      "regle": "Duolingo : les ligues ont augmenté le temps d'apprentissage de 17 % et triplé le nombre d'utilisateurs très engagés.",
+      "benchmark": 17,
+      "unite": "%",
+      "metrique_zest": "engagement_joined",
+      "source": {
+        "editeur": "Lenny's Newsletter (Jorge Mazal, ex-Duolingo)",
+        "titre": "How Duolingo reignited user growth",
+        "annee": 2023,
+        "url": "https://www.lennysnewsletter.com/p/how-duolingo-reignited-user-growth"
+      },
+      "citation": "Overall learning time increased by 17%",
+      "action_si_bas": "Mesurer l'effet du classement Zest (engagement_joined) sur les scans par actif avant de l'étendre."
+    },
+    {
+      "id": "tests_en_continu",
+      "domaine": "paywall",
+      "titre": "Les meilleures apps font 14,7 tests",
+      "regle": "Les apps les plus performantes font en moyenne 14,7 expériences ; celles qui testent en continu gagnent jusqu'à 40 fois plus.",
+      "benchmark": 14.7,
+      "unite": "x",
+      "metrique_zest": "nb_tests_ab",
+      "source": {
+        "editeur": "Adapty",
+        "titre": "What does a high-performing paywall look like in 2026?",
+        "annee": 2026,
+        "url": "https://adapty.io/blog/high-performing-paywall-2026/"
+      },
+      "citation": "The average number of experiments among top performers is 14.7.",
+      "action_si_bas": "Tenir un calendrier : un test paywall à la fois, 7 jours de recul, décision écrite, test suivant."
+    },
+    {
+      "id": "tests_localisation_prix",
+      "domaine": "acquisition",
+      "titre": "Les tests de prix par pays gagnent le plus souvent",
+      "regle": "Les tests de localisation (prix par pays) gagnent sur la LTV dans 62,3 % des cas, la meilleure catégorie de test.",
+      "benchmark": 62.3,
+      "unite": "%",
+      "metrique_zest": "nb_tests_ab",
+      "source": {
+        "editeur": "Adapty",
+        "titre": "What does a high-performing paywall look like in 2026?",
+        "annee": 2026,
+        "url": "https://adapty.io/blog/high-performing-paywall-2026/"
+      },
+      "citation": "Localization tests: 62.3% win rate on LTV — the highest of any category",
+      "action_si_bas": "Avec FR, US et Allemagne : tester un prix propre aux États-Unis et à l'Allemagne avant de toucher aux couleurs."
+    },
+    {
+      "id": "taux_essai_par_store",
+      "domaine": "acquisition",
+      "titre": "App Store et Play ne convertissent pas pareil",
+      "regle": "Essai → payant : 39,0 % en moyenne sur l'App Store contre 28,5 % sur le Play Store.",
+      "benchmark": 28.5,
+      "unite": "%",
+      "metrique_zest": "essai_vers_payant_par_store",
+      "source": {
+        "editeur": "RevenueCat",
+        "titre": "State of Subscription Apps 2024",
+        "annee": 2024,
+        "url": "https://www.revenuecat.com/state-of-subscription-apps-2024"
+      },
+      "citation": "App Store trials surpass Play Store trials, averaging 39.0% compared to 28.5%",
+      "action_si_bas": "Suivre essai → payant par store ; un Android très en dessous de 28,5 % pointe un problème de feuille de paiement Play."
+    },
+    {
+      "id": "sean_ellis_40",
+      "domaine": "retention",
+      "titre": "Test « très déçu » : au-dessus de 40 %",
+      "regle": "Si plus de 40 % des utilisateurs répondent qu'ils seraient « très déçus » sans le produit, c'est un signal d'adéquation produit-marché.",
+      "benchmark": 40,
+      "unite": "%",
+      "metrique_zest": "sondage_tres_decu",
+      "source": {
+        "editeur": "Lenny's Newsletter (Phil Carter)",
+        "titre": "The Subscription Value Loop: A framework for growing consumer subscription businesses",
+        "annee": 2024,
+        "url": "https://www.lennysnewsletter.com/p/the-subscription-value-loop-a-framework"
+      },
+      "citation": "If over 40% of respondents say they'd be \"very disappointed,\"",
+      "action_si_bas": "Poser la question aux abonnés via le sondage existant (general_survey) et suivre le score chaque mois."
+    }
+  ]
+}

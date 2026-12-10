@@ -1,6 +1,6 @@
 // Vision : le rapport quotidien écrit par un agent dans la table Supabase `cockpit_vision` (docs/VISION_FORMAT.md),
 // lu par la commande `vision_rapport`. En haut les chiffres clés et leur évolution, la synthèse, puis Onboarding,
-// Paywall, In-app, Acquisition, Rétention (ce qui marche en vert, ce qui marche moins en rouge, les actions),
+// la santé du tracking (contrôle de 00h00), Paywall, In-app, Acquisition, Rétention (ce qui marche en vert, ce qui marche moins en rouge, les actions),
 // les actions classées impact × effort, les données à ajouter ou à jeter ; dessous les jours d'avant, repliés.
 // Un point est une chaîne (ancien format) ou un objet {texte, chiffre, tendance, source_nom, source_url}.
 // Rien n'est dessiné pour une section vide. La table est relue au plus toutes les 5 minutes.
@@ -117,6 +117,15 @@ function listeSimple(titre, points, classe) {
   return l && h("div", { class: "vision-bloc" }, h("h3", { class: "vision-titre" }, titre), l);
 }
 
+/** « Santé du tracking » (contrôle de 00h00) : le verdict, et ce qui cloche ; une ligne si tout va bien. */
+function santeTracking(t) {
+  if (!t || !plein(t.verdict)) return null;
+  const ton = { "OK": "bon", "à surveiller": "neutre", "cassé": "mauvais" }[t.verdict] ?? "neutre";
+  const titre = h("h3", { class: "vision-titre" }, "Santé du tracking ", h("span", { class: `vision-tendance ${ton}` }, t.verdict));
+  const points = liste(t.points, "vision-point v-doute");
+  return h("div", { class: "vision-bloc" }, titre, plein(t.resume) ? h("p", { class: "vision-texte" }, t.resume) : null, points);
+}
+
 function rapport(c) {
   const blocs = DOMAINES.map(([cle, titre]) => blocVision(titre, c[cle])).filter(Boolean);
   const donnees = [
@@ -126,6 +135,7 @@ function rapport(c) {
   ].filter(Boolean);
   return [
     plein(c.synopsis) ? h("p", { class: "vision-texte" }, c.synopsis) : null,
+    santeTracking(c.sante_tracking),
     blocs.length ? h("div", { class: "vision-blocs" }, blocs) : null,
     actionsClassees(c.actions_classées),
     donnees.length ? h("div", { class: "vision-blocs" }, donnees) : null,

@@ -36,6 +36,17 @@ input, textarea, [contenteditable] { user-select: text; }
   flex: none;
 }
 .mac .barre-haut { padding-left: var(--t-feux); }
+/* Mac (Adam, accès complet : 8 onglets + Équipe) : la barre est resserrée dès la pleine largeur pour que les boutons de droite
+   restent visibles. Les PC ne sont pas concernés ; sous 1300 px, les règles « fenêtre étroite » plus bas prennent le relais. */
+@media (min-width: 1301px) {
+  .mac .barre-haut { gap: var(--e-l); padding-right: var(--e-l); }
+  .mac .barre-haut .tiers { gap: var(--e-s); }
+  .mac .navigation { gap: var(--e-m); }
+  .mac .navigation .marque { font-size: 0; letter-spacing: 0; gap: 0; }
+  .mac .item-nav { padding: 0 var(--e-m); }
+  .mac .bande-sources .tag { display: none; }
+  .mac .barre-haut .bouton-capsule:not(.rond) { padding: 0 var(--e-m); }
+}
 .barre-haut .tiers { display: flex; align-items: center; gap: var(--e-m); min-width: 0; }
 .barre-haut .tiers.droite { justify-content: flex-end; }
 

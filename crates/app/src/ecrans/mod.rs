@@ -10,6 +10,7 @@ pub mod equipe;
 pub mod outils;
 pub mod palette;
 pub mod reglages;
+pub mod retention;
 pub mod sante;
 pub mod sav;
 pub mod veille;
@@ -127,6 +128,7 @@ pub fn commandes() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stati
         sav::sav,
         outils::outils,
         outils::signalements,
+        retention::retention,
         sav::sav_cocher,
         sav::sav_ajouter,
         sav::sav_supprimer,

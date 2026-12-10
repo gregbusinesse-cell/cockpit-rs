@@ -4,13 +4,12 @@
 const n = (v) => (Array.isArray(v) ? v.length : 0);
 const nb = (v) => Math.round(Number(v) || 0).toLocaleString("fr-FR");
 
-export function brefSav(d) {
-  const retours = (d?.retours ?? []).filter((r) => !r.traite).length;
+export function brefSav(d, s) {
   const taches = (d?.groupes ?? []).reduce((t, g) => t + (g.taches ?? []).filter((x) => !x.faite).length, 0);
   return [
-    ["Conversations", nb(n(d?.fils)), "les fils d'aide à lire"],
-    ["Retours à lire", nb(retours), "avis et messages pas encore traités"],
-    ["Tâches à faire", nb(taches), "hors messages"],
+    ["Signalements", nb(s?.attente ?? 0), "produits signalés dans l'app, en attente"],
+    ["Scans pas utiles", nb(s?.avis_scan7 ?? 0), "7 derniers jours"],
+    ["Tâches à faire", nb(taches), "avis, verdicts, à la main"],
   ];
 }
 

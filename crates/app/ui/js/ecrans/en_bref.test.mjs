@@ -13,9 +13,9 @@ test("sans données : trois chiffres à zéro partout, jamais de bloc vide", () 
   }
 });
 
-test("SAV : conversations, retours non traités, tâches non faites", () => {
-  const d = { fils: [{}, {}], retours: [{ traite: false }, { traite: true }], groupes: [{ taches: [{ faite: false }, { faite: true }] }, { taches: [{ faite: false }] }] };
-  assert.deepEqual(valeurs(brefSav(d)), ["2", "1", "2"]);
+test("À traiter : signalements en attente, scans pas utiles, tâches non faites", () => {
+  const d = { groupes: [{ taches: [{ faite: false }, { faite: true }] }, { taches: [{ faite: false }] }] };
+  assert.deepEqual(valeurs(brefSav(d, { attente: 6, avis_scan7: 3 })), ["6", "3", "2"]);
 });
 
 test("Vidéos et Apps", () => {

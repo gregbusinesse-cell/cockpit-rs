@@ -1,7 +1,7 @@
-// Santé : les sources répondent-elles, l'IA tient-elle (reprises, 429, latence), combien coûte la journée.
+// Santé : les sources répondent-elles, les alertes, le journal. L'IA (fournisseurs et coûts) est dans l'onglet Outils.
 // Tout arrive formaté de la commande `sante` ; les couleurs y sont des noms de variables de theme.css.
 
-import { h, panneau, rangee, segmente, grilleKpi, kpi, pastille, point, vide, legende, boutonRelancer } from "../composants.js";
+import { h, panneau, segmente, grilleKpi, kpi, pastille, point, vide, legende, boutonRelancer } from "../composants.js";
 import * as F from "../format.js";
 import { enBref, categories } from "../composants.js";
 import { avecGraphes } from "./data/tableau.js";
@@ -13,7 +13,7 @@ const FORMATS = { entier: F.entier, euros: F.euros, dollars: F.dollars };
 // l'état local, gardé d'un rendu à l'autre : le jour du panneau IA, la source du journal
 const local = { hier: false, source: null };
 
-function charger(ctx) {
+export function charger(ctx) {
   return ctx.appeler("sante", { business: ctx.business, hier: local.hier, source: local.source });
 }
 
@@ -158,7 +158,7 @@ function contenuIA(ia) {
   ];
 }
 
-function panneauIA(d, ctx) {
+export function panneauIA(d, ctx) {
   const corps = h("div", { class: "corps-panneau" }, contenuIA(d.ia));
   const choisir = async (hier) => {
     local.hier = hier;
@@ -172,7 +172,7 @@ function panneauIA(d, ctx) {
 
 // coût
 
-function panneauCout(cout) {
+export function panneauCout(cout) {
   const jours = cout.jours;
   if (!jours.some((j) => j.valeur != null)) {
     return panneau({ titre: "Coût IA, 14 jours" }, vide("Aucun coût relevé : la source Firebase doit tourner."));
@@ -248,12 +248,10 @@ async function dessiner(racine, ctx) {
   const lesAlertes = alertes(d, ctx);
   const passe = historique(d);
   const sources = panneauSources(d, ctx, redessiner);
-  // sans aucun appel IA ni coût relevé, ces deux panneaux ne s'affichent pas
-  // le journal des passages et le détail IA restent chez le propriétaire : jamais un panneau vide chez un invité
-  const ia = !ctx.invite && (d.ia.length || d.cout.jours.some((j) => j.valeur != null)) ? rangee([3, 2], [panneauIA(d, ctx), panneauCout(d.cout)]) : null;
+  // le journal des passages reste chez le propriétaire : jamais un panneau vide chez un invité
   const journal = ctx.invite ? null : panneauJournal(d, ctx);
-  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["IA et coût", [ia]], ["Journal", [journal]], ["Historique", [passe]]], (c) => { passe.open = c === "Historique"; });
-  racine.replaceChildren(...[enBref(brefSante(ctx.invite ? { ...d, cout: null } : d)), choix, chiffres, lesAlertes, sources, ia, journal, passe].filter(Boolean));
+  const choix = categories("sante", [["Alertes", [chiffres, lesAlertes]], ["Sources", [sources]], ["Journal", [journal]], ["Historique", [passe]]], (c) => { passe.open = c === "Historique"; });
+  racine.replaceChildren(...[enBref(brefSante(d)), choix, chiffres, lesAlertes, sources, journal, passe].filter(Boolean));
 }
 
 export default {

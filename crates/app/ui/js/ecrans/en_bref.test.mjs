@@ -28,6 +28,6 @@ test("New data, Suivi et Santé : zéro écrit, jamais inventé", async () => {
   const { brefNouveau, brefSuivi, brefSante } = await import("./en_bref.js");
   assert.deepEqual(brefNouveau().map((x) => x[1]), ["0", "0", "0"]);
   assert.deepEqual(brefSuivi((e) => (e === "trial_started" ? { n: null } : undefined)).map((x) => x[1]), ["0", "0", "moins de 5"]);
-  const s = brefSante({ sources: [{ etat: { couleur: "succes" } }, { etat: { couleur: "danger" } }], alertes: [1], cout: { jours: [] } });
-  assert.deepEqual(s.map((x) => x[1]), ["1 sur 2", "1", "pas relevé"]);
+  const s = brefSante({ sources: [{ etat: { couleur: "succes" } }, { etat: { couleur: "danger" } }], alertes: [{ grave: true }, { grave: false }] });
+  assert.deepEqual(s.map((x) => x[1]), ["1 sur 2", "2", "1"]);
 });

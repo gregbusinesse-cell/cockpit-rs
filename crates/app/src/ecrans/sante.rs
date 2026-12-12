@@ -37,6 +37,8 @@ pub struct Sante {
     seuils: alertes::Seuils,
     /// Les alertes terminées : de quand à quand.
     historique: Vec<LigneHistorique>,
+    /// Le bloc `ia` brut de `cockpit_stats.sante()` (coûts `ai_spend`, recherches) : l'onglet Outils en fait le panneau IA.
+    ia_supabase: serde_json::Value,
 }
 
 #[derive(Serialize)]
@@ -280,8 +282,9 @@ pub async fn sante(etat: State<'_, Etat>, business: Option<String>, hier: bool, 
         alertes_lues: jour::depuis_iso(&vues.lu).map(|d| F::il_ya(&d, &maintenant)),
         seuils,
         sous_titre,
-        kpis: kpis(&l, &jour, &pannes, ok, &etat.store.reglage(supabase::REGLAGE_IA).map_err(texte)?
-            .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())?,
+        kpis: kpis(&l, &jour, &pannes, ok)?,
+        ia_supabase: etat.store.reglage(supabase::REGLAGE_IA).map_err(texte)?
+            .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default(),
         pause,
         sources: lignes,
         ia: ia(&l, if hier { jour::decale(&jour, -1) } else { jour.clone() }, &jour)?,
@@ -311,45 +314,17 @@ fn conseil(id: &str) -> Option<&'static str> {
     })
 }
 
-/// `ia` : le bloc `ia` de `cockpit_stats.sante()` (tables `ai_spend` et `ai_product_lookups`), relu toutes les 15 min.
-fn kpis(l: &Lectures, jour: &str, pannes: &[&str], ok: usize, ia: &serde_json::Value) -> Rep<Vec<Kpi>> {
+/// Les cartes de Santé ; les coûts et recherches IA sont partis dans l'onglet Outils.
+fn kpis(l: &Lectures, jour: &str, pannes: &[&str], ok: usize) -> Rep<Vec<Kpi>> {
     let _ = (l, jour);
-    let n = |v: &serde_json::Value| v.as_f64();
-    let releve = ia["releve"].as_str().and_then(jour::depuis_iso)
-        .map(|d| format!(", relevé {}", F::il_ya(&d, &jour::maintenant()))).unwrap_or_default();
-    let jours: Vec<Option<f64>> = ia["jours"].as_array().map(|a| a.iter().map(|j| n(&j[1])).collect()).unwrap_or_default();
-    let recherches = ia["recherches_7j"].as_object();
-    let total7: f64 = recherches.map(|r| r.values().filter_map(|v| v.as_f64()).sum()).unwrap_or(0.0);
-    let echecs7 = recherches.and_then(|r| r.get("error")).and_then(|v| v.as_f64());
-    let mut kpis = vec![
-        Kpi {
-            titre: "Sources en panne",
-            valeur: Some(pannes.len() as f64),
-            format: "entier",
-            delta: Some(if pannes.is_empty() { format!("{ok} ok") } else { pannes.join(", ") }),
-            ton: if pannes.is_empty() { "positif" } else { "negatif" },
-            serie: None,
-        },
-        Kpi {
-            titre: "Coût IA du mois",
-            valeur: n(&ia["mois_usd"]),
-            format: "dollars",
-            delta: n(&ia["jour_usd"]).map(|j| format!("aujourd'hui {} $ (Supabase ai_spend{releve})", F::decimal(j, 2))),
-            ton: "neutre",
-            serie: (!jours.is_empty()).then_some(jours),
-        },
-        Kpi {
-            titre: "Recherches IA en échec (7 j)",
-            valeur: echecs7,
-            format: "entier",
-            delta: (total7 > 0.0).then(|| format!("sur {} recherches de produit (ai_product_lookups)", F::entier(total7))),
-            ton: if echecs7.unwrap_or(0.0) > 0.0 { "negatif" } else { "neutre" },
-            serie: None,
-        },
-    ];
-    // Messages ouverts retiré : il venait de Firebase, source morte pour Zest
-    kpis.retain(|k| k.valeur.is_some());
-    Ok(kpis)
+    Ok(vec![Kpi {
+        titre: "Sources en panne",
+        valeur: Some(pannes.len() as f64),
+        format: "entier",
+        delta: Some(if pannes.is_empty() { format!("{ok} ok") } else { pannes.join(", ") }),
+        ton: if pannes.is_empty() { "positif" } else { "negatif" },
+        serie: None,
+    }])
 }
 
 /// Les fournisseurs appelés ce jour-là, les plus sollicités d'abord ; la couleur suit l'ordre sur 14 jours.

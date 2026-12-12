@@ -573,6 +573,8 @@ async function demarrer() {
   }
   document.documentElement.classList.add(mac ? "mac" : "pc");
   const r = etat.fenetre.reglages;
+  // l'Accueil s'ouvre toujours sur Total (App Store + Play Store) ; le choix d'un store ne dure que jusqu'à la fermeture
+  if (r.boutique) await appeler("ecrire_reglage", { cle: "boutique", valeur: null });
   etat.business = etat.fenetre.businesses.some((b) => b.id === r.business) ? r.business : null;
   const ecran = rang(r.ecran) >= 0 && rang(r.ecran) < NAVIGATION ? r.ecran : "app";
   document.body.append(h("div", { class: "lueur" }), h("div", { class: "racine" }, construireBarre(), h("main", { class: "zone" })));

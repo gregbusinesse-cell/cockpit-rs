@@ -15,7 +15,7 @@ pub type Rep<T> = Result<T, String>;
 pub fn texte<E: std::fmt::Display>(e: E) -> String { e.to_string() }
 
 /// Les réglages que la fenêtre relit au lancement.
-const REGLAGES: [&str; 6] = ["ecran", "business", "boutique", "accueil.reseau", "accueil.plan", "musique"];
+const REGLAGES: [&str; 7] = ["ecran", "business", "boutique", "accueil.reseau", "accueil.plan", "musique", "ia.soldes"];
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

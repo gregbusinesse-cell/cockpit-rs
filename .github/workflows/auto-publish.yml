@@ -127,4 +127,4 @@ jobs:
           NEW_VERSION: ${{ steps.version.outputs.new }}
         run: |
           set -euo pipefail
-          gh workflow run publier.yml -F tag=v$NEW_VERSION
+          gh workflow run .github/workflows/publier.yml -f tag=v$NEW_VERSION

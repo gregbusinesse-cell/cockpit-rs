@@ -27,6 +27,20 @@ cargo test --workspace      # tests
 cargo run -p cockpit-cli -- etat   # la CLI des agents
 ```
 
+## Publier une nouvelle version
+
+Pour publier une version, tu commites et tu pousses sur la branche `zest`. Le workflow `.github/workflows/auto-publish.yml` fait tout :
+
+- Calcule la version suivante (numéro mineur + 1)
+- Bumpe `crates/app/tauri.conf.json`
+- Crée un commit et un tag `vX.Y.Z`
+- Déclenche le workflow de construction (Windows et Mac, environ 20 min)
+- Crée la release avec `latest.json` pour les mises à jour automatiques
+
+Chaque Cockpit trouve la nouvelle version au bouton « Actualiser », au démarrage et toutes les 30 minutes.
+
+**Manual publish :** Si tu veux publier à la main depuis `publier.ps1` (Windows) ou `publier.sh` (Mac), ils restent disponibles. Le workflow les ignore automatiquement (commits « Cockpit X.Y.Z »).
+
 ## L'installer chez soi
 
 Il faut [Rust](https://rustup.rs) et, pour fabriquer l'installeur, la CLI Tauri (`cargo install tauri-cli --version "^2"`). Sous Windows, les outils de compilation C++ de Visual Studio (« Build Tools », charge « Développement Desktop en C++ ») ; WebView2 est déjà dans Windows 10 et 11. Sur Mac, les Command Line Tools (`xcode-select --install`).

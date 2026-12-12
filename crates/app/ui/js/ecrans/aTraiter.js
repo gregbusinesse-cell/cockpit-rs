@@ -193,7 +193,7 @@ async function rendre(racine, ctx) {
 }
 
 export default {
-  titre: "À traiter",
+  titre: "SAV",
   sousTitre: "Rien à traiter",
   rendre,
 };

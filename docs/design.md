@@ -51,8 +51,10 @@ La barre se déplace par `data-tauri-drag-region`. `app.js` pose la classe `mac`
 Il n'y a pas de barre latérale. Une barre de `--t-barre-haut` (52 px) en trois tiers :
 
 - **gauche** : le business affiché (avatar, nom, chevrons) ; un menu pour passer à Tous ou à un business ;
-- **centre** : deux pilules d'écrans coupées avant SAV (`NAVIGATION` = 7 écrans, `GAUCHE` = 5 : Accueil, Data, Vidéos, Veille, Santé | SAV, Apps de potes), avec entre elles le logo (`marque()`, l'anneau et l'horizon de l'icône en SVG) et « Cockpit » en `--f-marque`. La pilule blanche glisse d'un écran à l'autre (`glisseur`) ; le compteur ambre du SAV suit le mot ;
+- **centre** : deux pilules d'écrans coupées après SAV (`NAVIGATION` = `GAUCHE` = 9 : Accueil, Data, Rétention, Onboarding, Vision, Vidéos, Santé, Outils, SAV ; Ctrl+1 à Ctrl+9), avec entre elles le logo (`marque()`, l'anneau et l'horizon de l'icône en SVG) et « Cockpit » en `--f-marque`. La pilule blanche glisse d'un écran à l'autre (`glisseur`) ; le compteur ambre du SAV suit le mot ;
 - **droite** : la bande des sources (un point par source et l'âge de la collecte, une bulle au survol, un clic ouvre Santé), Rechercher (⌘K ou Ctrl+K), Tout relancer (la flèche tourne pendant la collecte), Réglages, puis les boutons de la fenêtre hors Mac.
+
+Les boutons de la barre font `--t-bouton-barre` (32 px), les onglets `--t-segment-barre` (30 px), en `--f-nav` (13 px), espacés de `--e-item-nav` (10 px) : sur un écran de 1920 à 125 % (1536 points), réduire et fermer restent entiers. Sous 1800 points de large, les tiers se resserrent, la marque ne garde que son logo et la bande des sources cache son étiquette.
 
 ## Composants partagés (`js/composants.js`)
 

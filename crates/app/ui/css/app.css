@@ -30,22 +30,23 @@ input, textarea, [contenteditable] { user-select: text; }
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
-  gap: var(--e-xxl);
+  gap: var(--e-l);
   height: var(--t-barre-haut);
   padding: 0 var(--e-xl);
   flex: none;
 }
 .mac .barre-haut { padding-left: var(--t-feux); }
-/* Mac (Adam, accès complet : 8 onglets + Équipe) : la barre est resserrée dès la pleine largeur pour que les boutons de droite
-   restent visibles. Les PC ne sont pas concernés ; sous 1300 px, les règles « fenêtre étroite » plus bas prennent le relais. */
-@media (min-width: 1301px) {
-  .mac .barre-haut { gap: var(--e-l); padding-right: var(--e-l); }
-  .mac .barre-haut .tiers { gap: var(--e-s); }
-  .mac .navigation { gap: var(--e-m); }
-  .mac .navigation .marque { font-size: 0; letter-spacing: 0; gap: 0; }
-  .mac .item-nav { padding: 0 var(--e-m); }
-  .mac .bande-sources .tag { display: none; }
-  .mac .barre-haut .bouton-capsule:not(.rond) { padding: 0 var(--e-m); }
+/* boutons et onglets de la barre plus petits que ceux des écrans */
+.barre-haut .bouton-capsule { height: var(--t-bouton-barre); font: var(--f-nav); }
+.barre-haut .bouton-capsule.rond { width: var(--t-bouton-barre); }
+.barre-haut .bouton-capsule:not(.rond) { padding: 0 var(--e-m); }
+/* 9 onglets, sur Mac comme sur PC : sous 1 800 px la marque n'est plus que le logo et la collecte n'écrit plus son texte,
+   pour que réduire et fermer restent visibles ; sous 1 300 px, les règles « fenêtre étroite » plus bas prennent le relais */
+@media (max-width: 1800px) {
+  .barre-haut .tiers { gap: var(--e-s); }
+  .navigation { gap: var(--e-m); }
+  .navigation .marque { font-size: 0; letter-spacing: 0; gap: 0; }
+  .bande-sources .tag { display: none; }
 }
 .barre-haut .tiers { display: flex; align-items: center; gap: var(--e-m); min-width: 0; }
 .barre-haut .tiers.droite { justify-content: flex-end; }
@@ -90,10 +91,10 @@ input, textarea, [contenteditable] { user-select: text; }
   display: inline-flex;
   align-items: center;
   gap: var(--e-s);
-  height: var(--t-segment);
+  height: var(--t-segment-barre);
   padding: 0 var(--e-item-nav);
   border-radius: var(--r-capsule);
-  font: var(--f-ligne);
+  font: var(--f-nav);
   color: var(--secondaire);
   white-space: nowrap;
   transition: color var(--duree-survol) var(--ressort-survol), background-color var(--duree-survol) var(--ressort-survol);

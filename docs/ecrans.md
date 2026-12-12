@@ -47,6 +47,15 @@ Au centre :
 - **Rétention** (`retention()`, `retention_build()`) : retours J1, J7, J14 et J30 (un scan fait N jours après l'install), pondérés par les installs sur les dernières cohortes complètes. **Cohortes** (`table_cohortes()`) : une ligne par jour d'install, la plus récente en haut ; l'opacité d'une case (`opacite`, calculée en Rust) suit son taux dans sa colonne ; une cohorte sans J1 est en italique.
 - **Usage et coûts** (`usage()`) : Actifs, Ronds finis, Ronds par actif, Coût IA pour 100 actifs ; sur une période relevée en partie, les ratios ne comptent que les jours relevés des deux séries.
 
+## Rétention
+
+Écran `retention` (`ui/js/ecrans/retention.js`, 10 déc. 2026), entre Data et Onboarding : qui revient dans l'app, combien de temps, pour quoi faire. Commande `retention(business, plateforme, pays, payant, restriction, version, source)` de `src/ecrans/retention.rs`, qui lit `cockpit_stats_retention` (`cockpit_stats_v33_retention.sql`) à chaque filtre, plus le churn de `revenuecat::indicateurs`, et garde le tout cinq minutes par jeu de filtres. Pas pour un invité (la clé Supabase est celle du propriétaire).
+
+- Un appareil est actif un jour (de Paris) où l'app a envoyé `session_started` ; App Store et Play Store seulement, jamais TestFlight, tests ni l'équipe. Les installations et leurs filtres sont ceux de Data (`cockpit_stats.appareil`), depuis le 26 novembre. La rétention de Data, elle, compte un scan, pas une ouverture.
+- Filtres : Global, iOS ou Android ; tous, gratuits ou abonnés (dernier `tier` vu) ; pays du téléphone ; une restriction de l'onboarding ; dernière version vue ; source (réponse à « Comment as-tu connu Zest ? »).
+- Cartes : retour à J1 et J7, actifs d'hier, sur 7 et 30 jours, sessions par actif et par jour, durée d'une session (`session_summary`, 7 derniers jours), churn des abonnés (RevenueCat, dernier mois complet, toujours sur tous les abonnés).
+- Blocs : retour J1, J3, J7, J14, J30 (« pas encore » sans recul) ; cohortes par semaine d'installation, actives au moins un jour des semaines 1 à 4 ; actifs et sessions par jour (30 jours) ; fonctions sur 7 jours en % des actifs de la semaine (scans, recherches, listes de courses, recettes, notifications ouvertes) ; onglets ouverts (`screen_view`, `section`) ; « Ce qui manque côté app » nomme les événements à ajouter (`ctx_acq_source`, `notification_opened`, résiliations reliées à l'appareil).
+
 ## Onboarding
 
 L'espace d'Adam pour suivre l'onboarding de Zest (`ui/js/ecrans/onboarding.js`, 10 déc. 2026), entre Data et Vision. Visible par le propriétaire et par un membre `complet` ; pas par un invité `lecture`.
@@ -101,9 +110,9 @@ Lit `collecte` (`l.derniers_passages`, `l.derniers_succes`, `l.journal`), `l.fou
 
 Tout ce qui fait tourner l'app sans être une source du cockpit, une ligne par outil : point vert, orange ou rouge, dernière exécution, chiffre clé, ce qui cloche, bouton « Ouvrir ». Commande `outils(business)` (`ecrans/outils.rs`, gardée une minute), écran `outils.js`, lectures dans `noyau::sources::outils` ([`sources/outils.md`](sources/outils.md)). En tête, « En bref » : en panne, à surveiller, tournent bien. Groupes : Données de l'app (relais PostHog, crowdsourcing, recherche IA avec ses causes, push FCM et APNs, liens courts, traductions, appels pg_net, rapport Vision), Tâches Supabase (chaque `cron.job`), Sur ce PC (catalogue R2 en ligne, tâches du Planificateur Windows qui lancent un script du dossier personnel, avec la dernière ligne de leur journal), Tâches planifiées Claude, PostHog, tunnel d'hier (fraîcheur des événements reçus, puis onboarding vu, paywall vu, achat lancé, achat réussi, PostHog face à Supabase, et le tunnel en personnes : onboarding, paywall, achat), Google Play (avis 7 jours, versions par piste). Un groupe sans ligne n'est pas montré. Chaque groupe dit sa source et l'heure de lecture.
 
-## À traiter (ex-SAV)
+## SAV
 
-Firebase n'étant plus une source (Zest ne s'en sert que pour FCM), l'écran SAV est devenu À traiter. En haut, les signalements de l'app lus dans Supabase (commande `signalements`, `ecrans/outils.rs`) : produits signalés en attente (`reports`) et scans jugés « pas utile » commentés sur 7 jours (`scan_feedback`), en lecture seule ; un panneau sans ligne n'est pas montré. Dessous, les tâches ouvertes par genre (avis App Store, à la main, verdicts de vidéos), l'ajout à la main et les faites (commande `sav(business)`, `ecrans/sav.rs`). Sous-titre : « 3 tâches à traiter » ou « Rien à traiter ». Dans la base seulement : `sav_cocher`, `sav_ajouter`, `sav_supprimer`. Les actions Firestore (`sav_repondre`, `sav_fermer`, `sav_traiter`) sont retirées.
+Firebase n'étant plus une source (Zest ne s'en sert que pour FCM), l'écran SAV ne montre plus les fils Firestore. En haut, les signalements de l'app lus dans Supabase (commande `signalements`, `ecrans/outils.rs`) : produits signalés en attente (`reports`) et scans jugés « pas utile » commentés sur 7 jours (`scan_feedback`), en lecture seule ; un panneau sans ligne n'est pas montré. Dessous, les tâches ouvertes par genre (avis App Store, à la main, verdicts de vidéos), l'ajout à la main et les faites (commande `sav(business)`, `ecrans/sav.rs`). Sous-titre : « 3 tâches à traiter » ou « Rien à traiter ». Dans la base seulement : `sav_cocher`, `sav_ajouter`, `sav_supprimer`. Les actions Firestore (`sav_repondre`, `sav_fermer`, `sav_traiter`) sont retirées.
 
 ## Apps de potes
 
@@ -131,7 +140,7 @@ Sur Mac, la barre des menus de l'app est en français (`menu` dans `src/main.rs`
 
 `ui/barre.html` et `ui/js/barre.js`, commandes dans `src/ecrans/barre.rs`. Le clic gauche sur l'icône (`tray.rs`) ouvre ou referme la fenêtre `barre` (sans bord, toujours devant, hors de la barre des tâches), centrée sur l'icône : dessous si l'icône est en haut de l'écran (barre de menus du Mac), dessus si elle est en bas (barre des tâches de Windows), sans déborder de la zone utile. Elle se cache dès qu'elle perd le focus ; un clic sur l'icône dans les 300 ms qui suivent ne la rouvre pas. Le clic droit garde le menu de l'icône.
 
-Le contenu suit `BarreMenus.swift` : l'heure du dernier passage, 4 chiffres du jour (MRR brut en euros, Actifs, Installs, Essais), « À traiter » avec le nombre de tâches ouvertes (ambre s'il y en a) qui ouvre l'écran À traiter, les 5 derniers événements du fil, puis Ouvrir, Actualiser et Quitter. La lecture (`barre`) suit le business choisi dans la fenêtre principale (réglage `business`, Tous s'il est vide). La page se relit au focus, à chaque événement `cockpit` et toutes les 30 s, se mesure et donne sa hauteur (`barre_taille`). Entrée ouvre le cockpit, Échap cache la fenêtre (`barre_ouvrir`, `barre_cacher`, `quitter`).
+Le contenu suit `BarreMenus.swift` : l'heure du dernier passage, 4 chiffres du jour (MRR brut en euros, Actifs, Installs, Essais), « SAV » avec le nombre de tâches ouvertes (ambre s'il y en a) qui ouvre l'écran SAV, les 5 derniers événements du fil, puis Ouvrir, Actualiser et Quitter. La lecture (`barre`) suit le business choisi dans la fenêtre principale (réglage `business`, Tous s'il est vide). La page se relit au focus, à chaque événement `cockpit` et toutes les 30 s, se mesure et donne sa hauteur (`barre_taille`). Entrée ouvre le cockpit, Échap cache la fenêtre (`barre_ouvrir`, `barre_cacher`, `quitter`).
 
 ## Palette
 

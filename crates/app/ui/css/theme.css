@@ -98,6 +98,9 @@
   --t-logo: 16px;
   --t-logo-grand: 20px;
   --t-bouton: 38px;
+  /* barre du haut, resserrée pour que réduire et fermer restent visibles à 1 536 px (un écran de 1 920 px à 125 %) */
+  --t-bouton-barre: 32px;
+  --t-segment-barre: 30px;
   --t-segment: 34px;
   --t-ligne-fil: 34px;
   --t-ligne-video: 38px;
@@ -143,7 +146,7 @@
   --colonnes-videos: 26px minmax(0, 1fr) 44px 80px 70px 62px 62px 52px;
   --e-compteur: 1px 7px;
   --e-choix: 6px;
-  --e-item-nav: 14px;
+  --e-item-nav: 10px;
   --e-point-toast: 5px;
 
   /* polices */
@@ -158,6 +161,7 @@
   --f-corps: 400 15px/1.4 var(--police);
   --f-corps-gras: 600 15px/1.4 var(--police);
   --f-ligne: 500 15px/1.3 var(--police);
+  --f-nav: 500 13px/1.3 var(--police);
   --f-label: 600 14px/1.3 var(--police);
   --f-petit: 400 14px/1.35 var(--police);
   --f-mini: 400 13px/1.3 var(--police);

@@ -1,0 +1,140 @@
+name: Auto-Publish Cockpit
+
+on:
+  push:
+    branches: [zest]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-publish-cockpit
+  cancel-in-progress: false
+
+jobs:
+  should-publish:
+    runs-on: ubuntu-latest
+    outputs:
+      should: ${{ steps.check.outputs.should }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: check
+        run: |
+          set -euo pipefail
+
+          # ignore les commits du bot (auto-publish)
+          message="$(git log -1 --format=%s)"
+          if [[ "$message" =~ ^Cockpit[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "Commit du bot, skip"
+            echo "should=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # ignore les pushes docs-only : aucun fichier code n'a changé
+          # (on regarde si HEAD a des fichiers non-docs)
+          has_code_changes=no
+          if [ -f /tmp/check_code.sh ]; then rm /tmp/check_code.sh; fi
+          cat > /tmp/check_code.sh << 'EOF'
+          git diff --quiet HEAD~1 HEAD -- \
+            ':(exclude)docs' \
+            ':(exclude)*.md' \
+            ':(exclude).gitignore' \
+            ':(exclude)README*' \
+            ':(exclude)CHANGELOG*' \
+            ':(exclude)LICENSE*' \
+            2>/dev/null || echo "code_changed"
+          EOF
+          result=$(bash /tmp/check_code.sh || echo "code_changed")
+          if [[ "$result" == "code_changed" ]]; then
+            has_code_changes=yes
+          fi
+
+          if [ "$has_code_changes" = "no" ]; then
+            echo "Pas de changement code (docs-only), skip"
+            echo "should=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Code changé, on publie"
+          echo "should=yes" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: should-publish
+    if: needs.should-publish.outputs.should == 'yes'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Calculer et bumper la version
+        id: version
+        run: |
+          set -euo pipefail
+
+          # version actuelle dans tauri.conf.json
+          current=$(jq -r .version crates/app/tauri.conf.json)
+
+          # versions publiées (tags v*)
+          versions=$(git tag -l "v*" 2>/dev/null | sed 's/^v//' | sort -V)
+
+          # la plus haute
+          if [ -z "$versions" ]; then
+            highest="0.0.0"
+          else
+            highest=$(echo "$versions" | tail -1)
+          fi
+
+          # prendre le max entre fichier et tags, puis +1 patch
+          if [ "$current" = "$highest" ]; then
+            # fichier et tags sont sync, on bumpe
+            bumped=$(echo "$current" | awk -F. '{print $1 "." $2 "." ($3+1)}')
+          else
+            # désync (nouveau push après d'autres), on prend le max et on bumpe
+            bumped=$(echo -e "$current\n$highest" | sort -V | tail -1 | awk -F. '{print $1 "." $2 "." ($3+1)}')
+          fi
+
+          echo "current=$current"
+          echo "highest=$highest"
+          echo "new=$bumped"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "new=$bumped" >> "$GITHUB_OUTPUT"
+
+      - name: Bumper tauri.conf.json
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          set -euo pipefail
+          jq '.version = "'$NEW_VERSION'"' crates/app/tauri.conf.json > crates/app/tauri.conf.json.tmp
+          mv crates/app/tauri.conf.json.tmp crates/app/tauri.conf.json
+          cat crates/app/tauri.conf.json | grep -A1 '"version"'
+
+      - name: Config git
+        run: |
+          git config user.name "Cockpit Bot"
+          git config user.email "noreply@cockpit.local"
+
+      - name: Committer et tagger
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          set -euo pipefail
+          git add crates/app/tauri.conf.json
+          git commit -m "Cockpit $NEW_VERSION"
+          git tag -a "v$NEW_VERSION" -m "Release $NEW_VERSION"
+
+      - name: Pousser vers la branche et les tags
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git push origin zest --follow-tags
+
+      - name: Déclencher publier.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          set -euo pipefail
+          gh workflow run publier.yml -F tag=v$NEW_VERSION

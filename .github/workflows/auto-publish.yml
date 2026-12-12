@@ -127,6 +127,11 @@ jobs:
           NEW_VERSION: ${{ steps.version.outputs.new }}
         run: |
           set -euo pipefail
-          gh api repos/$GITHUB_REPOSITORY/dispatches \
-            -f event_type=publish-version \
-            -f client_payload='{"tag":"v'"$NEW_VERSION"'"}'
+          gh api repos/$GITHUB_REPOSITORY/dispatches --input - << EOF
+          {
+            "event_type": "publish-version",
+            "client_payload": {
+              "tag": "v$NEW_VERSION"
+            }
+          }
+          EOF

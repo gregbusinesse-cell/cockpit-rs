@@ -340,7 +340,8 @@ fn heros(l: &Lectures, f: &Fenetre) -> noyau::Res<Heros> {
         (revenu.couverture().or_else(|| fmt::evolution(revenu.valeur, revenu.avant)),
          Some(format!("contre les {} jours d'avant", f.n())), ton(fmt::ecart(revenu.valeur, revenu.avant), false))
     };
-    let n = if f.jour() { Periode::Mois.n() } else { f.n() };
+    // aujourd'hui : la courbe couvre la même période que « 28 derniers jours » de RevenueCat (aujourd'hui + 28 jours avant)
+    let n = if f.jour() { 29 } else { f.n() };
     let points: Vec<PointRevenu> = l.revenu_cumule(n, &f.fin())?.into_iter()
         .map(|p| PointRevenu { texte: fmt::euros(p.euros), jour: fmt::jour_court_cle(&p.jour), euros: p.euros })
         .collect();
@@ -390,9 +391,22 @@ fn heros(l: &Lectures, f: &Fenetre) -> noyau::Res<Heros> {
         delta_sens,
         ton: ton_delta,
         faits,
-        courbe_titre: format!("Brut encaissé, cumulé sur les {n} derniers jours{}", total.map(|t| format!(" : {} au total", fmt::euros(t))).unwrap_or_default()),
+        courbe_titre: courbe_titre(l, f, n, total)?,
         points,
     })
+}
+
+/// Le titre de la courbe. Aujourd'hui, tous stores et tous pays : la même période et le même montant que le
+/// « Revenue, last 28 days » de RevenueCat, en euros puis en dollars comme sur son tableau de bord.
+fn courbe_titre(l: &Lectures, f: &Fenetre, n: i64, total: Option<f64>) -> noyau::Res<String> {
+    let total = total.map(|t| format!(" : {} au total", fmt::euros(t))).unwrap_or_default();
+    if !f.jour() {
+        return Ok(format!("Brut encaissé, cumulé sur les {n} derniers jours{total}"));
+    }
+    let debut = fmt::jour_court_cle(&jour::decale(&f.fin(), -(n - 1)));
+    let usd = if l.boutique.is_none() && l.pays.is_none() { l.valeur(m::REVENU_28J, &f.fin(), false)? } else { None };
+    let rc = usd.map(|u| format!(", soit {} $ comme « 28 derniers jours » sur RevenueCat", fmt::entier(u))).unwrap_or_default();
+    Ok(format!("Brut encaissé depuis le {debut}{total}{rc}"))
 }
 
 /// Abonnés, essais, installs, actifs, vues TikTok, et le rang de l'app quand elle a un classement. Une carte sans

@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: auto-publish-cockpit
@@ -121,17 +122,11 @@ jobs:
           set -euo pipefail
           git push origin zest --follow-tags
 
-      - name: Déclencher publier.yml via repository_dispatch
+      - name: Lancer la fabrication (publier.yml sur zest)
         env:
           GH_TOKEN: ${{ github.token }}
           NEW_VERSION: ${{ steps.version.outputs.new }}
         run: |
           set -euo pipefail
-          gh api repos/$GITHUB_REPOSITORY/dispatches --input - << EOF
-          {
-            "event_type": "publish-version",
-            "client_payload": {
-              "tag": "v$NEW_VERSION"
-            }
-          }
-          EOF
+          # workflow_dispatch avec --ref zest : le dispatch du dépôt ne lit que master (branche par défaut)
+          gh workflow run publier.yml -R "$GITHUB_REPOSITORY" --ref zest -f tag="v$NEW_VERSION"

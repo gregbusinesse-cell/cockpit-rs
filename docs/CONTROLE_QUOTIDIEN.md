@@ -2,6 +2,33 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 13/12/2026
+
+Branche de l'app lue : `adapty-unified` (215bd5b6, 10/12), toujours plus récente que `unified-ios-android`. L'app n'a pas changé depuis le contrôle d'hier.
+
+### Conforme
+
+- **Événements** : les 20 événements lus par Cockpit sont tous arrivés dans les dernières 48 h (ex. `onboarding_step_viewed` 15 597, `paywall_shown` 1 005, `scan_completed` 1 375, `trial_started` 15, `purchase_completed` 16). Aucun chiffre figé.
+- **Produits** : ventes de production des 3 derniers jours sur `zest_premium_monthly`, `zest_premium_annual`, `zest_premium_annual_winback` et leurs formes Play. Tous reconnus par Cockpit.
+- **Ventes au jour du paiement** (changement Cockpit du 12/12) : la colonne `purchased_at` existe et la fonction en ligne l'utilise bien.
+- **Pas de double comptage** : toujours aucune vente Adapty, MRR / abonnés / essais viennent de RevenueCat seul.
+- **Fraîcheur** : toutes les sources configurées ont un succès de moins de 24 h (`adapty`, `revenuecat`, `posthog`, `playconsole`, `supabase`, `argent`, `blocs`, `classements` de nouveau OK). Seule `asc` a eu une erreur 500 d'Apple à 23h10 UTC, mais un succès à 22h30 : passager.
+- **Publication équipe** : faite 10 secondes avant le contrôle. Les 4 morceaux `complet:` existent. `complet:fil` date du 10/12 car son contenu n'a pas bougé (republié seulement s'il change) : normal.
+- **Réglage d'hier** : `graine.json` contient bien `trial_started`.
+
+### Écarts trouvés
+
+- Aucun nouveau.
+- Toujours vrai : Adapty ne facture pas (0 ligne `provider = 'adapty'` dans `store_events`), la source `adapty` tourne sans erreur et ne trouve rien.
+
+### Corrigé
+
+- Rien à corriger. Ce compte rendu est le seul commit (docs seules : pas de nouvelle version construite).
+
+### Questions pour Adam / Grégoire
+
+- Les questions 1 à 3 du 12/12 (PostHog qui va se taire, `trial_started` qui sous-compte, `BILLING_PROVIDER=adapty` dans Codemagic) restent ouvertes.
+
 ## 12/12/2026
 
 Branche de l'app lue : `adapty-unified` (215bd5b6, 10/12), plus récente que `unified-ios-android`.

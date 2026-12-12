@@ -32,26 +32,16 @@ jobs:
             exit 0
           fi
 
-          # ignore les pushes docs-only : aucun fichier code n'a changé
-          # (on regarde si HEAD a des fichiers non-docs)
-          has_code_changes=no
-          if [ -f /tmp/check_code.sh ]; then rm /tmp/check_code.sh; fi
-          cat > /tmp/check_code.sh << 'EOF'
-          git diff --quiet HEAD~1 HEAD -- \
+          # ignore les pushes docs-only
+          # git diff retourne 0 si aucun fichier ne match (docs-only)
+          # git diff retourne 1 s'il y a des changements (code-change)
+          if git diff --quiet HEAD~1 HEAD -- \
             ':(exclude)docs' \
             ':(exclude)*.md' \
             ':(exclude).gitignore' \
             ':(exclude)README*' \
             ':(exclude)CHANGELOG*' \
-            ':(exclude)LICENSE*' \
-            2>/dev/null || echo "code_changed"
-          EOF
-          result=$(bash /tmp/check_code.sh || echo "code_changed")
-          if [[ "$result" == "code_changed" ]]; then
-            has_code_changes=yes
-          fi
-
-          if [ "$has_code_changes" = "no" ]; then
+            ':(exclude)LICENSE*' 2>/dev/null; then
             echo "Pas de changement code (docs-only), skip"
             echo "should=no" >> "$GITHUB_OUTPUT"
             exit 0

@@ -41,6 +41,8 @@ Cockpit est une app de bureau (Windows et Mac) pour suivre ses business, écrite
 - Une erreur n'est jamais avalée : une erreur de source remonte au `Collecteur`, qui l'écrit dans la table `collecte` et l'affiche dans Santé ; une erreur de commande arrive en texte à l'interface, qui l'affiche.
 - **Avant de terminer** : `cargo test --workspace`, `cargo clippy --workspace --all-targets` et le contrôle Windows passent, sans avertissement nouveau.
 
-## Git
+## Git et publication
 
 Dépôt séparé de Roleo, sous licence MIT. Rien de propre à un utilisateur n'y entre (§ Règles). Commits courts : `feat: …`, `fix: …`, `docs: …`, sans ligne `Co-Authored-By` (elle fait apparaître Claude parmi les contributeurs du dépôt).
+
+**Publication** : un push sur `zest` déclenche le workflow automatique (`.github/workflows/auto-publish.yml`), qui bumpe la version, crée le tag, et lance la construction Windows et Mac (~20 min). Tous les Cockpit ont la nouvelle version au bouton « Actualiser ». Aucune action à faire après le push : c'est automatique.

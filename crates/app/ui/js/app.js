@@ -225,7 +225,12 @@ function majBarre() {
     derniere && h("div", { class: "derniere" }, "Dernier passage " + F.ilYa(derniere, maintenant) + (f.pause ? ", collecte en pause" : "")),
   );
 
-  const tourne = f.enCours.length > 0;
+  // la flèche ne tourne qu'après un clic dessus, jusqu'à ce que toutes les sources aient été relues (3 min au plus) ;
+  // les collectes de fond, toutes les quelques minutes, ne la font plus tourner
+  const clic = Number(sessionStorage.getItem("actualisation") || 0);
+  const enAttente = clic > 0 && Date.now() - clic < 3 * 60 * 1000;
+  if (clic && (!enAttente || (f.enCours.length === 0 && Date.now() - clic > 5000))) sessionStorage.removeItem("actualisation");
+  const tourne = enAttente && (f.enCours.length > 0 || Date.now() - clic <= 5000);
   barre.actualiser.classList.toggle("tourne", tourne);
   barre.actualiser.title = tourne ? "Collecte en cours" : "Mettre à jour Cockpit et recharger";
 }
@@ -448,6 +453,7 @@ function actualiserApp() {
   if (barre.actualiser.disabled) return;
   barre.actualiser.disabled = true;
   barre.actualiser.classList.add("tourne");
+  sessionStorage.setItem("actualisation", String(Date.now()));
   appeler("mise_a_jour")
     .catch(signaler)
     .then(() => appeler("relancer", { source: null }).catch(signaler))

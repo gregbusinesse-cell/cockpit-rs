@@ -150,6 +150,12 @@ pub async fn mise_a_jour(app: AppHandle) -> Rep<String> {
     crate::maj::actualiser(&app).await
 }
 
+/// La nouvelle version de Cockpit à proposer, s'il y en a une (voir `maj::dispo`).
+#[tauri::command]
+pub fn maj_dispo() -> Option<String> {
+    crate::maj::dispo()
+}
+
 /// Relance une source, ou toutes.
 #[tauri::command]
 pub async fn relancer(app: AppHandle, etat: State<'_, Etat>, source: Option<String>) -> Rep<()> {

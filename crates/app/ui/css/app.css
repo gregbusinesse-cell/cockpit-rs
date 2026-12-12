@@ -287,6 +287,14 @@ input, textarea, [contenteditable] { user-select: text; }
 @keyframes toast-entre { from { opacity: 0; translate: 0 var(--e-m); } }
 .toast .point { margin-top: var(--e-point-toast); }
 
+/* la nouvelle version de Cockpit à installer : en bas au centre, jusqu'au clic */
+.maj-dispo { position: fixed; left: 50%; bottom: var(--e-panneau); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: var(--e-xl);
+  padding: var(--e-l) var(--e-xl); border-radius: var(--r-bloc); background: var(--reflet), var(--releve); border: var(--filet) solid var(--accent);
+  font: var(--f-petit); animation: toast-entre var(--duree-fondu) ease-out; }
+.maj-dispo > div { display: flex; flex-direction: column; gap: 2px; }
+.maj-bouton { font: inherit; font-weight: 700; padding: var(--e-m) var(--e-xl); border-radius: var(--r-bloc); border: none; background: var(--accent); color: var(--fond); cursor: pointer; }
+.maj-bouton:disabled { opacity: .6; cursor: default; }
+
 /* === VISION === */
 
 .vision-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--e-xl); margin-bottom: var(--e-xl); }

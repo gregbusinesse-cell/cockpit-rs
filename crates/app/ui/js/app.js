@@ -454,6 +454,16 @@ function actualiserApp() {
     .finally(() => location.reload());
 }
 
+/** La fenêtre « Nouvelle version » : reste affichée jusqu'au clic, une seule à la fois. */
+function proposerMaj(version) {
+  const deja = document.querySelector(".maj-dispo");
+  if (deja) { deja.querySelector(".maj-version").textContent = version; return; }
+  const bouton = h("button", { class: "maj-bouton", onclick: () => { bouton.disabled = true; bouton.textContent = "Mise à jour…"; actualiserApp(); } }, "Mettre à jour");
+  document.body.append(h("div", { class: "maj-dispo", role: "alertdialog" },
+    h("div", null, h("b", null, "Nouvelle version de Cockpit"), h("span", null, "Version ", h("span", { class: "maj-version" }, version), " prête. Cockpit se relance tout seul.")),
+    bouton));
+}
+
 function relancer(source = null) {
   appeler("relancer", { source }).then(() => rafraichir(false), signaler);
 }
@@ -587,6 +597,9 @@ async function demarrer() {
   if (!invite && !r.ecran && !(await appeler("equipe_etat")).proprietaire) await aller("equipe");
   await ecouter("cockpit", () => rafraichir(false));
   await ecouter("ecran", (id) => aller(id));
+  // une nouvelle version publiée pendant que l'app tourne : on la propose, un clic l'installe et relance
+  await ecouter("maj-dispo", proposerMaj);
+  appeler("maj_dispo").then((v) => v && proposerMaj(v), signaler);
   setInterval(() => rafraichir(true), HORLOGE);
 }
 

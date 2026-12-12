@@ -1,18 +1,28 @@
 //! Version Zest : mises à jour automatiques et graine par défaut.
 //!
-//! - Au démarrage, toutes les 30 minutes et à chaque « Tout relancer » (bouton ↻, Ctrl+R, F5), l'app regarde
-//!   `latest.json` de la dernière release GitHub (gregbusinesse-cell/cockpit-rs). S'il y a une version plus récente,
-//!   elle la télécharge, vérifie sa signature et l'installe, puis redémarre.
+//! - Au démarrage et à chaque « Tout relancer » (bouton ↻, Ctrl+R, F5), l'app regarde `latest.json` de la dernière
+//!   release GitHub (gregbusinesse-cell/cockpit-rs). S'il y a une version plus récente, elle la télécharge, vérifie sa
+//!   signature et l'installe, puis redémarre.
+//! - Ensuite, toutes les 5 minutes, elle regarde seulement : une version plus récente est annoncée à l'écran
+//!   (événement `maj-dispo`), et le bouton « Mettre à jour » de la fenêtre l'installe.
 //! - Au premier lancement, sans graine, on écrit celle de Zest (aucune clé dedans, seulement des identifiants publics).
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 
 const GRAINE_ZEST: &str = include_str!("../graine_zest.json");
 
 static EN_COURS: AtomicBool = AtomicBool::new(false);
+/// La version plus récente trouvée par la dernière vérification, tant qu'elle n'est pas installée.
+static DISPO: Mutex<Option<String>> = Mutex::new(None);
+
+/// La version à proposer, s'il y en a une (pour l'écran qui s'ouvre après l'annonce).
+pub fn dispo() -> Option<String> {
+    DISPO.lock().ok().and_then(|d| d.clone())
+}
 
 /// Un updater qui, sous Windows, prépare la réouverture de l'app juste avant que l'installeur la ferme : le plugin quitte le
 /// processus après avoir lancé l'installeur (`app.restart()` n'est alors jamais atteint), et la relance par l'installeur (`/R`)
@@ -63,9 +73,12 @@ pub fn graine_par_defaut() {
 
 pub fn surveiller(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
+        chercher(&app).await;
         loop {
-            chercher(&app).await;
-            tokio::time::sleep(Duration::from_secs(30 * 60)).await;
+            tokio::time::sleep(Duration::from_secs(5 * 60)).await;
+            if let Err(e) = annoncer(&app).await {
+                eprintln!("mise à jour : {e}");
+            }
         }
     });
 }
@@ -100,6 +113,18 @@ pub async fn actualiser(app: &AppHandle) -> Result<String, String> {
     }.await;
     EN_COURS.store(false, Ordering::SeqCst);
     r
+}
+
+/// Regarde s'il y a une version plus récente, sans l'installer, et l'annonce à l'écran.
+async fn annoncer(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let Some(maj) = updater(app)?.check().await? else {
+        return Ok(());
+    };
+    if let Ok(mut d) = DISPO.lock() {
+        *d = Some(maj.version.clone());
+    }
+    app.emit("maj-dispo", maj.version)?;
+    Ok(())
 }
 
 async fn installer(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {

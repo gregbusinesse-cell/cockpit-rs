@@ -124,10 +124,10 @@ pub fn evaluer(f: &Value, s: &Seuils) -> (Vec<Alerte>, Vec<String>) {
         }
     }
     if let Some(cache) = n(&f["cache_pct"]) {
-        r.push(format!("Lectures servies par la mémoire : {cache:.1} %"));
+        r.push(format!("Lectures servies par la mémoire (24 h) : {cache:.1} %"));
         if cache < s.cache_min_pct {
             a.push(nouvelle("cache", false, "Le disque de la base travaille trop (budget Disk IO)".into(),
-                            format!("Seulement {cache:.1} % des lectures viennent de la mémoire (seuil {:.0} %).", s.cache_min_pct)));
+                            format!("Sur 24 h, seulement {cache:.1} % des lectures viennent de la mémoire (seuil {:.0} %).", s.cache_min_pct)));
         }
     }
     let ia = &f["ia"];

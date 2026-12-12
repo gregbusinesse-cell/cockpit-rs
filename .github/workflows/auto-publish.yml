@@ -121,10 +121,12 @@ jobs:
           set -euo pipefail
           git push origin zest --follow-tags
 
-      - name: Déclencher publier.yml
+      - name: Déclencher publier.yml via repository_dispatch
         env:
           GH_TOKEN: ${{ github.token }}
           NEW_VERSION: ${{ steps.version.outputs.new }}
         run: |
           set -euo pipefail
-          gh workflow run .github/workflows/publier.yml -f tag=v$NEW_VERSION
+          gh api repos/$GITHUB_REPOSITORY/dispatches \
+            -f event_type=publish-version \
+            -f client_payload='{"tag":"v'"$NEW_VERSION"'"}'

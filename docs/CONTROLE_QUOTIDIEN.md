@@ -2,6 +2,33 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 14/12/2026
+
+Contrôle fait à 00h15 (23h15 UTC le 13/12). Branche de l'app lue : `adapty-unified` (215bd5b6, 10/12), toujours plus récente que `unified-ios-android`. Ni l'app ni le code de Cockpit n'ont changé depuis hier.
+
+### Conforme
+
+- **Événements** : les 21 événements lus par Cockpit sont tous arrivés dans les dernières 48 h (ex. `onboarding_step_viewed` 15 986, `paywall_shown` 982, `scan_completed` 1 261, `trial_started` 12, `purchase_completed` 12). Aucun chiffre figé.
+- **Produits** : ventes de production des 3 derniers jours sur `zest_premium_monthly`, `zest_premium_annual`, `zest_premium_annual_winback` et leurs formes Play. Tous reconnus par Cockpit.
+- **Pas de double comptage** : toujours aucune vente Adapty (0 ligne `provider = 'adapty'`), MRR / abonnés / essais viennent de RevenueCat seul. La source `adapty` tourne sans erreur.
+- **Fraîcheur** : `adapty`, `revenuecat`, `posthog`, `playconsole`, `supabase`, `argent`, `blocs` ont un succès de moins de 24 h.
+- **Publication équipe** : faite à 23h16 UTC, juste avant le contrôle. Les morceaux `complet:` existent (5 maintenant : `a_traiter`, `avis`, `fil`, `plan`, `reglages`).
+
+### Écarts trouvés
+
+1. **App Store Connect en échec depuis 24 h.** Dernier succès le 12/12 à 22h30 UTC, puis 45 échecs de suite. Testé à la main : avis et versions répondent bien ; ce sont les **rapports de ventes** d'Apple qui renvoient une erreur 500 pour toutes les dates (journaliers, hebdo, mensuels, même des jours déjà lus). Panne côté Apple ou compte vendeur (93981547), pas un bug de Cockpit. Conséquences : les téléchargements App Store de Cockpit s'arrêtent au 11/12 ; les avis continuent d'être enregistrés.
+2. **Classements bientôt à plus de 24 h.** `itunes.apple.com` est injoignable depuis ce PC (connexion qui expire vers le serveur Akamai, alors qu'App Store Connect et apps.apple.com répondent). Dernier succès le 12/12 à 23h46 UTC. Problème de réseau local, pas de code.
+3. **Détail sans effet** : un appareil a son horloge au 24/12 (31 événements datés dans le futur). Négligeable.
+
+### Corrigé
+
+- Rien : aucun écart sûr côté code. Ce compte rendu est le seul commit (docs seules : pas de nouvelle version construite).
+
+### Questions pour Adam / Grégoire
+
+1. **Rapports de ventes Apple en erreur 500.** Le numéro de vendeur 93981547 est-il toujours le bon (transfert de l'app vers la LLC, nouvel accord « Paid Apps » à signer dans App Store Connect) ? Si rien n'a changé, c'est Apple : on attend.
+2. Les questions 1 à 3 du 12/12 (PostHog qui va se taire, `trial_started` qui sous-compte, `BILLING_PROVIDER=adapty` dans Codemagic) restent ouvertes.
+
 ## 13/12/2026
 
 Branche de l'app lue : `adapty-unified` (215bd5b6, 10/12), toujours plus récente que `unified-ios-android`. L'app n'a pas changé depuis le contrôle d'hier.

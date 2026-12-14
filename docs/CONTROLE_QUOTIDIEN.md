@@ -24,7 +24,7 @@ Contrôle fait à 00h20 (23h20 UTC le 14/12). Branche de l'app lue : **`unified-
 ### Corrigé
 
 - **Doublons Adapty / RevenueCat** : une ligne Adapty est écartée si RevenueCat a le même type, le même produit et la même personne (compte ou identifiant d'achat) à un jour près. Fait dans la vue serveur (`outils/supabase/cockpit_stats_v37_adapty_doublons.sql`, appliquée en ligne, retour arrière `_retour.sql`) et dans la lecture Rust des blocs (`sans_doublons_adapty`, avec un test). Vérifié : plus aucun renouvellement Adapty en double.
-- Commit et version : voir ci-dessous.
+- Commit 97688f9, publié en **Cockpit 0.2.47** (installeurs fabriqués par GitHub, pris au prochain « Actualiser »).
 
 ### Questions pour Adam / Grégoire
 

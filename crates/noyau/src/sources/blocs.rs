@@ -267,19 +267,28 @@ async fn lire_table(b: &Business, cle: &str, ctx: &Contexte, chemin: &str) -> Re
     }
 }
 
-/// Les événements d'abonnement des stores (production) depuis `depuis`. Un événement vu par deux fournisseurs (le jour de
-/// la bascule RevenueCat -> Adapty) ne compte qu'une fois : RevenueCat d'abord (comme `cockpit_stats.store_events_uniques`).
+/// Écarte les lignes Adapty qui recopient une ligne RevenueCat : même type, même produit (sans le suffixe Play `:monthly`)
+/// et même transaction d'origine, ou même personne (`user_id` ou `app_user_id`) à un jour près. Adapty n'envoie pas
+/// toujours `original_transaction_id` (14/12/2026 : jamais), d'où la personne en repli.
+pub(super) fn sans_doublons_adapty(lignes: &[Map<String, Value>]) -> Vec<&Map<String, Value>> {
+    let produit = |r: &Map<String, Value>| texte(r, "product_id").map(|p| p.split(':').next().unwrap_or_default().to_string());
+    let rc: Vec<&Map<String, Value>> = lignes.iter().filter(|r| texte(r, "provider").as_deref() != Some("adapty")).collect();
+    let meme = |a: &Map<String, Value>, r: &Map<String, Value>, cle: &str| texte(a, cle).is_some_and(|x| texte(r, cle).as_deref() == Some(x.as_str()));
+    let double = |a: &Map<String, Value>| rc.iter().any(|r| {
+        meme(a, r, "type") && produit(a) == produit(r)
+            && (meme(a, r, "original_transaction_id") || meme(a, r, "user_id") || meme(a, r, "app_user_id"))
+            && instant(a.get("event_at")).zip(instant(r.get("event_at"))).is_some_and(|(x, y)| (x - y).abs() <= 86_400)
+    });
+    lignes.iter().filter(|r| texte(r, "provider").as_deref() != Some("adapty") || !double(r)).collect()
+}
+
+/// Les événements d'abonnement des stores (production) depuis `depuis`. Un événement vu par deux fournisseurs (RevenueCat
+/// et Adapty pendant la double lecture) ne compte qu'une fois : RevenueCat d'abord (comme `cockpit_stats.store_events_uniques`).
 async fn lire_abos(b: &Business, cle: &str, ctx: &Contexte, depuis: i64, m: &mut Memoire) -> Res<Vec<Abo>> {
     let chemin = format!("store_events?select=original_transaction_id,app_user_id,user_id,product_id,offer_code,presented_offering_id,type,period_type,cancel_reason,event_at,country_code,provider&environment=eq.PRODUCTION&event_at=gte.{}&order=event_at.asc",
                          horodatage(depuis));
     let lignes = lire_table(b, cle, ctx, &chemin).await?;
-    let vus_rc: HashSet<(String, String)> = lignes.iter()
-        .filter(|r| texte(r, "provider").as_deref() != Some("adapty"))
-        .filter_map(|r| Some((texte(r, "original_transaction_id")?, texte(r, "type")?))).collect();
-    Ok(lignes.iter().filter(|r| {
-        texte(r, "provider").as_deref() != Some("adapty")
-            || !texte(r, "original_transaction_id").zip(texte(r, "type")).is_some_and(|k| vus_rc.contains(&k))
-    }).filter_map(|r| {
+    Ok(sans_doublons_adapty(&lignes).into_iter().filter_map(|r| {
         let produit = texte(r, "product_id").unwrap_or_default();
         Some(Abo {
             id: texte(r, "original_transaction_id")

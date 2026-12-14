@@ -129,3 +129,30 @@ fn inapp_retention_quota_et_vues_par_pays() {
     // les États-Unis ont toujours leur vue
     assert!(v["pays"].as_array().unwrap().iter().any(|p| p["code"] == "US"));
 }
+
+#[test]
+fn adapty_recopie_de_revenuecat_comptee_une_fois() {
+    let l = |v: serde_json::Value| v.as_object().unwrap().clone();
+    let lignes = vec![
+        l(serde_json::json!({"provider": "revenuecat", "type": "RENEWAL", "product_id": "zest_premium_monthly", "user_id": "u1",
+            "app_user_id": "rc1", "original_transaction_id": "tx1", "event_at": "2026-12-14T16:02:22.724+00:00"})),
+        // Même renouvellement vu par Adapty, sans transaction d'origine (cas réel du 14/12/2026) : écarté.
+        l(serde_json::json!({"provider": "adapty", "type": "RENEWAL", "product_id": "zest_premium_monthly", "user_id": "u1",
+            "app_user_id": "rc1", "event_at": "2026-12-14T16:02:03+00:00"})),
+        // Forme Play côté RevenueCat (`:monthly`) et rattachement par app_user_id seul : écarté aussi.
+        l(serde_json::json!({"provider": "revenuecat", "type": "RENEWAL", "product_id": "zest_premium_monthly:monthly",
+            "app_user_id": "rc2", "event_at": "2026-12-14T10:00:00+00:00"})),
+        l(serde_json::json!({"provider": "adapty", "type": "RENEWAL", "product_id": "zest_premium_monthly",
+            "app_user_id": "rc2", "event_at": "2026-12-14T12:00:00+00:00"})),
+        // Achat Adapty seul (personne inconnue de RevenueCat) : gardé.
+        l(serde_json::json!({"provider": "adapty", "type": "INITIAL_PURCHASE", "product_id": "zest_premium_annual", "user_id": "u3",
+            "app_user_id": "ad3", "event_at": "2026-12-14T12:00:00+00:00"})),
+        // Même personne mais autre jour : gardé (vrai nouvel événement).
+        l(serde_json::json!({"provider": "adapty", "type": "RENEWAL", "product_id": "zest_premium_monthly", "user_id": "u1",
+            "event_at": "2027-01-14T16:02:03+00:00"})),
+    ];
+    let gardees = super::sans_doublons_adapty(&lignes);
+    let fournisseurs: Vec<&str> = gardees.iter().map(|r| r["provider"].as_str().unwrap()).collect();
+    assert_eq!(fournisseurs, ["revenuecat", "revenuecat", "adapty", "adapty"]);
+    assert_eq!(gardees[2]["type"], "INITIAL_PURCHASE");
+}

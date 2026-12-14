@@ -2,6 +2,37 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 15/12/2026
+
+Contrôle fait à 00h20 (23h20 UTC le 14/12). Branche de l'app lue : **`unified-ios-android`** (25dc44d2, 14/12 23h43), plus récente que `adapty-unified` (b7881a56, 14/12) et qui la contient en entier. Nouveau depuis hier : paywall de Noam (prix par pays, A/B, 5 langues), onboarding d'Adam (mascotte, contenu US).
+
+### Conforme
+
+- **Événements** : les 23 événements lus par Cockpit sont tous arrivés dans les dernières 48 h (ex. `onboarding_step_viewed` 15 364, `paywall_shown` 897, `scan_completed` 1 075, `trial_started` 9, `purchase_completed` 12). Un seul événement retiré de l'app (`restriction_one_only`) : Cockpit ne faisait que l'écarter, aucun effet.
+- **Étapes** : onboarding toujours lu tel quel (`z_<page>`) ; étapes du paywall `gift` et `offer50` toujours là.
+- **Build « onboarding seul » d'Adam** : il n'envoie aucun événement (coupé dans `supabase_events.dart`), donc ne fausse pas l'entonnoir.
+- **Produits** : ventes des 3 derniers jours sur `zest_premium_monthly`, `zest_premium_annual`, `zest_premium_annual_winback` et formes Play ; reconnus. Produits du test de prix (`_5999`, `_7999_trial7`, `monthly_notrial`) reconnus aussi par les mots « monthly » / « annual ».
+- **Source `adapty`** : collecte sans erreur ; ses chiffres restent dans des séries à part (`*_adapty`), jamais additionnées à RevenueCat.
+
+### Écarts trouvés
+
+1. **Adapty écrit dans `store_events` depuis le 14/12 à 15h53 UTC** (206 lignes, App Store, production), alors que l'app facture toujours avec RevenueCat. Ses lignes n'ont pas d'`original_transaction_id` : le dédoublonnage de Cockpit (fondé sur ce numéro) ne reconnaissait aucun doublon. Résultat : **les 3 renouvellements payants du 14/12 et 1 fin d'essai étaient comptés deux fois** (revenu, ventes, cohortes, Tableau de bord).
+2. **Import d'historique Adapty** : 196 lignes sont arrivées en une minute (14/12 15h53), surtout des résiliations (126) et des incidents de paiement (76), toutes datées du 14/12. Ce sont d'anciens abonnés repris par Adapty, pas des événements du jour. Elles gonflent les résiliations du 14/12 dans Cockpit. Non corrigé : voir question 1.
+3. **L'instantané d'Adam est publié par un autre ordinateur.** Le Cockpit de ce PC ne tourne plus depuis le redémarrage du 14/12 à 00h09 (dernière collecte le 13/12 à 23h07 UTC). Depuis, un autre Cockpit qui a la clé du propriétaire publie à sa place (vraisemblablement un Mac : il connaît la source Notes). Chez lui RevenueCat et Argent ne sont pas configurés : **dans ce qu'Adam voit, abonnés, MRR, essais, revenu et achats s'arrêtent au 08/12**, et les téléchargements au 10/12. Les morceaux `complet:a_traiter`, `avis`, `fil`, `plan` datent du 13/12 (dernière publication de ce PC). Les installs, l'onboarding et Adapty sont à jour.
+4. **Toujours en panne** : rapports de ventes App Store (erreur 500 d'Apple, dernier succès 12/12) et classements (`itunes.apple.com` injoignable, dernier succès 12/12).
+
+### Corrigé
+
+- **Doublons Adapty / RevenueCat** : une ligne Adapty est écartée si RevenueCat a le même type, le même produit et la même personne (compte ou identifiant d'achat) à un jour près. Fait dans la vue serveur (`outils/supabase/cockpit_stats_v37_adapty_doublons.sql`, appliquée en ligne, retour arrière `_retour.sql`) et dans la lecture Rust des blocs (`sans_doublons_adapty`, avec un test). Vérifié : plus aucun renouvellement Adapty en double.
+- Commit et version : voir ci-dessous.
+
+### Questions pour Adam / Grégoire
+
+1. **Import Adapty du 14/12** : faut-il ignorer dans Cockpit les 195 résiliations / incidents de paiement arrivés en bloc à 15h53 (à mon avis oui : ce sont des états anciens) ? Je n'ai rien supprimé ni filtré en attendant.
+2. **Qui publie l'instantané depuis le 14/12 ?** Un Cockpit autre que celui de Grégoire (sans RevenueCat) publie en propriétaire. Adam, est-ce ton Mac ? Si oui, il faut soit y retirer la clé `SUPABASE_KEY` (il redevient invité), soit y configurer RevenueCat. Et Grégoire : relancer Cockpit sur ce PC (il ne s'est pas rouvert après le redémarrage).
+3. **Adapty branché sur les notifications App Store** : est-ce voulu avant la bascule ? Si Adapty reçoit désormais les notifications d'Apple à la place de RevenueCat, RevenueCat peut cesser d'en recevoir ; à surveiller demain (RevenueCat a encore reçu des événements à 22h46 UTC).
+4. Restent ouvertes : rapports de ventes Apple (numéro de vendeur 93981547 / accord « Paid Apps »), et les questions du 12/12 (PostHog, `trial_started`, `BILLING_PROVIDER=adapty` dans Codemagic : dans `codemagic.yaml` il n’est forcé que pour le build de l’app séparée d’Adam).
+
 ## 14/12/2026
 
 Contrôle fait à 00h15 (23h15 UTC le 13/12). Branche de l'app lue : `adapty-unified` (215bd5b6, 10/12), toujours plus récente que `unified-ios-android`. Ni l'app ni le code de Cockpit n'ont changé depuis hier.

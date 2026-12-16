@@ -140,6 +140,15 @@ fn requetes_par_segment() {
 }
 
 #[test]
+fn achats_du_relais_comptes_une_fois() {
+    // la copie de l'app est écartée depuis que le relais envoie aussi les achats (15/12/2026 16h59 UTC)
+    let sans = "not (event in ('purchase_started', 'purchase_completed', 'purchase_failed') \
+and ifNull(toString(properties.$lib), '') = 'posthog-flutter' and timestamp >= fromUnixTimestamp(1797353940))";
+    assert!(requete_portes(&Evenements::default(), 0).contains(sans));
+    assert!(requete_tunnel("'paywall_shown'", 0, 1).contains(sans));
+}
+
+#[test]
 fn requetes_sur_les_evenements_du_business() {
     let e = Evenements { installation: "signup".into(), essai: "trial".into(), ..Default::default() };
     assert!(requete_installs(&e, 0, 1).contains("where event = 'signup'"));

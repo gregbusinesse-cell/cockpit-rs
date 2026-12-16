@@ -130,6 +130,11 @@ pub const JOURS_INSTALLS: i64 = 97;
 
 const OS: &str = "properties.$os";
 
+/// Depuis le 15/12/2026 à 16h59 UTC, le relais Supabase de Zest envoie aussi les achats à PostHog : la copie partie de l'app
+/// (`posthog-flutter`) est écartée à partir de cet instant, sinon chaque achat compte deux fois.
+const SANS_DOUBLON_RELAIS: &str = "not (event in ('purchase_started', 'purchase_completed', 'purchase_failed') \
+and ifNull(toString(properties.$lib), '') = 'posthog-flutter' and timestamp >= fromUnixTimestamp(1797353940))";
+
 /// Les étapes du tunnel que l'écran Outils compare entre PostHog et Supabase (`tunnel_hier` de cockpit_outils.sql).
 pub const TUNNEL: [(&str, &str); 4] = [
     ("onboarding_step_viewed", "Onboarding vu"),
@@ -148,8 +153,7 @@ pub async fn tunnel_hier(b: &Business, ctx: &Contexte) -> Res<(Vec<(String, i64,
     let (debut, fin) = (minuit(&jour::decale(&aujourdhui, -1))?, minuit(&aujourdhui)?);
     let noms = TUNNEL.iter().map(|(e, _)| format!("'{e}'")).collect::<Vec<_>>().join(", ");
     let requetes = [
-        format!("select event, count(), uniq(person_id) from events where timestamp >= fromUnixTimestamp({debut}) \
-                 and timestamp < fromUnixTimestamp({fin}) and event in ({noms}) group by event limit 10"),
+        requete_tunnel(&noms, debut, fin),
         format!("select toUnixTimestamp(max(timestamp)) from events where timestamp > now() - interval 2 day and event in ({noms}) limit 1"),
     ];
     let mut reponses = vec![];
@@ -163,6 +167,12 @@ pub async fn tunnel_hier(b: &Business, ctx: &Contexte) -> Res<(Vec<(String, i64,
         .collect();
     let dernier = reponses[1].first().map(|l| entier(l.first())).unwrap_or(0);
     Ok((etapes, dernier))
+}
+
+/// Par étape du tunnel entre deux instants : événements et personnes, les achats une seule fois.
+pub fn requete_tunnel(noms: &str, debut: i64, fin: i64) -> String {
+    format!("select event, count(), uniq(person_id) from events where timestamp >= fromUnixTimestamp({debut}) \
+             and timestamp < fromUnixTimestamp({fin}) and event in ({noms}) and {SANS_DOUBLON_RELAIS} group by event limit 10")
 }
 
 /// Secondes Unix de minuit à Paris.
@@ -345,7 +355,7 @@ pub fn requete_portes(e: &Evenements, depuis: i64) -> String {
     countIf(event = '{paywall}'), countIf(event = '{essai}'),
     greatest(countIf(event = '{achat}') - countIf(event = '{essai}'), 0)
 from events
-where timestamp >= fromUnixTimestamp({depuis}) and event in ('{paywall}', '{essai}', '{achat}')
+where timestamp >= fromUnixTimestamp({depuis}) and event in ('{paywall}', '{essai}', '{achat}') and {SANS_DOUBLON_RELAIS}
 group by jour, porte order by jour, porte limit 10000"
     )
 }

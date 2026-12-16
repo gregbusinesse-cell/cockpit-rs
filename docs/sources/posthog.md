@@ -23,6 +23,10 @@ Restent propres à Roleo, en dur dans le code : la liste des écrans du tunnel (
 
 `tunnel_hier` lit à la demande, pour le groupe « PostHog, tunnel d'hier » de l'écran Outils ([`outils.md`](outils.md)), les quatre étapes de `TUNNEL` sur le jour de Paris d'hier (événements et personnes) et l'heure du dernier événement reçu. Rien n'est écrit en base : c'est le contrôle que le relais Supabase vers PostHog livre bien tout le tunnel.
 
+## Le relais et les achats
+
+Depuis le 15/12/2026 à 16h59 UTC, `purchase_started`, `purchase_completed` et `purchase_failed` de Zest arrivent deux fois : par l'app (`$lib` = `posthog-flutter`) et par le relais Supabase (`zest-supabase-relay`). `SANS_DOUBLON_RELAIS` écarte la copie de l'app à partir de cet instant, dans les portes du paywall (`requete_portes`) et le tunnel d'hier (`requete_tunnel`). Le détail par install n'en a pas besoin : il compte des personnes, pas des événements.
+
 ## L'appel
 
 ```

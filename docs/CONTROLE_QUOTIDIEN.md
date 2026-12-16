@@ -26,6 +26,10 @@ Contrôle fait entre 00h12 et 01h (heure de Paris). Branche de l'app lue : **`un
 - **Cockpit relancé sur ce PC** (il s'est mis à jour en 0.2.47). Publication repartie à 00h50, avec abonnés, MRR et revenu à jour. Les morceaux de l'accès complet d'Adam sont là, sauf celui du Plan : le Plan de ce PC est vide (ses sauvegardes aussi), et celui qu'Adam voyait venait sans doute de l'autre ordinateur (question 3).
 - **Achats PostHog comptés une seule fois** : la copie de l'app est écartée à partir du 15/12 à 17h59. Vérifié sur la journée du 15/12 : 11 achats réussis dans PostHog, 11 dans Supabase (achats lancés : 48 et 46). Test ajouté. Commit 316267f, publié en **Cockpit 0.2.48** (installeurs fabriqués par GitHub, à prendre avec « Actualiser »).
 
+### Reste à faire
+
+- **Version Mac pas fabriquée** : la 0.2.48 existe pour Windows seulement. GitHub n'avait pas de machine Mac libre (2 essais cette nuit, même échec pour la 0.2.47 hier). Un Cockpit sur Mac reste donc en 0.2.46, sans les corrections des 15 et 16/12. À relancer plus tard : `gh run rerun 49681019457 --failed`.
+
 ### À prévoir quand la 2.2.11 sortira
 
 - « Design 1 / Design 2 attribué » (Suivi) tombera à 0 : l'app n'envoie plus `paywall_design_assigned`.

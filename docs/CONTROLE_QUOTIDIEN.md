@@ -2,6 +2,42 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 16/12/2026
+
+Contrôle fait entre 00h12 et 01h (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (c13a5db4, 16/12 00h10) : elle contient tout `adapty-unified` et 123 commits de plus. Cette version (2.2.11) n'est pas encore chez les clients : ils ont la 2.2.10.
+
+### Conforme
+
+- **Événements** : tous ceux du parcours principal lus par Cockpit sont arrivés dans les dernières 24 h (ex. `onboarding_step_viewed` 10 916, `paywall_shown` 607, `scan_completed` 633, `trial_started` 12, `purchase_completed` 12).
+- **Étapes du paywall** : les noms que Cockpit range à part (`gift`, `exit_gift`, `exit_offer`, `offer50`) arrivent toujours.
+- **Doublons Adapty / RevenueCat** : la correction d'hier tient. Sur 3 jours, plus aucun renouvellement ni fin d'essai Adapty compté en double. Abonnés, MRR et essais affichés viennent de RevenueCat seul ; les chiffres Adapty sont rangés à part et aucun écran ne les montre.
+- **Adapty** : dernier événement reçu il y a moins de 4 h, source lue sans erreur. L'app facture toujours avec RevenueCat.
+- **Produits** : les ventes récentes portent sur `zest_premium_monthly`, `zest_premium_annual` et `zest_premium_annual_winback`, tous reconnus.
+
+### Écarts trouvés
+
+1. **Adam voyait des chiffres vieux de 23 h.** Plus aucun Cockpit ne publiait depuis le 15/12 à 01h29. Celui de ce PC était fermé depuis le 14/12 à 00h08 ; l'autre ordinateur, qui publiait à sa place sans RevenueCat, s'est arrêté aussi.
+2. **Achats comptés deux fois dans PostHog.** Depuis le 15/12 à 17h59, le relais Supabase envoie aussi les achats, alors que l'app les envoie déjà. Cockpit additionnait les deux dans « PostHog, tunnel d'hier » (Outils) et dans les achats directs par porte du paywall. Les ventes et le revenu, qui viennent des stores, n'étaient pas touchés.
+3. **Ventes App Store toujours en panne** : Apple répond par une erreur 500, dernier succès le 12/12 à 23h30. Les téléchargements s'arrêtent au 11/12. Les classements, eux, remarchent.
+4. **Ce PC plante** : Windows a gardé la trace de plusieurs écrans bleus, et le PC s'est coupé net 3 fois le 15/12 (03h33, 12h19, 12h52). Cockpit est prévu pour s'ouvrir au démarrage, mais il ne tournait pas ; cause non trouvée.
+
+### Corrigé
+
+- **Cockpit relancé sur ce PC** (il s'est mis à jour en 0.2.47). Publication repartie à 00h50, avec abonnés, MRR et revenu à jour. Les morceaux de l'accès complet d'Adam sont là, sauf celui du Plan : le Plan de ce PC est vide (ses sauvegardes aussi), et celui qu'Adam voyait venait sans doute de l'autre ordinateur (question 3).
+- **Achats PostHog comptés une seule fois** : la copie de l'app est écartée à partir du 15/12 à 17h59. Vérifié sur la journée du 15/12 : 11 achats réussis dans PostHog, 11 dans Supabase (achats lancés : 48 et 46). Test ajouté. Commit 316267f, publié en **Cockpit 0.2.48** (installeurs fabriqués par GitHub, à prendre avec « Actualiser »).
+
+### À prévoir quand la 2.2.11 sortira
+
+- « Design 1 / Design 2 attribué » (Suivi) tombera à 0 : l'app n'envoie plus `paywall_design_assigned`.
+- Cockpit ignore encore les nouvelles mesures : `paywall_step_viewed`, `paywall_tap`, le nom du paywall (`paywall_version`), et la santé de l'app (`client_error_caught`, `empty_state_shown`, `image_load_failed`, `slow_load`).
+
+### Questions pour Adam / Grégoire
+
+1. **Test croix × prix** : l'app précise que seuls les appareils tirés par le serveur comptent dans le test. Cockpit (« Test de la semaine ») compte aussi ceux tirés hors ligne et les anciens appareils. Faut-il ne garder que ceux du serveur ? Sans effet aujourd'hui, à trancher avant la sortie de la 2.2.11.
+2. **Import Adapty du 14/12** : faut-il ignorer les 121 résiliations et 74 incidents de paiement arrivés en bloc à 16h53 ? Ils gonflent toujours le 14/12.
+3. **Quel autre ordinateur publiait jusqu'au 15/12 à 01h29 ?** S'il se rouvre, il peut de nouveau remplacer les chiffres complets par les siens, sans RevenueCat. Et si c'est lui qui contient le Plan, il faut le recopier sur ce PC pour qu'Adam le retrouve.
+4. **Rapports de ventes Apple** : le numéro de vendeur 93981547 et l'accord « Paid Apps » sont-ils toujours bons ?
+
 ## 15/12/2026
 
 Contrôle fait à 00h20 (23h20 UTC le 14/12). Branche de l'app lue : **`unified-ios-android`** (25dc44d2, 14/12 23h43), plus récente que `adapty-unified` (b7881a56, 14/12) et qui la contient en entier. Nouveau depuis hier : paywall de Noam (prix par pays, A/B, 5 langues), onboarding d'Adam (mascotte, contenu US).

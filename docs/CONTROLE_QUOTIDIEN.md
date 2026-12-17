@@ -2,6 +2,50 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 17/12/2026
+
+Contrôle fait entre 00h12 et 02h (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (5875e4eb, 17/12 00h04) : elle contient tout `adapty-unified` et 219 commits de plus. Les clients sont toujours en 2.2.10 ; la 2.2.11 ne tourne que sur des appareils de test.
+
+### Conforme
+
+- **Événements** : ceux du parcours principal arrivent (24 h : `onboarding_step_viewed` 6 904, `paywall_shown` 446, `scan_completed` 591, `purchase_started` 45, `trial_started` 5, `purchase_completed` 5). Depuis hier, aucun événement retiré de l'app.
+- **Étapes du paywall** : mêmes noms, y compris dans les essais de la 2.2.11.
+- **Abonnés** : 317 abonnés, 51 essais et 3 164 $ de MRR brut, lus chez RevenueCat seul. Les chiffres Adapty restent à part.
+- **Adapty** : dernier événement le 16/12 à 21h01, source lue sans erreur.
+- **Produits** : ventes récentes sur `zest_premium_monthly`, `zest_premium_annual` et `zest_premium_annual_winback`, tous reconnus.
+- **Calculs du serveur** : aucun échec sur 24 h.
+
+### Écarts trouvés
+
+1. **Adam voyait de nouveau des chiffres vieux de 22 h.** Cockpit s'est arrêté sur ce PC le 16/12 à 01h52, peu après le contrôle d'hier. Cause non prouvée ; il avait été relancé depuis la session du contrôle et a pu se fermer avec elle.
+2. **Une résiliation et une fin d'essai comptées deux fois** (même personne, paiement refusé). RevenueCat et Adapty les datent à 32 h d'écart, et Cockpit ne rapprochait que les lignes à moins d'un jour.
+3. **Ventes App Store toujours en panne** : erreur 500 d'Apple, dernier succès le 12/12 à 23h30.
+4. **Version Mac toujours pas fabriquée** : GitHub n'a pas fourni de machine Mac (2 essais cette nuit, comme pour la 0.2.47 et la 0.2.48). Un Cockpit sur Mac reste en 0.2.46.
+
+### Corrigé
+
+- **Cockpit relancé à 00h29**, cette fois indépendamment de la session. Publication repartie, encore à jour à 01h55. Les morceaux de l'accès complet d'Adam sont là, sauf le Plan, vide sur ce PC.
+- **Doublons Adapty / RevenueCat** : rapprochés jusqu'à 3 jours d'écart. Déjà actif côté serveur : plus aucun doublon depuis l'import du 14/12. Test ajouté, 243 tests passent. Commit 8959949, publié en **Cockpit 0.2.49** pour Windows.
+
+### Reste à faire
+
+- **Cliquer « Actualiser » sur le Cockpit de ce PC** : il tourne encore en 0.2.47. D'ici là, il lui manque la correction d'hier (achats PostHog en double) et la partie locale de celle de cette nuit, et c'est lui qui publie pour Adam.
+- **Version Mac** : à relancer plus tard avec `gh run rerun 49941101328 --failed -R gregbusinesse-cell/cockpit-rs`.
+
+### À prévoir quand la 2.2.11 sortira
+
+- Les points d'hier restent valables (`paywall_design_assigned` disparaît, `paywall_step_viewed` et `paywall_tap` pas encore lus).
+- Cockpit ignore aussi la réponse à la demande de suivi iPhone (`att_answered`), les ajouts et retraits du catalogue (`catalog_added`, `catalog_removed`) et la version de paywall choisie par Adapty (`pw_adapty_test`, `pw_adapty_variant`).
+- Adapty pourra faire sauter des pages de l'onboarding et du paywall. Une étape qui tombe à 0 pourra donc être un réglage, pas une panne.
+
+### Questions pour Adam / Grégoire
+
+1. **La prochaine version facture-t-elle avec Adapty ?** Un build Adapty est prêt (`ios-release-adapty`). Cockpit prend abonnés, essais et MRR chez RevenueCat seul : il faut décider avant la sortie d'où ils viendront, sinon de nouveaux abonnés risquent de manquer.
+2. **Import Adapty du 14/12** : faut-il ignorer les résiliations (115) et incidents de paiement (74) arrivés en bloc ? Ils gonflent toujours le 14/12.
+3. **Test croix × prix** : ne garder que les appareils tirés par le serveur ? À trancher avant la 2.2.11.
+4. **Quel autre ordinateur publiait jusqu'au 15/12 ?** C'est peut-être lui qui contient le Plan.
+5. **Rapports de ventes Apple** : le numéro de vendeur et l'accord « Paid Apps » sont-ils toujours bons ?
+
 ## 16/12/2026
 
 Contrôle fait entre 00h12 et 01h (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (c13a5db4, 16/12 00h10) : elle contient tout `adapty-unified` et 123 commits de plus. Cette version (2.2.11) n'est pas encore chez les clients : ils ont la 2.2.10.

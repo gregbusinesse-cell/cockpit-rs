@@ -268,7 +268,8 @@ async fn lire_table(b: &Business, cle: &str, ctx: &Contexte, chemin: &str) -> Re
 }
 
 /// Écarte les lignes Adapty qui recopient une ligne RevenueCat : même type, même produit (sans le suffixe Play `:monthly`)
-/// et même transaction d'origine, ou même personne (`user_id` ou `app_user_id`) à un jour près. Adapty n'envoie pas
+/// et même transaction d'origine, ou même personne (`user_id` ou `app_user_id`) à trois jours près (paiement refusé :
+/// RevenueCat date la résiliation du refus, Adapty de la fin de la relance, 32 h plus tard le 16/12/2026). Adapty n'envoie pas
 /// toujours `original_transaction_id` (14/12/2026 : jamais), d'où la personne en repli.
 pub(super) fn sans_doublons_adapty(lignes: &[Map<String, Value>]) -> Vec<&Map<String, Value>> {
     let produit = |r: &Map<String, Value>| texte(r, "product_id").map(|p| p.split(':').next().unwrap_or_default().to_string());
@@ -277,7 +278,7 @@ pub(super) fn sans_doublons_adapty(lignes: &[Map<String, Value>]) -> Vec<&Map<St
     let double = |a: &Map<String, Value>| rc.iter().any(|r| {
         meme(a, r, "type") && produit(a) == produit(r)
             && (meme(a, r, "original_transaction_id") || meme(a, r, "user_id") || meme(a, r, "app_user_id"))
-            && instant(a.get("event_at")).zip(instant(r.get("event_at"))).is_some_and(|(x, y)| (x - y).abs() <= 86_400)
+            && instant(a.get("event_at")).zip(instant(r.get("event_at"))).is_some_and(|(x, y)| (x - y).abs() <= 3 * JOUR)
     });
     lignes.iter().filter(|r| texte(r, "provider").as_deref() != Some("adapty") || !double(r)).collect()
 }

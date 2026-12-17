@@ -150,9 +150,14 @@ fn adapty_recopie_de_revenuecat_comptee_une_fois() {
         // Même personne mais autre jour : gardé (vrai nouvel événement).
         l(serde_json::json!({"provider": "adapty", "type": "RENEWAL", "product_id": "zest_premium_monthly", "user_id": "u1",
             "event_at": "2027-01-14T16:02:03+00:00"})),
+        // Essai au paiement refusé : les deux dates s'écartent de 32 h (cas réel du 16/12/2026) : écarté.
+        l(serde_json::json!({"provider": "revenuecat", "type": "EXPIRATION", "product_id": "zest_premium_monthly", "user_id": "u4",
+            "app_user_id": "rc4", "original_transaction_id": "tx4", "event_at": "2026-12-16T06:23:06.909+00:00"})),
+        l(serde_json::json!({"provider": "adapty", "type": "EXPIRATION", "product_id": "zest_premium_monthly", "user_id": "u4",
+            "app_user_id": "rc4", "event_at": "2026-12-14T22:46:28+00:00"})),
     ];
     let gardees = super::sans_doublons_adapty(&lignes);
     let fournisseurs: Vec<&str> = gardees.iter().map(|r| r["provider"].as_str().unwrap()).collect();
-    assert_eq!(fournisseurs, ["revenuecat", "revenuecat", "adapty", "adapty"]);
+    assert_eq!(fournisseurs, ["revenuecat", "revenuecat", "adapty", "adapty", "revenuecat"]);
     assert_eq!(gardees[2]["type"], "INITIAL_PURCHASE");
 }

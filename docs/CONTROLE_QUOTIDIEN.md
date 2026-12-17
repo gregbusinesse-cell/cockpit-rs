@@ -2,6 +2,42 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 18/12/2026
+
+Contrôle fait entre 00h10 et 00h30 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (98bc7df4, 17/12 à minuit) : elle contient tout `adapty-unified` et 64 commits de plus depuis hier. Les clients ont toujours la 2.2.10 (et quelques 2.2.9) ; la 2.2.11 ne tourne que sur un appareil de test.
+
+### Conforme
+
+- **Événements** : ceux du parcours principal arrivent (24 h : `onboarding_step_viewed` 5 486, `onboarding_completed` 144, `paywall_shown` 384, `scan_completed` 485, `purchase_started` 23, `trial_started` 4, `purchase_completed` 4). Depuis hier, l'app n'a retiré ni renommé aucun événement, aucune étape d'onboarding ni de paywall.
+- **Abonnés** : 318 abonnés et 47 essais en cours, lus chez RevenueCat seul. Les chiffres Adapty restent à part : pas de double compte.
+- **Adapty** : dernier événement le 17/12 à 22h10 (12 en 48 h), source lue sans erreur.
+- **Produits** : ventes récentes sur `zest_premium_monthly` et `zest_premium_annual`, reconnus. Les autres produits de l'app (prix testés, Famille, sans essai) sont aussi reconnus : Cockpit les range en mensuel ou annuel d'après leur nom.
+- **Sources** : toutes les sources configurées ont réussi cette nuit, sauf les ventes App Store (point 2).
+
+### Écarts trouvés
+
+1. **Adam voyait de nouveau des chiffres vieux de 20 h.** Cockpit s'est arrêté sur ce PC le 17/12 vers 03h55. Le PC n'a pas redémarré et Windows n'a enregistré aucun plantage : Cockpit a donc été fermé. C'est la troisième nuit de suite. Cause non trouvée : aucun script de ce PC ne le ferme.
+2. **Ventes App Store toujours en panne** : erreur 500 d'Apple, dernier succès le 12/12 à 23h30.
+3. **Ce PC avait encore Cockpit 0.2.48** : la 0.2.49 d'hier (doublons Adapty / RevenueCat) n'était pas installée.
+
+### Corrigé
+
+- **Cockpit 0.2.49 installé sur ce PC et relancé** à 00h15, lancé par Windows et plus par la session. Publication repartie à 00h19, avec abonnés et indicateurs à jour. Les morceaux de l'accès complet d'Adam sont là (avis, À traiter, fil, réglages) ; le Plan est toujours vide sur ce PC.
+- **Version Mac 0.2.49 relancée** sur GitHub (en attente d'une machine Mac).
+- Pas de correction de code cette nuit : aucun écart sûr dans les chiffres.
+
+### À prévoir quand la 2.2.11 sortira
+
+- Chaque événement portera la version de l'onboarding (`onboarding_version`, ex. `z-2026-12-17`), jusqu'au paywall et à l'achat. Cockpit ne la lit pas encore : il pourra comparer les versions de l'onboarding.
+- L'offre après un scan ne s'affichera plus qu'une fois, au premier scan (au lieu de chaque fois) : les paywalls affichés baisseront, c'est voulu.
+- Les points d'hier restent valables (`paywall_step_viewed`, `paywall_tap`, `att_answered`, `catalog_added`, `catalog_removed`, `pw_adapty_test`, `pw_adapty_variant` pas encore lus ; `paywall_design_assigned` disparaît).
+
+### Questions pour Adam / Grégoire
+
+1. **Cockpit se ferme chaque nuit sur ce PC** : peut-on ajouter une tâche Windows qui le relance toutes les 15 minutes s'il est fermé ? Je ne l'ai pas fait, car c'est un réglage permanent du PC.
+2. **La prochaine version facture-t-elle avec Adapty ?** Abonnés, essais et MRR viennent toujours de RevenueCat seul : il faut choisir leur source avant la sortie.
+3. **Import Adapty du 14/12, test croix × prix, autre ordinateur qui publiait, rapports de ventes Apple** : les questions d'hier restent ouvertes.
+
 ## 17/12/2026
 
 Contrôle fait entre 00h12 et 02h (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (5875e4eb, 17/12 00h04) : elle contient tout `adapty-unified` et 219 commits de plus. Les clients sont toujours en 2.2.10 ; la 2.2.11 ne tourne que sur des appareils de test.

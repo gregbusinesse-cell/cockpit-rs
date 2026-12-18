@@ -44,6 +44,14 @@ fn onboarding_compte_debuts_et_abandon_par_ecran() {
 }
 
 #[test]
+fn onboarding_nomme_la_page_pays() {
+    // page ajoutée à l'app le 18 déc. 2026, à la place d'« Enchanté »
+    let evs = (0..4).map(|dev| avec(ev(dev, T - 10 * H, "onboarding_step_viewed", "DE"), Some("z_country"), None, None, Some(7.0))).collect();
+    let v = calcul(&Donnees { evs, ..Default::default() });
+    assert_eq!(v["vues"]["*"]["onboarding"]["etapes"][0]["nom"], "Pays");
+}
+
+#[test]
 fn paywall_convertit_par_type_et_ignore_le_moins_50() {
     let evs = vec![
         avec(ev(1, T - 5 * H, "paywall_shown", "FR"), Some("flow_da1"), Some("hard"), None, None),

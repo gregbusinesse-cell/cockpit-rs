@@ -278,11 +278,11 @@ export const ECRANS_OB = {
   g_pIntro: "Présentation grossesse", g_toxo: "Toxoplasmose", g_doubts: "Doutes", g_cravings: "Envies", g_firstQ: "Première question",
   // 2.2.10 (z_…)
   z_splash: "Ouverture", z_hello: "Bonjour", z_restrictions: "Choix des restrictions", z_restriction: "Restriction choisie",
-  z_name: "Prénom", z_nice: "Enchanté", z_forWho: "Pour qui", z_since: "Depuis quand", z_feel: "Ressenti", z_noMore: "Fini les doutes",
-  z_noMoreReply: "Réponse fini les doutes", z_dietitians: "Diététiciennes", z_ready: "Prêt", z_why: "Pourquoi", z_looks: "Aperçu",
+  z_name: "Prénom", z_nice: "Enchanté", z_country: "Pays", z_forWho: "Pour qui", z_since: "Depuis quand", z_feel: "Ressenti", z_noMore: "Fini les doutes",
+  z_noMoreReply: "Réponse fini les doutes", z_dietitians: "Diététiciennes", z_expert: "L'experte", z_ready: "Prêt", z_why: "Pourquoi", z_looks: "Aperçu",
   z_specialty: "Spécialité", z_reviews: "Avis", z_aisle: "Rayon", z_product: "Produit", z_days: "Jours", z_hours: "Heures",
   z_shelf: "Étagère", z_analysis: "Analyse", z_trap: "Piège", z_store: "Magasin", z_people: "Personnes", z_recipes: "Recettes",
-  z_cooking: "Cuisine", z_everywhere: "Partout", z_withZest: "Avec Zest", z_commit: "Engagement",
+  z_cooking: "Cuisine", z_everywhere: "Partout", z_plan: "Plan proposé", z_withZest: "Avec Zest", z_commit: "Engagement",
 };
 
 function onboarding(t, d) {

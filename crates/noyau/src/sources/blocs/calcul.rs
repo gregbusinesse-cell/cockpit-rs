@@ -71,7 +71,7 @@ const NOMS_ETAPES: &[(&str, &str)] = &[
     ("toxo", "Toxoplasmose"), ("doubts", "Doutes"), ("cravings", "Envies"), ("firstQ", "Première question"), ("age", "Âge"),
     ("expert", "Expert"),
     // 2.2.10 (`z_…`)
-    ("splash", "Ouverture"), ("restriction", "Restriction choisie"), ("nice", "Enchanté"), ("forWho", "Pour qui"),
+    ("splash", "Ouverture"), ("restriction", "Restriction choisie"), ("nice", "Enchanté"), ("country", "Pays"), ("forWho", "Pour qui"),
     ("since", "Depuis quand"), ("dietitians", "Diététiciennes"), ("noMoreReply", "Réponse plus jamais"), ("ready", "Prêt"),
     ("why", "Pourquoi"), ("looks", "Aperçu"), ("specialty", "Spécialité"), ("reviews", "Avis"), ("aisle", "Rayon"),
     ("product", "Produit"), ("days", "Jours"), ("hours", "Heures"), ("shelf", "Étagère"), ("analysis", "Analyse"),

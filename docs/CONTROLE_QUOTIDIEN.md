@@ -2,6 +2,45 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 19/12/2026
+
+Contrôle fait entre 00h12 et 00h50 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (0cef3751, 18/12 au soir) : elle contient tout `adapty-unified`. Les clients ont toujours la 2.2.10 (et quelques 2.2.9) ; la 2.2.11 ne tourne que sur 6 appareils de test.
+
+### Conforme
+
+- **Événements** : ceux du parcours principal arrivent (24 h : `onboarding_step_viewed` 5 093, `onboarding_completed` 137, `paywall_shown` 390, `scan_completed` 490, `purchase_started` 40, `trial_started` 11, `purchase_completed` 12). Depuis hier, l'app n'a retiré aucun événement.
+- **Abonnés** : 317 abonnés, 51 essais en cours et 3 137 $ de MRR brut, lus chez RevenueCat seul.
+- **Adapty** : dernier événement le 18/12 à 23h13, source lue sans erreur. Sur 6 jours, aucun achat, renouvellement ou arrêt compté deux fois avec RevenueCat.
+- **Produits** : ventes récentes sur `zest_premium_monthly` et `zest_premium_annual`, reconnus.
+- **Calculs du serveur** : aucun échec sur 24 h.
+- **Version Mac 0.2.49** : fabriquée.
+
+### Écarts trouvés
+
+1. **Adam voyait des chiffres vieux de 20 h.** Cette fois la cause est trouvée : le PC a été **éteint depuis le menu Démarrer le 18/12 à 03h48**, ce qui ferme Cockpit. À la réouverture de session (12h51), **Windows ne l'a pas relancé** : d'après son journal, il n'a pas essayé. L'inscription « ouvrir au démarrage » semble n'exister que dans la copie de réglages propre à l'app Claude.
+2. **Nouvelle page « Pays » dans l'onboarding** (18/12) : elle remplace « Enchanté ». Cockpit ne la connaissait pas.
+3. **Changements de langue** : Cockpit disait que l'app ne les envoyait pas. C'est faux : 35 en 7 jours.
+4. **Ventes App Store toujours en panne** : erreur 500 d'Apple, dernier succès le 12/12 à 23h30.
+
+### Corrigé
+
+- **Cockpit relancé** à 00h13. Publication repartie à 00h22, encore à jour à 00h38. Les morceaux de l'accès complet d'Adam sont là (avis, À traiter, fil, réglages) ; le Plan est toujours vide sur ce PC.
+- **Page « Pays »** nommée partout, avec le pays choisi et les pays demandés mais pas encore ouverts. Les 7 pays de l'app ont aussi leur nom dans Suivi.
+- **Changements de langue** : la mention fausse est retirée.
+- Test ajouté, 244 tests passent. Publié en **Cockpit 0.2.50**.
+
+### À prévoir quand la 2.2.11 sortira
+
+- **Les paywalls affichés vont beaucoup baisser** : après un scan, l'app ne montrera plus de paywall, seulement le cadeau. Aujourd'hui, la fermeture d'un scan représente 178 des 390 paywalls affichés par jour. C'est voulu.
+- La page « Pays » décale d'un rang les pages suivantes : le temps que les deux versions cohabitent, certaines pages apparaîtront sur deux lignes dans l'entonnoir.
+- Les points des jours précédents restent valables (`onboarding_version`, `paywall_step_viewed`, `paywall_tap`, `att_answered`, `catalog_added`, `catalog_removed`, `pw_adapty_test`, `pw_adapty_variant` pas encore lus). S'y ajoutent des mesures autour du produit introuvable (`introuvable_shown`, `notify_later`, `free_choice`) et de la caméra (`scan_camera_watchdog`).
+
+### Questions pour Adam / Grégoire
+
+1. **Abonnés de la prochaine version : d'où doivent-ils venir ? C'est devenu urgent.** Depuis le 17/12, la version Shorebird facture aussi avec Adapty par défaut (décision d'Adam). Cockpit lit abonnés, essais et MRR chez RevenueCat seul, et son compte d'abonnés Adapty n'est pas utilisable (il affiche -1). Sans choix avant la sortie, les nouveaux abonnés risquent de manquer.
+2. **Démarrage de Cockpit avec Windows** : Grégoire, d'accord pour l'inscrire pour de bon sur ce PC ? Je ne l'ai pas fait, car c'est un réglage permanent. PC éteint, les chiffres d'Adam resteront figés dans tous les cas.
+3. **Import Adapty du 14/12, test croix × prix, autre ordinateur qui publiait, rapports de ventes Apple** : questions toujours ouvertes.
+
 ## 18/12/2026
 
 Contrôle fait entre 00h10 et 00h30 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (98bc7df4, 17/12 à minuit) : elle contient tout `adapty-unified` et 64 commits de plus depuis hier. Les clients ont toujours la 2.2.10 (et quelques 2.2.9) ; la 2.2.11 ne tourne que sur un appareil de test.

@@ -2,6 +2,54 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 20/12/2026
+
+Contrôle fait entre 00h12 et 01h05 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (eff721d2, 19/12 au soir) : elle contient tout `adapty-unified`, et 37 commits de plus depuis hier. Les clients ont toujours la 2.2.10 (et quelques 2.2.9) ; la 2.2.11 ne tourne que sur des appareils de test.
+
+### À traiter en premier
+
+**Les ventes Android n'arrivent plus depuis le 16/12 à 09h57.** Ce jour-là, Zest est passée sur le compte Google Play de My Star LLC, et RevenueCat n'a pas été autorisé sur ce nouveau compte. Il ne peut donc plus vérifier les achats Android.
+
+- L'app a vu **5 essais Android** du 17 au 19/12 ; RevenueCat et Cockpit en comptent 0.
+- **Chiffres Android faux depuis le 16/12** : essais, revenu et ventes à 0 ; abonnés (59) et essais en cours (10) figés. Les totaux iPhone + Android sont donc faux aussi.
+- **Risque non vérifié** : Google rembourse un achat qui n'est pas confirmé sous 3 jours. À regarder dans les commandes Google Play pour ces 5 personnes.
+- **Ce n'est pas corrigé** : il faut donner un accès dans la Play Console (question 1).
+
+### Conforme
+
+- **Événements** : ceux du parcours principal arrivent (24 h : `onboarding_step_viewed` 12 112, `onboarding_completed` 338, `paywall_shown` 700, `scan_completed` 875, `purchase_started` 41, `trial_started` 7, `purchase_completed` 7). Depuis hier, aucun événement ajouté ni retiré dans l'app.
+- **Forte hausse hier** : 306 appareils ont fini l'onboarding, contre 136 la veille. Elle est répartie sur la journée, iPhone et Android, surtout en France : rien n'indique un double compte.
+- **Abonnés iPhone** : 253, lus chez RevenueCat seul. Les 6 essais iPhone d'hier sont les mêmes dans l'app et chez RevenueCat. Total affiché : 313 abonnés, 53 essais en cours, 3 071 $ de MRR brut (part Android figée, voir plus haut).
+- **Adapty** : dernier événement le 19/12 à 18h36, source lue sans erreur. Sur 7 jours, aucun événement compté deux fois avec RevenueCat.
+- **Produits** : les produits vendus ces 3 derniers jours sont reconnus.
+- **Calculs du serveur** : aucun échec sur 24 h.
+
+### Autres écarts trouvés
+
+1. **Cockpit s'est arrêté à 22h25** : Adam a vu des chiffres vieux de 2 h. Cause très probable : Cockpit avait été ouvert depuis l'app Claude, et celle-ci a redémarré à 22h27. Il se ferme alors avec elle.
+2. **Téléchargements Google Play arrêtés au 13/12** : Cockpit ne lit que les rapports de l'ancien compte Google Play (question 2). Les installations mesurées par l'app, elles, continuent.
+3. **Ventes App Store toujours en panne** : erreur 500 d'Apple, dernier succès le 12/12 à 23h30.
+4. **Création d'un autre Zest** : ses pages étaient mélangées à celles de l'onboarding dans Suivi.
+
+### Corrigé
+
+- **Cockpit relancé** par le Bureau Windows, sans lien avec l'app Claude. Publication encore à jour à 00h59. Les morceaux de l'accès complet d'Adam sont là (avis, À traiter, fil, réglages) ; le Plan est toujours vide sur ce PC.
+- **Création d'un autre Zest** : elle a son propre tableau dans Suivi. Test ajouté ; les 244 tests Rust et les 35 tests des écrans passent. Commit 69049ea, publié en **Cockpit 0.2.51** (Windows et Mac fabriqués). Ce PC tourne encore en 0.2.50 : cliquer « Actualiser ».
+
+### À prévoir quand la 2.2.11 sortira
+
+- **Testeurs payés** : chacun doit scanner 100 produits. Avec la version des stores, leurs scans ne seront pas marqués comme tests et gonfleront les chiffres.
+- Les réponses « Fini les doutes » et « Ressenti » données en créant un autre Zest portent le même nom que celles de l'onboarding : elles s'y ajouteront.
+- Les points des jours précédents restent valables.
+
+### Questions pour Adam / Grégoire
+
+1. **Grégoire, d'accord pour autoriser RevenueCat sur le nouveau compte Google Play ? Urgent.** La demande t'avait été faite le 17/12. Dans la Play Console de My Star LLC, « Utilisateurs et autorisations » : inviter le compte de service de RevenueCat avec trois droits (infos de l'app, données financières, commandes et abonnements), puis « Check credentials » dans RevenueCat.
+2. **D'accord pour que Cockpit lise aussi les rapports du nouveau compte Google Play ?** Il lui faut une clé avec le droit de lire les rapports.
+3. **Abonnés de la prochaine version** : d'où doivent-ils venir, Adapty ou RevenueCat ? Le compte d'abonnés Adapty reste inutilisable (il affiche -2).
+4. **Testeurs payés** : faut-il les écarter des chiffres ?
+5. **Démarrage de Cockpit avec Windows, import Adapty du 14/12, test croix × prix, autre ordinateur qui publiait, rapports de ventes Apple** : questions toujours ouvertes.
+
 ## 19/12/2026
 
 Contrôle fait entre 00h12 et 00h50 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (0cef3751, 18/12 au soir) : elle contient tout `adapty-unified`. Les clients ont toujours la 2.2.10 (et quelques 2.2.9) ; la 2.2.11 ne tourne que sur 6 appareils de test.

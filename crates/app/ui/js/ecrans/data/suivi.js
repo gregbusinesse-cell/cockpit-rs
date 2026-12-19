@@ -4,6 +4,7 @@
 
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, lisible, table, tri, cartes, note, ECRANS_OB } from "./nouveau.js";
+import { nomNouveauZest } from "./noms_onboarding.js";
 import { brefSuivi } from "../en_bref.js";
 import { enBref } from "../../composants.js";
 
@@ -72,8 +73,11 @@ function onboarding(x) {
     const n = l.reduce((t, c) => t + (c.n ?? 0), 0);
     return { n: n || null };
   };
-  const anciennes = x.cles("onboarding_step_viewed").filter((k) => !k.startsWith("z_"))
+  const anciennes = x.cles("onboarding_step_viewed").filter((k) => !k.startsWith("z_") && !nomNouveauZest(k))
     .map((k) => [ECRANS_OB[k] ?? lisible(k), x.de("onboarding_step_viewed", k)])
+    .sort((a, b) => (b[1].n ?? 0) - (a[1].n ?? 0));
+  const nouveauZest = x.cles("onboarding_step_viewed").filter(nomNouveauZest)
+    .map((k) => [nomNouveauZest(k), x.de("onboarding_step_viewed", k)])
     .sort((a, b) => (b[1].n ?? 0) - (a[1].n ?? 0));
   return [
     cartesZ([["Onboarding fini", x.de("onboarding_completed"), "toutes versions"], ["Arrivés au paywall", x.de("onboarding_reached_paywall"), "toutes versions"], ["Restrictions enregistrées", x.de("restrictions_set"), "toutes versions"]]),
@@ -83,6 +87,7 @@ function onboarding(x) {
       [["piege", "Carte piège"], ["compatible", "Carte compatible"]].map(([id, nom]) => [nom, principal(x.de("onboarding_tap", "z_trap|trap_card=" + id))])),
     compte("Réponses envoyées", [["« Fini les doutes »", x.de("onboarding_answered", "z_no_more")], ["Ressenti", x.de("onboarding_answered", "z_feel")]]),
     compte("Onboarding des versions en magasin", anciennes.length ? anciennes : [["Toutes les pages", null]], "ce que les versions actuelles envoient"),
+    compte("Création d'un autre Zest, depuis l'app", nouveauZest.length ? nouveauZest : [["Toutes les pages", null]], "hors onboarding : la personne a déjà un compte"),
   ];
 }
 

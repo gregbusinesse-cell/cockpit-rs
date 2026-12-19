@@ -8,6 +8,8 @@ import { nomPays, boutonsPays } from "./pays.js";
 import { brefNouveau } from "../en_bref.js";
 import { menuChoix } from "../app/outils.js";
 import { enBref } from "../../composants.js";
+import { lisible, ECRANS_OB } from "./noms_onboarding.js";
+export { lisible, ECRANS_OB };
 
 // les tableaux (colonnes triables, lignes dépliables) vivent dans tableau.js ; les écrans de Data les prennent ici
 export { table, tableArbre, tri };
@@ -27,10 +29,6 @@ export const nb = (v) => Math.round(v ?? 0).toLocaleString("fr-FR");
 export const dec = (v, d = 1) => (v ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d });
 export const euros = (v, d = 0) => dec(v, d) + " €";
 export const duree = (s) => (s == null ? "" : s < 90 ? nb(s) + " s" : s < 5400 ? dec(s / 60) + " min" : dec(s / 3600) + " h");
-export const lisible = (s) => {
-  const t = String(s ?? "").replace(/^[gz]_/, "").replace(/_/g, " ").replace(/([a-zé])([A-Z])/g, "$1 $2").toLowerCase();
-  return t.charAt(0).toUpperCase() + t.slice(1);
-};
 
 /** « 12,3 % (45 sur 366) », grisé quand la base est trop petite ; rien sans base. */
 function taux(n, base) {
@@ -269,22 +267,6 @@ function bugs(t) {
 }
 
 // ───────── les sections ─────────
-export const ECRANS_OB = {
-  g_floHello: "Bonjour", g_floClaim: "Promesse", g_whom: "Pour qui", g_name: "Prénom", g_hello: "Salutation",
-  g_source: "Comment il a connu Zest", g_restrictions: "Choix des restrictions", g_gWelcome: "Introduction",
-  g_pWelcome: "Introduction grossesse", g_question: "Question", g_feel: "Ressenti", g_answer: "Réponse de Zest",
-  g_gWorry: "Inquiétude", g_worry: "Inquiétude", g_noMore: "Fini les doutes", g_analyse: "Analyse", g_plan: "Plan proposé",
-  g_commit: "Engagement", g_launch: "Lancement", g_weeks: "Semaines de grossesse", g_weeksConfirm: "Semaines confirmées",
-  g_pIntro: "Présentation grossesse", g_toxo: "Toxoplasmose", g_doubts: "Doutes", g_cravings: "Envies", g_firstQ: "Première question",
-  // 2.2.10 (z_…)
-  z_splash: "Ouverture", z_hello: "Bonjour", z_restrictions: "Choix des restrictions", z_restriction: "Restriction choisie",
-  z_name: "Prénom", z_nice: "Enchanté", z_country: "Pays", z_forWho: "Pour qui", z_since: "Depuis quand", z_feel: "Ressenti", z_noMore: "Fini les doutes",
-  z_noMoreReply: "Réponse fini les doutes", z_dietitians: "Diététiciennes", z_expert: "L'experte", z_ready: "Prêt", z_why: "Pourquoi", z_looks: "Aperçu",
-  z_specialty: "Spécialité", z_reviews: "Avis", z_aisle: "Rayon", z_product: "Produit", z_days: "Jours", z_hours: "Heures",
-  z_shelf: "Étagère", z_analysis: "Analyse", z_trap: "Piège", z_store: "Magasin", z_people: "Personnes", z_recipes: "Recettes",
-  z_cooking: "Cuisine", z_everywhere: "Partout", z_plan: "Plan proposé", z_withZest: "Avec Zest", z_commit: "Engagement",
-};
-
 function onboarding(t, d) {
   const i = d.v("tous", "installs");
   const marches = [["Installs", "installs"], ["Onboarding fini", "onboarding_fini"], ["Paywall vu", "paywall_vu"], ["Achat lancé", "achat_lance"], ["Essai ou achat réussi", "achat_reussi"], ["A payé", "payant"]];

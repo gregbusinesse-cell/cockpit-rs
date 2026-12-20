@@ -2,6 +2,44 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 21/12/2026
+
+Contrôle fait entre 00h12 et 00h40 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (06ed48de, 20/12 à 13h46) : elle contient tout `adapty-unified`. **Nouveau : la 2.2.11 iPhone est chez les clients** (145 appareils en 24 h, pas des tests). Android reste en 2.2.10.
+
+### À traiter en premier
+
+1. **Aucun essai iPhone enregistré le 20/12** (5 à 8 par jour avant). Avec la 2.2.11, le paywall envoie surtout vers le **paiement web** : 11 achats lancés « web », 1 seul « App Store ». Résultat : **1 seul essai** (Stripe, annulé 4 h après), 0 achat App Store, 0 chez Adapty. La 2.2.10 iPhone n'a fait aucun essai non plus ce jour-là (15 lancés, 15 annulés). À regarder côté app : le paiement web a-t-il échoué pour les 10 autres ? L'app ne dit pas ce qu'ils sont devenus.
+2. **Adapty n'a jamais envoyé un seul nouvel essai ou achat** depuis son branchement le 14/12 : seulement des renouvellements, annulations et expirations d'abonnés existants. La traduction des noms d'Adapty est pourtant prête côté serveur. Tant qu'aucun achat ne passe par Adapty, les ventes de la 2.2.11 n'arrivent que par Stripe (via RevenueCat).
+3. **Ventes Android toujours absentes** depuis le 16/12 (RevenueCat pas autorisé sur le compte Google Play de My Star LLC) : 1 essai Android vu par l'app le 20/12, 0 chez RevenueCat.
+
+### Conforme
+
+- **Événements** : ceux du parcours principal arrivent (24 h : `onboarding_step_viewed` 11 816, `onboarding_completed` 325, `paywall_shown` 674, `scan_completed` 633, `purchase_started` 49). L'app émet toujours `trial_started` et `purchase_completed`.
+- **Changements d'hier dans l'app** : plus d'écran « Ne manquez rien », plus de case « offres » au départ, plus de cadeau en quittant Zest Premium ni après 2 minutes. Aucun nom d'événement lu par Cockpit n'a changé. Les lignes « cadeau en quittant Premium » et « offre après 2 minutes » vont descendre à 0 avec la 2.2.11 : c'est voulu.
+- **Produits** : les nouveaux produits de la 2.2.11 (`annual_5999_trial7`, `annual_7999_trial7`, `monthly_notrial`, `annual_winback`) sont reconnus par Cockpit (annuel, mensuel, -50 %).
+- **Pas de double compte** RevenueCat + Adapty depuis le 15/12. Les seuls doublons possibles viennent de l'import du 14/12 (question déjà ouverte).
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple depuis le 12/12). Morceaux de l'accès complet d'Adam présents (avis, À traiter, fil, réglages).
+
+### Autres écarts trouvés
+
+1. **Cockpit ne tournait plus** : dernière collecte et dernière publication le 20/12 à 04h23, au moment où le PC s'est mis en veille. Adam a vu des chiffres vieux de près de 20 h.
+2. **Les essais payés sur le web depuis un iPhone ne comptent pas dans « iPhone »** : Cockpit les range à part (« web »). Avec la 2.2.11, une bonne partie des ventes iPhone passera par là (question 1).
+3. **Le produit Stripe** (`prod_VVn9RSjBXI7xtP`) n'est pas reconnu comme annuel ou mensuel dans les tableaux des paywalls (question 2).
+
+### Corrigé
+
+- **Cockpit relancé** depuis le Bureau Windows, mis à jour en **0.2.51**. Collecte complète à 00h20, publication équipe à 00h23. Une deuxième copie lancée par la mise à jour a été fermée.
+- Aucun changement de code : aucun écart sûr à corriger.
+
+### Questions pour Adam / Grégoire
+
+1. **Les essais payés sur le web depuis un iPhone** : faut-il les compter dans « iPhone » (en plus de « web ») ? Avec la 2.2.11, c'est le principal chemin de paiement iPhone.
+2. **Produit Stripe `prod_VVn9RSjBXI7xtP`** : c'est l'annuel ou le mensuel ? Pour le ranger dans le bon tableau.
+3. **Paiement web de la 2.2.11** : 11 lancés, 1 essai. Normal ou panne ? À vérifier dans Stripe.
+4. **Grégoire, RevenueCat sur le nouveau compte Google Play : toujours urgent** (5 jours sans ventes Android).
+5. **Veille du PC la nuit** : le PC s'est endormi à 04h23 et Cockpit s'est arrêté. Faut-il empêcher la veille, ou faire publier Cockpit par un autre ordinateur ?
+6. Questions toujours ouvertes : lecture des rapports du nouveau compte Google Play, abonnés Adapty ou RevenueCat, testeurs payés, démarrage de Cockpit avec Windows, import Adapty du 14/12, rapports de ventes Apple.
+
 ## 20/12/2026
 
 Contrôle fait entre 00h12 et 01h05 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (eff721d2, 19/12 au soir) : elle contient tout `adapty-unified`, et 37 commits de plus depuis hier. Les clients ont toujours la 2.2.10 (et quelques 2.2.9) ; la 2.2.11 ne tourne que sur des appareils de test.

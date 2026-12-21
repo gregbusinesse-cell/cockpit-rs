@@ -20,7 +20,7 @@ Contrôle fait entre 00h12 et 00h40 (heure de Paris). Branche de l'app lue : **`
 
 ### Corrigé
 
-- **Doublon des paiements web** : un essai, achat ou annulation web vu par Adapty et par RevenueCat (même type, même produit, moins d'une heure d'écart) ne compte plus qu'une fois. Corrigé dans la vue en ligne (`cockpit_stats.store_events_uniques`, v39, appliquée) et dans Cockpit (`blocs.rs`), avec un test. Commit sur `controle/20261222`, fusionné dans `zest`, publié.
+- **Doublon des paiements web** : un essai, achat ou annulation web vu par Adapty et par RevenueCat (même type, même produit, moins d'une heure d'écart) ne compte plus qu'une fois. Corrigé dans la vue en ligne (`cockpit_stats.store_events_uniques`, v39, appliquée) et dans Cockpit (`blocs.rs`), avec un test. Commit sur `controle/20261222`, fusionné dans `zest`, publié en **0.2.52** (Windows et Mac fabriqués par GitHub, environ 20 min).
 
 ### Questions pour Adam / Grégoire
 

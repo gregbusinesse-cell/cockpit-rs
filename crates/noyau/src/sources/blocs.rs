@@ -271,14 +271,21 @@ async fn lire_table(b: &Business, cle: &str, ctx: &Contexte, chemin: &str) -> Re
 /// et même transaction d'origine, ou même personne (`user_id` ou `app_user_id`) à trois jours près (paiement refusé :
 /// RevenueCat date la résiliation du refus, Adapty de la fin de la relance, 32 h plus tard le 16/12/2026). Adapty n'envoie pas
 /// toujours `original_transaction_id` (14/12/2026 : jamais), d'où la personne en repli.
+/// Paiement web (`store` = `STRIPE`) : Adapty donne le compte Supabase, RevenueCat un `$RCAnonymousID`, rien de commun
+/// (21/12/2026 : le même essai vu à 9 s d'écart). RevenueCat reçoit tous les achats Stripe : même type, même produit et
+/// moins d'une heure d'écart suffisent.
 pub(super) fn sans_doublons_adapty(lignes: &[Map<String, Value>]) -> Vec<&Map<String, Value>> {
     let produit = |r: &Map<String, Value>| texte(r, "product_id").map(|p| p.split(':').next().unwrap_or_default().to_string());
     let rc: Vec<&Map<String, Value>> = lignes.iter().filter(|r| texte(r, "provider").as_deref() != Some("adapty")).collect();
     let meme = |a: &Map<String, Value>, r: &Map<String, Value>, cle: &str| texte(a, cle).is_some_and(|x| texte(r, cle).as_deref() == Some(x.as_str()));
     let double = |a: &Map<String, Value>| rc.iter().any(|r| {
         meme(a, r, "type") && produit(a) == produit(r)
-            && (meme(a, r, "original_transaction_id") || meme(a, r, "user_id") || meme(a, r, "app_user_id"))
-            && instant(a.get("event_at")).zip(instant(r.get("event_at"))).is_some_and(|(x, y)| (x - y).abs() <= 3 * JOUR)
+            && match instant(a.get("event_at")).zip(instant(r.get("event_at"))).map(|(x, y)| (x - y).abs()) {
+                Some(ecart) if texte(a, "store").as_deref() == Some("STRIPE") && meme(a, r, "store") && ecart <= JOUR / 24 => true,
+                Some(ecart) => ecart <= 3 * JOUR
+                    && (meme(a, r, "original_transaction_id") || meme(a, r, "user_id") || meme(a, r, "app_user_id")),
+                None => false,
+            }
     });
     lignes.iter().filter(|r| texte(r, "provider").as_deref() != Some("adapty") || !double(r)).collect()
 }
@@ -286,7 +293,7 @@ pub(super) fn sans_doublons_adapty(lignes: &[Map<String, Value>]) -> Vec<&Map<St
 /// Les événements d'abonnement des stores (production) depuis `depuis`. Un événement vu par deux fournisseurs (RevenueCat
 /// et Adapty pendant la double lecture) ne compte qu'une fois : RevenueCat d'abord (comme `cockpit_stats.store_events_uniques`).
 async fn lire_abos(b: &Business, cle: &str, ctx: &Contexte, depuis: i64, m: &mut Memoire) -> Res<Vec<Abo>> {
-    let chemin = format!("store_events?select=original_transaction_id,app_user_id,user_id,product_id,offer_code,presented_offering_id,type,period_type,cancel_reason,event_at,country_code,provider&environment=eq.PRODUCTION&event_at=gte.{}&order=event_at.asc",
+    let chemin = format!("store_events?select=store,original_transaction_id,app_user_id,user_id,product_id,offer_code,presented_offering_id,type,period_type,cancel_reason,event_at,country_code,provider&environment=eq.PRODUCTION&event_at=gte.{}&order=event_at.asc",
                          horodatage(depuis));
     let lignes = lire_table(b, cle, ctx, &chemin).await?;
     Ok(sans_doublons_adapty(&lignes).into_iter().filter_map(|r| {

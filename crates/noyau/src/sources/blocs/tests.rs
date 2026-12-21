@@ -169,3 +169,27 @@ fn adapty_recopie_de_revenuecat_comptee_une_fois() {
     assert_eq!(fournisseurs, ["revenuecat", "revenuecat", "adapty", "adapty", "revenuecat"]);
     assert_eq!(gardees[2]["type"], "INITIAL_PURCHASE");
 }
+
+#[test]
+fn essai_web_vu_par_adapty_et_revenuecat_compte_une_fois() {
+    let l = |v: serde_json::Value| v.as_object().unwrap().clone();
+    let lignes = vec![
+        // Cas réel du 21/12/2026 : Adapty a le compte Supabase, RevenueCat un identifiant anonyme, 9 s d'écart : écarté.
+        l(serde_json::json!({"provider": "adapty", "store": "STRIPE", "type": "INITIAL_PURCHASE", "product_id": "prod_VVn9RSjBXI7xtP",
+            "user_id": "dee555a2", "app_user_id": "dee555a2", "event_at": "2026-12-21T04:59:09+00:00"})),
+        l(serde_json::json!({"provider": "revenuecat", "store": "STRIPE", "type": "INITIAL_PURCHASE", "product_id": "prod_VVn9RSjBXI7xtP",
+            "app_user_id": "$RCAnonymousID:bbe9", "original_transaction_id": "si_Vqg2", "event_at": "2026-12-21T04:59:18.643+00:00"})),
+        // Essai web Adapty sans ligne RevenueCat dans l'heure : gardé.
+        l(serde_json::json!({"provider": "adapty", "store": "STRIPE", "type": "INITIAL_PURCHASE", "product_id": "prod_VVn9RSjBXI7xtP",
+            "user_id": "u9", "app_user_id": "u9", "event_at": "2026-12-21T08:00:00+00:00"})),
+        // App Store, même produit et même heure mais personne différente : la règle Stripe ne s'applique pas, gardé.
+        l(serde_json::json!({"provider": "revenuecat", "store": "APP_STORE", "type": "INITIAL_PURCHASE", "product_id": "zest_premium_annual",
+            "app_user_id": "rcA", "event_at": "2026-12-21T10:00:00+00:00"})),
+        l(serde_json::json!({"provider": "adapty", "store": "APP_STORE", "type": "INITIAL_PURCHASE", "product_id": "zest_premium_annual",
+            "app_user_id": "adB", "event_at": "2026-12-21T10:00:05+00:00"})),
+    ];
+    let gardees = super::sans_doublons_adapty(&lignes);
+    let qui: Vec<(&str, &str)> = gardees.iter().map(|r| (r["provider"].as_str().unwrap(), r["event_at"].as_str().unwrap())).collect();
+    assert_eq!(qui, [("revenuecat", "2026-12-21T04:59:18.643+00:00"), ("adapty", "2026-12-21T08:00:00+00:00"),
+                     ("revenuecat", "2026-12-21T10:00:00+00:00"), ("adapty", "2026-12-21T10:00:05+00:00")]);
+}

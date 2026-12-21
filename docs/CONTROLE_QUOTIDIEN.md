@@ -2,6 +2,31 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 22/12/2026
+
+Contrôle fait entre 00h12 et 00h40 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (849421c6, 21/12 à 15h32), plus récente que `adapty-unified` (14/12). Un seul changement depuis hier : le paiement web envoie maintenant un identifiant à Adapty même sans compte connecté. Aucun nom d'événement, d'étape ou de produit n'a changé.
+
+### Conforme
+
+- **Événements** (24 h, hors tests) : `onboarding_step_viewed` 10 410, `onboarding_completed` 298, `paywall_shown` 506, `scan_completed` 657, `purchase_started` 68. Les événements rares absents depuis 24 h (`purchase_failed`, `post_purchase_auth_*`…) sont toujours dans le code de l'app : il n'y en a juste pas eu.
+- **Adapty arrive** : dernier événement le 21/12 à 21h37 (moins de 48 h). **Premier essai jamais reçu d'Adapty** : un essai web (Stripe) le 21/12 à 05h59.
+- **Sources** : toutes en succès depuis moins de 24 h, sauf les ventes App Store (erreur 500 d'Apple depuis le 12/12). Publication équipe à 00h10, il y a 3 minutes. Morceaux de l'accès complet d'Adam présents (avis, À traiter, fil, réglages). Cockpit tourne.
+
+### Écarts trouvés
+
+1. **Un essai web compté deux fois** : l'essai Stripe du 21/12 à 05h59 est arrivé chez Adapty (avec le compte Zest) et chez RevenueCat 9 s plus tard (avec un identifiant anonyme). Cockpit ne voyait rien en commun et gardait les deux. Avec le changement d'hier dans l'app, ça va se répéter à chaque paiement web.
+2. **iPhone : 1 seul essai App Store en 24 h** (le 2e jour de suite très bas) ; les essais passent par le web : 5 essais Stripe le 21/12, dont 2 annulés dans les 7 minutes.
+3. **Ventes Android** toujours absentes chez RevenueCat (depuis le 16/12).
+
+### Corrigé
+
+- **Doublon des paiements web** : un essai, achat ou annulation web vu par Adapty et par RevenueCat (même type, même produit, moins d'une heure d'écart) ne compte plus qu'une fois. Corrigé dans la vue en ligne (`cockpit_stats.store_events_uniques`, v39, appliquée) et dans Cockpit (`blocs.rs`), avec un test. Commit sur `controle/20261222`, fusionné dans `zest`, publié.
+
+### Questions pour Adam / Grégoire
+
+1. **Essais web annulés en quelques minutes** (2 sur 5 le 21/12) : la personne annule-t-elle elle-même sur la page Stripe, ou est-ce un retour automatique ? À regarder dans Stripe.
+2. Toujours ouvertes : essais web depuis un iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play (urgent, 6 jours sans ventes Android). Veille du PC la nuit. Rapports de ventes Apple (erreur 500).
+
 ## 21/12/2026
 
 Contrôle fait entre 00h12 et 00h40 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (06ed48de, 20/12 à 13h46) : elle contient tout `adapty-unified`. **Nouveau : la 2.2.11 iPhone est chez les clients** (145 appareils en 24 h, pas des tests). Android reste en 2.2.10.

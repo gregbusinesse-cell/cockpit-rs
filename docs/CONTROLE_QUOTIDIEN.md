@@ -2,6 +2,33 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 23/12/2026
+
+Contrôle fait entre 00h05 et 00h30 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (c64651d8, 22/12 à 20h42), plus récente que `adapty-unified` (14/12). Changements depuis hier : suivi détaillé de la page de paiement Stripe, corrections de plantages, Adapty prévenu avant chaque paiement web, dates des renouvellements Adapty corrigées côté serveur.
+
+### Conforme
+
+- **Événements** (24 h, hors tests) : `onboarding_step_viewed` 8 621, `onboarding_completed` 244, `paywall_shown` 431, `scan_completed` 481, `purchase_started` 102, `trial_started` 2, `purchase_completed` 2. Aucun nom d'événement, d'étape ou de produit lu par Cockpit n'a changé ou disparu.
+- **Adapty arrive** : dernier événement reçu le 22/12 à 23h26. Un achat web sans essai (Stripe) le 22/12 à 19h38, vu par Adapty et RevenueCat : **compté une seule fois** (correction d'hier). Tous les événements App Store et Stripe d'Adapty des 48 h ont leur double RevenueCat écarté ; les événements Android (seulement chez Adapty) sont bien gardés.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple depuis le 12/12). Publication équipe à 00h22. Morceaux de l'accès complet d'Adam présents (avis, À traiter, fil, réglages).
+
+### Écarts trouvés
+
+1. **Cockpit ne tournait plus** depuis le 22/12 à 14h25 : Adam a vu des chiffres vieux de près de 10 h.
+2. **Nouveaux événements `web_checkout_*`** dans l'app (ouverture de la page Stripe, retour, réussite, annulation, abandon, délai dépassé, appuis répétés). Ils ne sont pas encore en production (aucun reçu) et Cockpit ne les lit pas encore.
+3. **Essais web surtout chez RevenueCat** : 8 essais Stripe en 48 h chez RevenueCat, 1 seul chez Adapty. Le changement d'hier soir dans l'app (Adapty prévenu avant le paiement) devrait corriger ça : à revérifier demain.
+4. **Chiffre « argent »** (brut et net RevenueCat) : coupure réseau vers RevenueCat à 00h17, dernier succès le 22/12 à 13h55 (moins de 24 h). Se refera à la prochaine collecte.
+
+### Corrigé
+
+- **Cockpit relancé** (0.2.52). Collecte à 00h15, publication équipe à 00h22.
+- Aucun changement de code : aucun écart sûr à corriger.
+
+### Questions pour Adam / Grégoire
+
+1. **Page de paiement Stripe** : faut-il un tableau dans Cockpit avec les nouveaux événements (combien ouvrent la page, combien paient, annulent, abandonnent) ? Si oui, dès que la version qui les contient sera chez les clients.
+2. Toujours ouvertes : essais web annulés en quelques minutes ; essais web depuis un iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Veille du PC la nuit (2e nuit où Cockpit s'arrête). Rapports de ventes Apple (erreur 500).
+
 ## 22/12/2026
 
 Contrôle fait entre 00h12 et 00h40 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (849421c6, 21/12 à 15h32), plus récente que `adapty-unified` (14/12). Un seul changement depuis hier : le paiement web envoie maintenant un identifiant à Adapty même sans compte connecté. Aucun nom d'événement, d'étape ou de produit n'a changé.

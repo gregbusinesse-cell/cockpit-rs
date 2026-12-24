@@ -31,12 +31,13 @@ Contrôle fait entre 09h38 et 10h00 (heure de Paris) : le PC était éteint à m
 2. **Android 2.2.11 : beaucoup d'achats lancés, presque aucun abouti.** Depuis le 20/12, 307 appareils ont lancé un achat, l'app en a vu aboutir 2, et le Play Store n'a envoyé aucun nouvel achat. La plupart partent vers le paiement web. À regarder côté app.
 3. **Encore sans les clients Android 2.2.11** : la partie des liens (créateurs) calculée sur la vue `analytics.events`, et l'envoi vers PostHog. Ces éléments appartiennent à l'app, pas touchés.
 4. **Nouveau test de Noam** (2.2.12) : mensuel 3 jours gratuits contre annuel 7 jours. Cockpit compare les accès et les prix, pas encore ces deux groupes (question 2).
+5. **Après une mise à jour, Cockpit se ferme et ne se rouvre pas.** Vu à 10h19 en passant en 0.2.53 sur le PC de Grégoire : 7 minutes plus tard il n'était toujours pas rouvert. Une réouverture de secours existe dans le code (`maj.rs`), elle n'a pas marché ; cause pas encore trouvée. Il s'était aussi arrêté vers 09h57, sans plantage ni veille, raison inconnue.
 
 ### Corrigé
 
 - **Clients Android 2.2.11 comptés** : même règle que la page des chiffres de Noam, limitée à ce seul build. 15 fonctions Cockpit en base (v40) et la source « blocs ». Du 20 au 24/12 repris. Les 2 téléphones installés à la main sont comptés aussi (sur environ 1 400).
 - **Calcul des paywalls et segments** réécrit (v41) : environ 30 s au lieu d'échouer après 2 minutes. Même résultat vérifié sur 109 appareils.
-- **Cockpit relancé.** Commit `d17b886`, 246 tests passent.
+- **Cockpit relancé**, en 0.2.53 depuis 10h27. Version publiée pour Windows et Mac (la 0.2.52 n'était jamais sortie sur Mac). Commit `d17b886`, 246 tests passent.
 
 ### Questions pour Adam / Grégoire
 

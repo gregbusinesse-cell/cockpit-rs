@@ -59,6 +59,10 @@ const GROUPES: [Groupe; 6] = [
              jours: 15 },
 ];
 
+/// Les lignes des vrais clients. Le build Android 509080 (2.2.11 du Play Store) a été compilé en mode test : toutes ses
+/// lignes arrivent avec `is_test = true` alors que ce sont des clients. Même règle côté SQL : `cockpit_stats_v40_android_2211.sql`.
+const VRAIS_CLIENTS: &str = "or=(is_test.is.false,and(platform.eq.android,build.eq.509080))";
+
 /// Ce qui est déjà lu pour un business : les événements, les identifiants courts des appareils et des comptes, et pour
 /// chaque groupe le dernier `received_at` lu. Un passage ne relit que la fin (5 minutes de recouvrement, doublons ôtés).
 #[derive(Default)]
@@ -192,7 +196,7 @@ async fn lire_groupe(b: &Business, cle: &str, ctx: &Contexte, g: &Groupe, t: i64
     let horizon = t - g.jours * JOUR;
     let mut depuis = m.dernier.get(g.nom).map_or(horizon, |d| (d - 300).max(horizon));
     let select = if g.select.is_empty() { COMMUN.to_string() } else { format!("{COMMUN},{}", g.select) };
-    let racine = format!("{}/app_events?select={select}&{}&is_test=is.false&received_at=lt.{}&order=received_at.asc",
+    let racine = format!("{}/app_events?select={select}&{}&{VRAIS_CLIENTS}&received_at=lt.{}&order=received_at.asc",
                          base(b)?, g.filtre, horodatage(t));
     // seules les lignes du recouvrement peuvent revenir : on garde leurs clés
     let mut vus: HashSet<String> = m.vus.remove(g.nom).unwrap_or_default();

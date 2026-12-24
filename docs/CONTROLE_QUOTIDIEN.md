@@ -2,6 +2,49 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 24/12/2026
+
+Contrôle fait entre 09h38 et 10h00 (heure de Paris) : le PC était éteint à minuit. Branche de l'app lue : **`unified-ios-android`** (416fb1d8, 23/12), plus récente que `adapty-unified` (14/12). La version 2.2.12 est écrite mais pas encore chez les clients.
+
+### À retenir
+
+1. **Cockpit ne comptait presque plus Android depuis le 20/12.** La 2.2.11 Android du Play Store a été fabriquée en mode test : tous ses clients arrivaient marqués « test » et Cockpit les écartait. C'est corrigé, et les jours passés sont repris.
+2. **L'écran des paywalls et des segments était figé depuis le 20/12 à 13h12** : son calcul était trop long et échouait toutes les 30 minutes. Les contrôles précédents ne l'avaient pas vu. C'est réparé.
+
+| Appareils Android actifs | Avant correction | Après |
+|---|---|---|
+| 21/12 | 146 | 616 |
+| 22/12 | 64 | 626 |
+| 23/12 | 52 | 554 |
+
+### Conforme
+
+- **Événements** (24 h) : aucun nom d'événement ou d'étape lu par Cockpit n'a changé ou disparu.
+- **Produits** : les deux nouveaux de la 2.2.12 (`zest_premium_monthly_trial3`, `zest_premium_annual_7999`) contiennent « monthly » et « annual » : Cockpit les range tout seul en mensuel et annuel.
+- **Adapty arrive** : dernier événement le 24/12 à 09h04. Sur les achats, renouvellements et annulations des 48 h, chaque double Adapty / RevenueCat n'est compté qu'une fois.
+- **Essais web** : les 3 essais Stripe reçus depuis le 23/12 à 15h58 sont chez Adapty et chez RevenueCat. Le changement de l'app fonctionne.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 09h49. Morceaux de l'accès complet d'Adam présents.
+
+### Autres écarts trouvés
+
+1. **Cockpit était arrêté depuis le 23/12 à 01h00** : le PC a redémarré à 01h01 et Cockpit ne se relance pas tout seul. Adam a vu des chiffres vieux de près de 33 h.
+2. **Android 2.2.11 : beaucoup d'achats lancés, presque aucun abouti.** Depuis le 20/12, 307 appareils ont lancé un achat, l'app en a vu aboutir 2, et le Play Store n'a envoyé aucun nouvel achat. La plupart partent vers le paiement web. À regarder côté app.
+3. **Encore sans les clients Android 2.2.11** : la partie des liens (créateurs) calculée sur la vue `analytics.events`, et l'envoi vers PostHog. Ces éléments appartiennent à l'app, pas touchés.
+4. **Nouveau test de Noam** (2.2.12) : mensuel 3 jours gratuits contre annuel 7 jours. Cockpit compare les accès et les prix, pas encore ces deux groupes (question 2).
+
+### Corrigé
+
+- **Clients Android 2.2.11 comptés** : même règle que la page des chiffres de Noam, limitée à ce seul build. 15 fonctions Cockpit en base (v40) et la source « blocs ». Du 20 au 24/12 repris. Les 2 téléphones installés à la main sont comptés aussi (sur environ 1 400).
+- **Calcul des paywalls et segments** réécrit (v41) : environ 30 s au lieu d'échouer après 2 minutes. Même résultat vérifié sur 109 appareils.
+- **Cockpit relancé.** Commit `d17b886`, 246 tests passent.
+
+### Questions pour Adam / Grégoire
+
+1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** C'est la 3e fois en 4 jours qu'il reste arrêté.
+2. **Test de Noam (mensuel 3 jours / annuel 7 jours)** : ajouter ces deux groupes au tableau du test dans Cockpit ?
+3. **Prochaine version Android** : vérifier qu'elle n'est plus fabriquée en mode test (`ZEST_TEST_BANNERS`), sinon ses clients seront de nouveau ignorés.
+4. Toujours ouvertes : tableau de la page de paiement Stripe ; essais web annulés en quelques minutes ; essais web depuis un iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 23/12/2026
 
 Contrôle fait entre 00h05 et 00h30 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (c64651d8, 22/12 à 20h42), plus récente que `adapty-unified` (14/12). Changements depuis hier : suivi détaillé de la page de paiement Stripe, corrections de plantages, Adapty prévenu avant chaque paiement web, dates des renouvellements Adapty corrigées côté serveur.

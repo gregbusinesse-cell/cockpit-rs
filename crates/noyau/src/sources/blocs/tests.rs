@@ -194,11 +194,13 @@ fn essai_web_vu_par_adapty_et_revenuecat_compte_une_fois() {
                      ("revenuecat", "2026-12-21T10:00:00+00:00"), ("adapty", "2026-12-21T10:00:05+00:00")]);
 }
 
-/// Le build Android 509080 marque ses vrais clients comme des tests : la lecture REST et le SQL de la v40 font la même
-/// exception, limitée à ce build.
+/// Les builds Android 509080 et 514600 marquent leurs vrais clients comme des tests : la lecture REST et le SQL font la même
+/// exception, limitée à ces deux builds.
 #[test]
-fn les_clients_android_du_build_509080_sont_comptes() {
-    assert_eq!(super::VRAIS_CLIENTS, "or=(is_test.is.false,and(platform.eq.android,build.eq.509080))");
+fn les_clients_android_des_builds_en_mode_test_sont_comptes() {
+    assert_eq!(super::VRAIS_CLIENTS, "or=(is_test.is.false,and(platform.eq.android,build.in.(509080,514600)))");
     let sql = include_str!("../../../../../outils/supabase/cockpit_stats_v40_android_2211.sql");
     assert!(sql.contains("(not is_test or (platform = ''android'' and build = 509080))"));
+    let sql = include_str!("../../../../../outils/supabase/cockpit_stats_v42_android_2212.sql");
+    assert!(sql.contains("'build = 509080', 'build in (509080, 514600)'"));
 }

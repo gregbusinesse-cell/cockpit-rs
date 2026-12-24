@@ -2,6 +2,47 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 25/12/2026
+
+Contrôle fait entre 00h12 et 01h00 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (e9bd5274, 24/12 à 18h00), plus récente que `adapty-unified` (14/12).
+
+### À retenir
+
+1. **La 2.2.12 Android est sortie elle aussi en mode test** (build 514600) : 107 nouveaux clients du Play Store étaient ignorés par Cockpit le 24/12. C'est corrigé et la journée est reprise. Le build suivant (515191), arrivé le 24/12 vers 20h15, est normal.
+2. **Cockpit était encore arrêté**, depuis le 24/12 à 21h34. Relancé à 00h13. Adam a vu des chiffres vieux de 2 h 40.
+3. **À décider avant le 29/12** : le MRR et le nombre d'abonnés affichés viennent seulement de RevenueCat, que l'app doit retirer (question 1).
+
+| Android, 24/12 | Avant correction | Après |
+|---|---|---|
+| Appareils actifs | 346 | 452 |
+
+### Conforme
+
+- **Événements** (24 h) : aucun nom d'événement ou d'étape lu par Cockpit n'a changé ou disparu depuis hier.
+- **Adapty arrive** : dernier événement le 24/12 à 22h02. Sur les achats, essais et renouvellements des 48 h, chaque double Adapty / RevenueCat n'est compté qu'une fois.
+- **Produits** : rien de nouveau. Un premier essai iPhone sur `zest_premium_annual_5999_trial7`, bien rangé en annuel.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 00h20. Les 4 morceaux de l'accès complet d'Adam sont présents. Tous les calculs en base passent.
+
+### Autres écarts trouvés
+
+1. **Abonnements connus d'Adapty seulement** : 3 depuis le 8/12 (2 Android, 1 essai iPhone du 24/12). Ils sont dans les ventes et les essais, mais pas dans le MRR ni le nombre d'abonnés. Ça va augmenter avec la prochaine version, où les achats App Store et Google Play passent par Adapty seul.
+2. **Paiement web Android** : sur le build 514600, 31 appareils ont ouvert la page Stripe, l'app n'a vu aucun paiement réussir. À regarder côté app.
+3. **Deux annulations web comptées deux fois le 24/12** : l'app a renvoyé à Adapty des annulations du 20 et du 23/12. Pas d'effet sur l'argent ni sur le nombre d'essais. Pas corrigé.
+4. **Nouveautés de l'app que Cockpit ne lit pas encore** : le test « Stripe contre Apple / Google » de Noam (`pw_pay`, réglé à 0 % par défaut), `purchase_still_waiting` (achat sans réponse), `web_checkout_already_subscribed` (déjà abonné).
+
+### Corrigé
+
+- **Clients du build 514600 comptés** : même règle que la nuit dernière, 15 fonctions Cockpit en base (v42) et la source « blocs ». Les lignes du 24/12 sont reprises. 246 tests passent, et la source a été essayée sur les vraies données.
+- **Cockpit relancé** à 00h13.
+
+### Questions pour Adam / Grégoire
+
+1. **MRR et abonnés : passer sur Adapty avant le retrait de RevenueCat ?** Une note dans le code de l'app donne le 29/12. Sans changement, ces deux chiffres se figeront ou baisseront à tort.
+2. **Page des chiffres de Noam** (`paywall_stats`) : elle écarte encore le build 514600. Elle appartient à l'app, pas touchée. Faut-il y ajouter la même exception ?
+3. **Page de paiement Stripe** : les événements `web_checkout_*` arrivent maintenant. Ajouter le tableau (ouvrent, reviennent, paient, abandonnent) ?
+4. **Lancer Cockpit tout seul à l'ouverture de Windows**, et le relancer s'il s'arrête ? 4e arrêt en 5 jours.
+5. Toujours ouvertes : les groupes des tests de Noam (mensuel 3 jours / annuel 7 jours, et maintenant Stripe contre Apple / Google) à ajouter dans Cockpit ? Essais web annulés en quelques minutes. Essais web depuis un iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 24/12/2026
 
 Contrôle fait entre 09h38 et 10h00 (heure de Paris) : le PC était éteint à minuit. Branche de l'app lue : **`unified-ios-android`** (416fb1d8, 23/12), plus récente que `adapty-unified` (14/12). La version 2.2.12 est écrite mais pas encore chez les clients.

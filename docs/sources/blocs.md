@@ -17,7 +17,7 @@ Par PostgREST (`GET /rest/v1/...`, pages de 1 000 lignes, triées par `received_
 | `store_events` | `environment=PRODUCTION`, essais et annulations | 30 j |
 | `product_submissions` | `user_id`, `created_at`, `reviewed_at` | 15 j |
 
-Toujours `is_test=false`, sauf le build Android 509080 (2.2.11 du Play Store) : compilé en mode test, il marque ses vrais clients `is_test=true` ; il est compté (`VRAIS_CLIENTS`, même règle dans `outils/supabase/cockpit_stats_v40_android_2211.sql`). La mémoire est incrémentale : le premier passage lit tout (environ 220 pages), les suivants ne relisent que les 5 dernières minutes et la suite, dédoublonnées.
+Toujours `is_test=false`, sauf les builds Android 509080 (2.2.11) et 514600 (2.2.12) du Play Store : sortis en mode test, ils marquent leurs vrais clients `is_test=true` ; ils sont comptés (`VRAIS_CLIENTS`, même règle dans `outils/supabase/`, `cockpit_stats_v40_android_2211.sql` et `cockpit_stats_v42_android_2212.sql`). La mémoire est incrémentale : le premier passage lit tout (environ 220 pages), les suivants ne relisent que les 5 dernières minutes et la suite, dédoublonnées.
 
 ## Ce qui est calculé
 

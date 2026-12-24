@@ -59,9 +59,9 @@ const GROUPES: [Groupe; 6] = [
              jours: 15 },
 ];
 
-/// Les lignes des vrais clients. Le build Android 509080 (2.2.11 du Play Store) a été compilé en mode test : toutes ses
-/// lignes arrivent avec `is_test = true` alors que ce sont des clients. Même règle côté SQL : `cockpit_stats_v40_android_2211.sql`.
-const VRAIS_CLIENTS: &str = "or=(is_test.is.false,and(platform.eq.android,build.eq.509080))";
+/// Les lignes des vrais clients. Les builds Android 509080 (2.2.11) et 514600 (2.2.12) du Play Store sont sortis en mode test :
+/// leurs lignes arrivent avec `is_test = true` alors que ce sont des clients. Même règle côté SQL : v40 et v42.
+const VRAIS_CLIENTS: &str = "or=(is_test.is.false,and(platform.eq.android,build.in.(509080,514600)))";
 
 /// Ce qui est déjà lu pour un business : les événements, les identifiants courts des appareils et des comptes, et pour
 /// chaque groupe le dernier `received_at` lu. Un passage ne relit que la fin (5 minutes de recouvrement, doublons ôtés).

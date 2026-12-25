@@ -10,11 +10,11 @@ Contrôle fait entre 00h11 et 00h20 (heure de Paris). Branche de l'app lue : **`
 
 1. **Cockpit est resté arrêté 21 heures**, du 25/12 à 03h01 au 26/12 à 00h12. Le PC a été éteint à 03h01, rallumé à 10h47, puis il a planté vers 20h48. Cockpit ne se relance pas avec Windows. Adam a vu des chiffres figés à 03h00.
 2. **Paiement web Android : aucun essai de client le 25/12.** 48 téléphones ont ouvert la page Stripe. Le seul essai web reçu ce jour-là tombe à la même minute (14h50) qu'un essai fait depuis TestFlight, donc très probablement un test de l'équipe.
-3. **Nouveaux utilisateurs iPhone en forte baisse** (tableau). La baisse vient surtout de France. Noël, ou publicité coupée ? Rien n'indique un problème de mesure, mais la cause n'est pas vérifiée.
+3. **Nouveaux débuts iPhone en forte baisse** (tableau). La baisse vient surtout de France. Noël, ou publicité coupée ? Rien n'indique un problème de mesure, mais la cause n'est pas vérifiée.
 
-| Nouveaux (premier écran vu) | 23/12 | 24/12 | 25/12 |
+| Ouvrent l'onboarding (téléphones par jour) | 23/12 | 24/12 | 25/12 |
 |---|---|---|---|
-| iPhone | 313 | 209 | 69 |
+| iPhone | 324 | 224 | 82 |
 | Android | 412 | 325 | 262 |
 
 ### Conforme

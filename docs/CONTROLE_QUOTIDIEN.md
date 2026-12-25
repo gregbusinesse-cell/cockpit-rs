@@ -2,6 +2,50 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 26/12/2026
+
+Contrôle fait entre 00h11 et 00h20 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (94633a2e, 25/12 à 20h15), plus récente que `adapty-unified` (14/12). Depuis hier : passage en 2.2.13 et page des chiffres de Noam, rien d'autre dans l'app.
+
+### À retenir
+
+1. **Cockpit est resté arrêté 21 heures**, du 25/12 à 03h01 au 26/12 à 00h12. Le PC a été éteint à 03h01, rallumé à 10h47, puis il a planté vers 20h48. Cockpit ne se relance pas avec Windows. Adam a vu des chiffres figés à 03h00.
+2. **Paiement web Android : aucun essai de client le 25/12.** 48 téléphones ont ouvert la page Stripe. Le seul essai web reçu ce jour-là tombe à la même minute (14h50) qu'un essai fait depuis TestFlight, donc très probablement un test de l'équipe.
+3. **Nouveaux utilisateurs iPhone en forte baisse** (tableau). La baisse vient surtout de France. Noël, ou publicité coupée ? Rien n'indique un problème de mesure, mais la cause n'est pas vérifiée.
+
+| Nouveaux (premier écran vu) | 23/12 | 24/12 | 25/12 |
+|---|---|---|---|
+| iPhone | 313 | 209 | 69 |
+| Android | 412 | 325 | 262 |
+
+### Conforme
+
+- **Événements et étapes** : tous les noms lus par Cockpit arrivent encore. Pas de nouvelle étape d'onboarding ou de paywall.
+- **Build Android 515191** (2.2.12 actuelle) : ses clients ne sont plus marqués « test ». La 2.2.13 iPhone n'est vue que dans TestFlight.
+- **Adapty arrive** : dernier événement le 26/12 à 00h06. Sur les achats, essais et renouvellements des 48 h, chaque double Adapty / RevenueCat n'est compté qu'une fois.
+- **Produits** : premiers essais iPhone sur `zest_premium_annual_7999_trial7`, le nom contient « annual », donc rangé en annuel.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 00h16. Les 4 morceaux de l'accès complet d'Adam sont présents. Aucun calcul en base n'a échoué en 24 h.
+
+### Autres écarts
+
+1. **Abonnements connus d'Adapty seulement** : toujours 3 depuis le 8/12, absents du MRR et du nombre d'abonnés (311 abonnés, 3 023 $ de MRR affichés).
+2. **Nouveautés que Cockpit ne lit pas encore** : le test « Stripe contre Apple / Google » (`pw_pay`) a démarré le 25/12 à 15h30, avec une valeur en plus, `stripe_secours` (envoyé sur Stripe faute de produits). Aussi `web_checkout_cancelled` et `web_checkout_success`. La page des chiffres de Noam montre déjà ce test.
+
+### Corrigé
+
+- **Cockpit relancé** à 00h12.
+- **Version Mac 0.2.54** : elle avait échoué hier (pas de machine Mac libre chez GitHub). Fabrication relancée, encore en attente à 00h16, résultat non vérifié. En attendant, le Mac d'Adam reste en 0.2.53 au mieux.
+- **Aucun changement de code**, donc pas de nouvelle version ni de nouveaux tests cette nuit.
+
+### Questions pour Adam / Grégoire
+
+1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** Les coupures d'hier viennent de là.
+2. **MRR et abonnés : passer sur Adapty avant le retrait de RevenueCat ?** Le contrôle d'hier donnait le 29/12 ; je n'ai pas retrouvé cette date dans l'app cette nuit. À confirmer.
+3. **Paiement Stripe et test « Stripe contre Apple / Google »** : ajouter un tableau dans Cockpit, ou la page de Noam suffit ?
+4. **Baisse iPhone** : une publicité a-t-elle été coupée le 24 ou le 25/12 ?
+5. **Essai web du 25/12 à 14h50** : est-ce bien un test de l'équipe ? Il est compté comme un vrai essai.
+6. Réglé : la page de Noam (`paywall_stats`) compte maintenant le build 514600.
+7. Toujours ouvertes : groupes mensuel 3 jours / annuel 7 jours dans Cockpit ? Essais web annulés en quelques minutes. Essais web depuis un iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 25/12/2026
 
 Contrôle fait entre 00h12 et 01h05 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (e9bd5274, 24/12 à 18h00), plus récente que `adapty-unified` (14/12).

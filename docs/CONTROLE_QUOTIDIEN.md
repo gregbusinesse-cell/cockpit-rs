@@ -4,7 +4,7 @@ Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) corresp
 
 ## 25/12/2026
 
-Contrôle fait entre 00h12 et 01h00 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (e9bd5274, 24/12 à 18h00), plus récente que `adapty-unified` (14/12).
+Contrôle fait entre 00h12 et 01h05 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (e9bd5274, 24/12 à 18h00), plus récente que `adapty-unified` (14/12).
 
 ### À retenir
 
@@ -33,7 +33,8 @@ Contrôle fait entre 00h12 et 01h00 (heure de Paris). Branche de l'app lue : **`
 ### Corrigé
 
 - **Clients du build 514600 comptés** : même règle que la nuit dernière, 15 fonctions Cockpit en base (v42) et la source « blocs ». Les lignes du 24/12 sont reprises. 246 tests passent, et la source a été essayée sur les vraies données.
-- **Cockpit relancé** à 00h13.
+- **Cockpit relancé** à 00h13, puis passé en 0.2.54 à 00h45. Cette fois il s'est rouvert tout seul. Commit `c6a768a`.
+- **Version 0.2.54 publiée pour Windows, pas encore pour Mac** : GitHub n'avait aucune machine Mac disponible, deux essais annulés. Un troisième est lancé à 01h05, résultat non vérifié. Les corrections en base valent déjà pour tout le monde.
 
 ### Questions pour Adam / Grégoire
 

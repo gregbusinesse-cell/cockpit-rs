@@ -194,6 +194,24 @@ fn essai_web_vu_par_adapty_et_revenuecat_compte_une_fois() {
                      ("revenuecat", "2026-12-21T10:00:00+00:00"), ("adapty", "2026-12-21T10:00:05+00:00")]);
 }
 
+/// 23/12/2026 : un renouvellement Google Play vu par RevenueCat 74 h après Adapty, même `transaction_id`. Un seul paiement ;
+/// le renouvellement suivant du même abonnement, que RevenueCat n'a pas vu, reste compté.
+#[test]
+fn renouvellement_signale_tard_compte_une_fois() {
+    let l = |v: serde_json::Value| v.as_object().unwrap().clone();
+    let lignes = vec![
+        l(serde_json::json!({"provider": "adapty", "type": "RENEWAL", "product_id": "zest_premium_monthly", "store": "PLAY_STORE",
+            "original_transaction_id": "GPA.1", "transaction_id": "GPA.1..1", "event_at": "2026-12-23T14:26:16.834+00:00"})),
+        l(serde_json::json!({"provider": "revenuecat", "type": "RENEWAL", "product_id": "zest_premium_monthly:monthly", "store": "PLAY_STORE",
+            "original_transaction_id": "GPA.1", "transaction_id": "GPA.1..1", "event_at": "2026-12-26T16:23:23.668+00:00"})),
+        l(serde_json::json!({"provider": "adapty", "type": "RENEWAL", "product_id": "zest_premium_monthly", "store": "PLAY_STORE",
+            "original_transaction_id": "GPA.1", "transaction_id": "GPA.1..2", "event_at": "2027-01-23T14:26:16.834+00:00"})),
+    ];
+    let gardees = super::sans_doublons_adapty(&lignes);
+    let vues: Vec<_> = gardees.iter().map(|r| (r["provider"].as_str().unwrap(), r["transaction_id"].as_str().unwrap())).collect();
+    assert_eq!(vues, [("revenuecat", "GPA.1..1"), ("adapty", "GPA.1..2")]);
+}
+
 /// Les builds Android 509080 et 514600 marquent leurs vrais clients comme des tests : la lecture REST et le SQL font la même
 /// exception, limitée à ces deux builds.
 #[test]

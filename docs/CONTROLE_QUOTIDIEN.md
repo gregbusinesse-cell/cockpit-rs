@@ -41,7 +41,7 @@ Contrôle fait entre 10h06 et 10h30 (heure de Paris) : le PC était éteint à m
 
 - **Double comptage** : un achat ou un renouvellement avec le même numéro de transaction chez Adapty et RevenueCat ne compte qu'une fois, même signalé tard (avant : 3 jours d'écart au plus). Corrigé en base (v43, vérifié sur la ligne en cause) et dans la source « blocs ». Commit `886b30c`, 247 tests passent.
 - **Cockpit relancé** à 10h09.
-- **Nouvelle version 0.2.55** envoyée à GitHub pour Windows et Mac ; fabrication non vérifiée à l'heure de ce compte rendu.
+- **Version 0.2.55 publiée pour Windows, pas pour Mac** : GitHub n'avait encore aucune machine Mac libre. Relancée à 10h41, résultat non vérifié. La correction en base vaut déjà pour tout le monde.
 
 ### Questions pour Adam / Grégoire
 

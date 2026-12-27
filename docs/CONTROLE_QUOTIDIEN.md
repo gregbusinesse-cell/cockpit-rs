@@ -35,13 +35,13 @@ Contrôle fait entre 10h06 et 10h30 (heure de Paris) : le PC était éteint à m
 1. **MRR et abonnés** viennent toujours de RevenueCat seul (310 abonnés, 2 993 $ de MRR). Un essai iPhone du 24/12, connu d'Adapty seul, n'y est pas.
 2. **RevenueCat signale des paiements Google Play en retard** : jusqu'à 20 jours après le paiement pour l'un d'eux. L'annuel de 74,70 $ payé le 19/12 est arrivé le 26/12.
 3. **Pas encore lus par Cockpit** : le test « Stripe contre Apple / Google » (`pw_pay`), les événements `web_checkout_*`, et `purchase_still_waiting` (achat sans réponse, 6 fois depuis le 26/12).
-4. **Version Mac 0.2.54** : la relance d'hier a échoué, elle n'est jamais sortie. Le Mac d'Adam reste en 0.2.53 au mieux.
+4. **Version Mac 0.2.54** : la relance d'hier a échoué, elle n'est jamais sortie. La 0.2.55, sortie sur Mac, la remplace.
 
 ### Corrigé
 
 - **Double comptage** : un achat ou un renouvellement avec le même numéro de transaction chez Adapty et RevenueCat ne compte qu'une fois, même signalé tard (avant : 3 jours d'écart au plus). Corrigé en base (v43, vérifié sur la ligne en cause) et dans la source « blocs ». Commit `886b30c`, 247 tests passent.
 - **Cockpit relancé** à 10h09.
-- **Version 0.2.55 publiée pour Windows, pas pour Mac** : GitHub n'avait encore aucune machine Mac libre. Relancée à 10h41, résultat non vérifié. La correction en base vaut déjà pour tout le monde.
+- **Version 0.2.55 publiée pour Windows et Mac** (Mac au deuxième essai, prête à 11h00). La correction en base vaut déjà pour tout le monde.
 
 ### Questions pour Adam / Grégoire
 

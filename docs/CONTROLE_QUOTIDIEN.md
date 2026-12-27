@@ -2,6 +2,55 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 27/12/2026
+
+Contrôle fait entre 10h06 et 10h30 (heure de Paris) : le PC était éteint à minuit. Branche de l'app lue : **`unified-ios-android`** (c4ca6c4b, 26/12 à 22h40), plus récente que `adapty-unified` (14/12). Depuis hier : Courses avec budget, base mondiale d'ingrédients, images lues sur R2, version 2.2.14. Rien ne change dans les événements, l'onboarding ou les produits vendus.
+
+### À retenir
+
+1. **Cockpit est resté arrêté 31 heures**, du 26/12 à 02h55 au 27/12 à 10h09. Adam a vu des chiffres figés au 26/12 à 02h54, sauf En direct et New data.
+2. **Un paiement était compté deux fois** : un renouvellement Google Play de 16 $ du 23/12. C'est corrigé.
+3. **La 2.2.13 iPhone est chez les clients** depuis le 26/12 vers 17h25, avec le test « Stripe contre Apple ». Le paiement web y marche ; sur Android, toujours aucun paiement web réussi vu par l'app.
+
+| Page de paiement Stripe, le 26/12 (appareils) | Ouvrent | Reviennent dans l'app | Paiement réussi |
+|---|---|---|---|
+| iPhone | 14 | 12 | 2 |
+| Android | 30 | 21 | 0 |
+
+| Ouvrent l'onboarding (téléphones par jour) | 24/12 | 25/12 | 26/12 |
+|---|---|---|---|
+| iPhone | 237 | 91 | 112 |
+| Android | 331 | 268 | 223 |
+
+### Conforme
+
+- **Événements et étapes** : aucun nom lu par Cockpit n'a été renommé ou supprimé. Pas de nouvelle étape d'onboarding.
+- **Versions** : les builds actuels (Android 515191, iPhone 516266) ne sont pas marqués « test ».
+- **Adapty arrive** : dernier événement le 27/12 à 09h04. Tous les achats, essais et renouvellements Adapty des 48 h sont aussi chez RevenueCat et comptés une fois.
+- **Produits** : aucun nouveau.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 10h18. Les 4 morceaux de l'accès complet d'Adam sont présents. Aucun calcul en base n'a échoué en 35 h.
+
+### Autres écarts
+
+1. **MRR et abonnés** viennent toujours de RevenueCat seul (310 abonnés, 2 993 $ de MRR). Un essai iPhone du 24/12, connu d'Adapty seul, n'y est pas.
+2. **RevenueCat signale des paiements Google Play en retard** : jusqu'à 20 jours après le paiement pour l'un d'eux. L'annuel de 74,70 $ payé le 19/12 est arrivé le 26/12.
+3. **Pas encore lus par Cockpit** : le test « Stripe contre Apple / Google » (`pw_pay`), les événements `web_checkout_*`, et `purchase_still_waiting` (achat sans réponse, 6 fois depuis le 26/12).
+4. **Version Mac 0.2.54** : la relance d'hier a échoué, elle n'est jamais sortie. Le Mac d'Adam reste en 0.2.53 au mieux.
+
+### Corrigé
+
+- **Double comptage** : un achat ou un renouvellement avec le même numéro de transaction chez Adapty et RevenueCat ne compte qu'une fois, même signalé tard (avant : 3 jours d'écart au plus). Corrigé en base (v43, vérifié sur la ligne en cause) et dans la source « blocs ». Commit `886b30c`, 247 tests passent.
+- **Cockpit relancé** à 10h09.
+- **Nouvelle version 0.2.55** envoyée à GitHub pour Windows et Mac ; fabrication non vérifiée à l'heure de ce compte rendu.
+
+### Questions pour Adam / Grégoire
+
+1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** 52 heures d'arrêt en trois jours.
+2. **MRR et abonnés : passer sur Adapty ?** L'import de l'historique RevenueCat dans Adapty doit se terminer vers le 29/12. Attendre sa fin avant de changer.
+3. **Paiement web Android** : 30 appareils ouvrent la page, aucun paiement réussi vu. Quelqu'un peut-il faire un essai réel sur Android ?
+4. **Test « Stripe contre Apple / Google »** : ajouter un tableau dans Cockpit, ou la page de Noam suffit ?
+5. Toujours ouvertes : essai web du 25/12 à 14h50, test de l'équipe ? Groupes mensuel 3 jours / annuel 7 jours dans Cockpit ? Essais web annulés en quelques minutes. Essais web iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 26/12/2026
 
 Contrôle fait entre 00h11 et 00h20 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (94633a2e, 25/12 à 20h15), plus récente que `adapty-unified` (14/12). Depuis hier : passage en 2.2.13 et page des chiffres de Noam, rien d'autre dans l'app.

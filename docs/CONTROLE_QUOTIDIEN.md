@@ -37,7 +37,7 @@ Achats : versions actuelles seulement (Android 515191, iPhone 516266), essais co
 
 - **Cockpit relancé** à 00h13, puis passé en 0.2.56 à 00h42.
 - **Tableau de bord** : « Gratuits au bout des 5 scans » devient « Gratuits bloqués par la limite de scans ». La limite est de 3 par jour après le premier jour, et le sera dès le premier jour dans la prochaine version. Le calcul ne change pas. 247 tests du programme et 36 tests d'écran passent.
-- **Version 0.2.56 publiée pour Windows.** Pour Mac, GitHub n'avait pas de machine disponible : fabrication relancée à 00h41, résultat pas encore connu à l'écriture. En attendant, les Mac gardent la 0.2.55, qui n'a que l'ancien libellé.
+- **Version 0.2.56 publiée pour Windows.** Pour Mac, GitHub n'avait pas de machine disponible : deux essais ont échoué, un troisième est parti vers 00h58, résultat à vérifier. En attendant, les Mac gardent la 0.2.55, qui n'a que l'ancien libellé.
 
 ### Questions pour Adam / Grégoire
 

@@ -35,13 +35,13 @@ Achats : versions actuelles seulement (Android 515191, iPhone 516266), essais co
 
 ### Corrigé
 
-- **Cockpit relancé** à 00h13.
+- **Cockpit relancé** à 00h13, puis passé en 0.2.56 à 00h42.
 - **Tableau de bord** : « Gratuits au bout des 5 scans » devient « Gratuits bloqués par la limite de scans ». La limite est de 3 par jour après le premier jour, et le sera dès le premier jour dans la prochaine version. Le calcul ne change pas. 247 tests du programme et 36 tests d'écran passent.
-- **Version 0.2.56** lancée pour Windows et Mac.
+- **Version 0.2.56 publiée pour Windows.** Pour Mac, GitHub n'avait pas de machine disponible : fabrication relancée à 00h41, résultat pas encore connu à l'écriture. En attendant, les Mac gardent la 0.2.55, qui n'a que l'ancien libellé.
 
 ### Questions pour Adam / Grégoire
 
-1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** Le réglage de démarrage vu hier n'est plus là. Environ 72 heures d'arrêt depuis le 25/12.
+1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** Un réglage de démarrage « Cockpit » est visible, mais Cockpit ne s'est rouvert à aucun des deux démarrages du PC le 28/12 (13h27 et 17h56). Il est donc sans effet, sans doute parce que Windows ne le voit pas. À remettre depuis Windows. Environ 72 heures d'arrêt depuis le 25/12.
 2. **Stripe sur Android** : est-ce bien vous qui l'avez réduit le 27/12 ?
 3. **Écran du 4e scan** : ajouter dans Cockpit combien le voient, touchent « Voir mon verdict » et paient ?
 4. **Test « Stripe contre Apple / Google »** : ajouter un tableau dans Cockpit, ou la page de Noam suffit ?

@@ -163,7 +163,8 @@ function inapp(i) {
     grille("Scans", [
       kase("Scans par actif", i.scans_par_actif, { detail: `${nb(i.scans?.v)} scans` }),
       kase("Verdict « bon »", i.verdict_bon, { detail: "produits trouvés" }),
-      kase("Gratuits au bout des 5 scans", i.quota_gratuits, { detail: "jours où un gratuit scanne" }),
+      // sans nombre : la limite change selon la version de l'app (5 scans le premier jour puis 3 ; 3 tous les jours dans le code du 28 déc.)
+      kase("Gratuits bloqués par la limite de scans", i.quota_gratuits, { detail: "jours où un gratuit scanne" }),
       kase("Scans par jour des payants", i.scans_jour_payants),
     ]),
     actifs,

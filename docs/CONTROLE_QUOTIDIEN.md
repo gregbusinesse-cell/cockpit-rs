@@ -2,6 +2,52 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 29/12/2026
+
+Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (ebcf3cbd, 28/12 à 17h50), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : 3 scans gratuits par jour dès le premier jour et nouvel écran au 4e scan ; catalogues complets téléchargés en Wi-Fi seulement.
+
+### À retenir
+
+1. **Cockpit est resté arrêté 20 heures**, du 28/12 à 03h53 au 29/12 à 00h13. Le PC a été éteint à 03h54, puis rallumé, et Cockpit ne s'est pas rouvert. Pendant ce temps, Adam a vu des chiffres figés, sauf ceux calculés directement en base (En direct, New data).
+2. **Les débuts ont doublé le 28/12** : 1 177 téléphones ouvrent l'onboarding, contre 550 la veille.
+3. **Premier paiement web réussi sur Android** : 28/12 à 14h22, mensuel sans essai, environ 16 $. Mais Stripe n'y est presque plus proposé : depuis le 27/12, la plupart des achats Android partent vers Google Play.
+
+| Le 28/12 (téléphones) | Ouvrent l'onboarding | Lancent un achat Apple / Google | Réussis | Lancent un achat Stripe | Réussis |
+|---|---|---|---|---|---|
+| iPhone | 559 | 82 | 9 | 78 | 4 |
+| Android | 618 | 179 | 4 | 6 | 1 |
+
+Achats : versions actuelles seulement (Android 515191, iPhone 516266), essais compris.
+
+### Conforme
+
+- **Événements et étapes** : aucun nom lu par Cockpit n'a été renommé ou supprimé. Pas de nouvelle étape d'onboarding.
+- **Versions** : les builds actuels ne sont pas marqués « test » chez les clients. La 2.2.14 Android (515200) n'est vue que sur 3 téléphones, tous en mode test. À surveiller à sa sortie.
+- **Adapty arrive** : dernier événement le 29/12 à 00h06. Sur les achats, essais et renouvellements des 26 dernières heures, chaque double Adapty / RevenueCat n'est compté qu'une fois.
+- **Produits** : aucun nouveau. Le 4e scan vendra `zest_premium_monthly_notrial`, déjà connu.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 00h23. Les 4 morceaux de l'accès complet d'Adam sont présents. Aucun calcul en base n'a échoué en 24 h.
+
+### Autres écarts
+
+1. **MRR et abonnés** viennent toujours de RevenueCat seul (308 abonnés, 2 948 $ de MRR). Un essai iPhone de plus n'est connu que d'Adapty (28/12 à 16h13), ce qui fait trois depuis le 24/12.
+2. **Achats sans réponse** (`purchase_still_waiting`) le 28/12 : 19 téléphones, contre 8 la veille, dont 13 Android. Achats en échec : 4 iPhone.
+3. **Pas encore lus par Cockpit** : le test « Stripe contre Apple / Google » (`pw_pay`), les événements `web_checkout_*`, `purchase_still_waiting`, et ceux du 4e scan (`scan_limit_*`, `scan_verdict_masked*`). Ces derniers n'arrivent pas encore : l'écran n'est pas sorti.
+
+### Corrigé
+
+- **Cockpit relancé** à 00h13.
+- **Tableau de bord** : « Gratuits au bout des 5 scans » devient « Gratuits bloqués par la limite de scans ». La limite est de 3 par jour après le premier jour, et le sera dès le premier jour dans la prochaine version. Le calcul ne change pas. 247 tests du programme et 36 tests d'écran passent.
+- **Version 0.2.56** lancée pour Windows et Mac.
+
+### Questions pour Adam / Grégoire
+
+1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** Le réglage de démarrage vu hier n'est plus là. Environ 72 heures d'arrêt depuis le 25/12.
+2. **Stripe sur Android** : est-ce bien vous qui l'avez réduit le 27/12 ?
+3. **Écran du 4e scan** : ajouter dans Cockpit combien le voient, touchent « Voir mon verdict » et paient ?
+4. **Test « Stripe contre Apple / Google »** : ajouter un tableau dans Cockpit, ou la page de Noam suffit ?
+5. **MRR et abonnés : passer sur Adapty ?** L'import de l'historique devait finir vers le 29/12 : est-il terminé ? Rien ne le montre encore dans nos données.
+6. Toujours ouvertes : essai web du 25/12 à 14h50, test de l'équipe ? Groupes mensuel 3 jours / annuel 7 jours dans Cockpit ? Essais web annulés en quelques minutes. Essais web iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 28/12/2026
 
 Contrôle fait entre 00h11 et 00h32 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (c4ca6c4b, 26/12 à 22h40), plus récente que `adapty-unified` (14/12). L'app n'a pas changé depuis le contrôle d'hier.

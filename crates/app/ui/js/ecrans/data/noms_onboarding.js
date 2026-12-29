@@ -28,3 +28,6 @@ export function nomNouveauZest(cle) {
   return ECRANS_OB[page] ?? ECRANS_OB["g_" + page] ?? NOUVEAU_ZEST[page] ?? lisible(page);
 }
 const NOUVEAU_ZEST = { nzIntro: "Introduction", nzPersonalize: "Nom et avatar" };
+
+/** Les pages du parcours paywall (`paywall_step`, `PwStep` dans pw_flow.dart de l'app), dans l'ordre. */
+export const ETAPES_PAYWALL = [["engage", "Engagement"], ["mascotArrive", "La mascotte arrive"], ["mascotMessage1", "Message de la mascotte"], ["mascotFlight", "La mascotte vole"], ["mascotCharge", "La mascotte prend son élan"], ["mascotJump", "La mascotte saute"], ["paywall", "Paywall"], ["payment", "Paiement"], ["exitQuestion", "Question « Qu'est-ce qui t'a fait hésiter ? »"], ["gift", "Cadeau"], ["offer50", "Offre à moitié prix"], ["payment50", "Paiement à moitié prix"], ["trialReminder", "Rappel de fin d'essai"], ["congrats", "Félicitations"], ["ready", "Prêt"], ["benefit1", "Avantage 1"], ["benefit2", "Avantage 2"], ["benefit3", "Avantage 3"], ["accountKnow", "Compte : présentation"], ["accountLaurel", "Compte : récompense"], ["signup", "Inscription"]];

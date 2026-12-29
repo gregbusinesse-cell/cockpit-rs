@@ -4,7 +4,7 @@
 
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, lisible, table, tri, cartes, note, ECRANS_OB } from "./nouveau.js";
-import { nomNouveauZest } from "./noms_onboarding.js";
+import { nomNouveauZest, ETAPES_PAYWALL } from "./noms_onboarding.js";
 import { brefSuivi } from "../en_bref.js";
 import { enBref } from "../../composants.js";
 
@@ -18,7 +18,6 @@ const GESTES = [["restriction", "Restriction choisie"], ["restriction_one_only",
 
 const SOURCES = [["auto", "Fin d'onboarding"], ["flow_da1", "Parcours paywall, design 1"], ["flow_da2", "Parcours paywall, design 2"], ["first_scan", "Premier scan"], ["scan_close", "Fermeture d'un scan"], ["daily", "Rappel du jour"], ["gate:scans_illimites", "Limite de scans atteinte"], ["gate:scan_menu", "Scan de menu"], ["gate:profils_supplementaires", "Profils supplémentaires"], ["premium_page", "Page Premium"], ["premium_plans", "Offres Premium"], ["premium_all_plans", "Toutes les offres"], ["premium_exit_offer", "Offre de sortie"], ["family", "Famille"], ["manage", "Gestion de l'abonnement"], ["user", "Ouvert par la personne"]];
 const PAYWALL = ["paywall_shown", "paywall_plan_selected", "paywall_close_tapped", "paywall_left", "paywall_continued_free", "paywall_restore"];
-const ETAPES = [["engage", "Engagement"], ["mascotArrive", "La mascotte arrive"], ["mascotMessage1", "Message de la mascotte"], ["mascotFlight", "La mascotte vole"], ["mascotCharge", "La mascotte prend son élan"], ["mascotJump", "La mascotte saute"], ["paywall", "Paywall"], ["payment", "Paiement"], ["gift", "Cadeau"], ["offer50", "Offre à moitié prix"], ["payment50", "Paiement à moitié prix"], ["trialReminder", "Rappel de fin d'essai"], ["congrats", "Félicitations"], ["ready", "Prêt"], ["benefit1", "Avantage 1"], ["benefit2", "Avantage 2"], ["benefit3", "Avantage 3"], ["accountKnow", "Compte : présentation"], ["accountLaurel", "Compte : récompense"], ["signup", "Inscription"]];
 
 const RELANCE = [["winback_funnel_start", "Relance : parcours démarré"], ["winback_verdict", "Relance : décision prise"], ["winback_not_eligible", "Relance : non éligible"], ["winback_triggered", "Relance déclenchée"], ["winback_page_viewed", "Page de relance vue"], ["winback_cta_tapped", "Bouton de l'offre touché"], ["winback_purchase_started", "Achat lancé"], ["winback_purchased", "Achat réussi"], ["winback_purchase_cancelled", "Achat annulé"], ["winback_purchase_failed", "Achat en échec"], ["winback_dismissed", "Page fermée"], ["winback_gift_opened", "Cadeau ouvert"], ["winback_widget_shown", "Bandeau affiché"], ["winback_widget_tapped", "Bandeau touché"], ["winback_widget_hidden", "Bandeau masqué"], ["winback_notif_scheduled", "Notification programmée"], ["winback_notif_opened", "Notification ouverte"], ["winback_expiring_scheduled", "Rappel d'expiration programmé"], ["winback_expiring_opened", "Rappel d'expiration ouvert"], ["winback_expired", "Offre expirée"], ["winback_db_error", "Erreur serveur"],
   ["trial_gift_viewed", "Cadeau d'essai vu"], ["trial_gift_continue", "Cadeau d'essai accepté"], ["trial_gift_closed", "Cadeau d'essai fermé"], ["offer_consent_shown", "Accord demandé pour l'offre"], ["offer_consent_choice", "Accord : réponse"], ["offer_grant_started", "Offre accordée"], ["offer_grant_message_closed", "Message d'offre fermé"], ["free_nudge_armed", "Petit rappel aux gratuits : prévu"], ["free_nudge_entry", "Petit rappel : ouvert"], ["free_nudge_free_entry", "Petit rappel : suite en gratuit"], ["free_nudge_tapped", "Petit rappel : touché"], ["daily_offer_shown", "Offre du jour affichée"], ["referral_second_offer_blocked", "Parrainage : seconde offre refusée"]];
@@ -100,7 +99,7 @@ function paywalls(x) {
   const ligne = ([id, nom]) => [nom, principal(x.de("paywall_shown", id)), autre(x.de("paywall_shown", id), "a"), ...PAYWALL.slice(1).map((e) => autre(x.de(e, id)))];
   return [
     table("Paywall par paywall", ["Paywall", "Vu", "Appareils", "Offre choisie", "Croix touchée", "Quitté", "Suite en gratuit", "Restaurer"], sources.map(ligne)),
-    compte("Parcours paywall, étape par étape", avecInconnues(ETAPES, x.cles("paywall_step")).map(([id, nom]) => [nom, x.de("paywall_step", id)])),
+    compte("Parcours paywall, étape par étape", avecInconnues(ETAPES_PAYWALL, x.cles("paywall_step")).map(([id, nom]) => [nom, x.de("paywall_step", id)])),
     compte("Événements du test A/B (envoi seulement ; résultats dans Segments, Paywalls)", [["Design 1 attribué", x.de("paywall_design_assigned", "da1")], ["Design 2 attribué", x.de("paywall_design_assigned", "da2")], ["Test A/B attribué", x.de("paywall_ab_assigned")], ["Cohorte du test", x.de("paywall_ab_cohort")]]),
     compte("Achats dans l'app", ACHATS.map(([e, cle, nom]) => [nom, x.de(e, cle || "*")])),
   ];

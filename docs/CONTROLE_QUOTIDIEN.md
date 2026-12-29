@@ -2,6 +2,55 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 30/12/2026
+
+Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (08c16a02, 29/12 à 18h41), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : sur iPhone, offre choisie selon la restriction, avec un annuel à 39,99 € ; question « Qu'est-ce qui t'a fait hésiter ? » quand on ferme le paiement ; message en cas de prélèvement web refusé.
+
+### À retenir
+
+1. **Cockpit est encore resté arrêté 22 heures**, du 29/12 à 02h20 au 30/12 à 00h13. Le PC a été éteint à 02h21, rallumé à 10h53 puis à 16h12, sans que Cockpit se rouvre. Adam a vu des chiffres figés, sauf En direct et New data.
+2. **Les débuts montent encore** : 1 727 téléphones ouvrent l'onboarding le 29/12, contre 1 177 la veille.
+3. **Prélèvements web refusés** : 5 abonnements annuels Stripe sont impayés. Leur essai a fini entre le 28/12 au matin et le 29/12 à 13h16.
+4. **La 2.2.14 Android (520900) est chez les clients** depuis le 29/12 vers 20h30, et n'est pas marquée « test ».
+
+| Le 29/12 (téléphones) | Ouvrent l'onboarding | Lancent un achat Apple / Google | Réussis | Lancent un achat Stripe | Réussis |
+|---|---|---|---|---|---|
+| iPhone | 849 | 244 | 23 | 3 | 0 |
+| Android | 878 | 231 | 6 | 50 | 0 |
+
+Achats : versions actuelles seulement (Android 515191 et 520900, iPhone 516266), essais compris.
+
+### Conforme
+
+- **Événements et étapes** : aucun nom lu par Cockpit n'a été renommé ou supprimé. Pas de nouvelle étape d'onboarding. Une nouvelle page dans le paywall, voir « Corrigé ».
+- **Adapty arrive** : dernier événement le 30/12 à 00h03. Sur les achats, essais et renouvellements des 26 dernières heures, chaque double Adapty / RevenueCat n'est compté qu'une fois.
+- **Produits** : premier achat Android de `zest_premium_monthly_notrial`, déjà connu. `zest_premium_annual_3999`, prévu pour la prochaine version iPhone, n'a eu aucun achat depuis 40 jours.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 00h21. Les 4 morceaux de l'accès complet d'Adam sont présents.
+
+### Autres écarts
+
+1. **MRR et abonnés** viennent toujours de RevenueCat seul (308 abonnés, 2 923 $ de MRR). Quatre essais iPhone depuis le 24/12 ne sont connus que d'Adapty. À l'inverse, un annuel iPhone à 74,70 $ du 29/12 n'est connu que de RevenueCat.
+2. **Achats en échec** le 29/12 : 16 iPhone (4 la veille) et 2 Android. Sur iPhone, 10 viennent d'une erreur de la boutique et 6 sont en attente de validation. Achats sans réponse : 33 téléphones, contre 19.
+3. **Un calcul en base (« Dans l'app ») a échoué 2 fois sur 24**, à 14h29 et 22h29 : trop long, coupé à 2 minutes. Le passage suivant a réussi à chaque fois. À surveiller, le nombre de téléphones augmente.
+4. **Pas encore lus par Cockpit** : les réponses à « Qu'est-ce qui t'a fait hésiter ? » (26 téléphones Android : 11 passent, 9 veulent d'abord tester, 5 le prix, 1 souci de paiement), le verdict caché après la limite de scans (84 téléphones), le test « Stripe contre Apple / Google », `web_checkout_*` et `purchase_still_waiting`.
+5. **Tableau « Prix annuel : 79,99 € contre 59,99 € »** : les versions actuelles ne donnent plus que 79,99 €. Il compare donc d'anciens téléphones à des nouveaux.
+
+### Corrigé
+
+- **Cockpit relancé** à 00h13.
+- **Suivi, Paywalls** : la nouvelle page du paywall s'affichait sous son nom de code (`exitQuestion`). Elle s'appelle maintenant « Question « Qu'est-ce qui t'a fait hésiter ? » ». Un test vérifie que chaque page du paywall de l'app a un nom. 247 tests du programme et 37 tests d'écran passent.
+- **Documentation** : `blocs.md` disait encore que l'onboarding de l'app utilise les anciens noms d'étapes. Le calcul, lui, était juste.
+- **Version 0.2.57** envoyée à GitHub, qui fabrique Windows et Mac. La 0.2.56 n'est jamais sortie sur Mac (trois essais, pas de machine disponible).
+
+### Questions pour Adam / Grégoire
+
+1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** Le réglage présent ne marche pas : quatre démarrages du PC en deux jours, aucun n'a rouvert Cockpit. Il faut le remettre depuis Windows. Environ 94 heures d'arrêt depuis le 25/12.
+2. **Annuel à 39,99 € sur iPhone** : à la sortie de la prochaine version, l'ajouter à Cockpit ? Ce groupe est choisi par la restriction, pas tiré au sort : le comparer directement au 79,99 € tromperait. Et faut-il retirer le tableau 79,99 € contre 59,99 € ?
+3. **Réponses « Qu'est-ce qui t'a fait hésiter ? » et verdict caché** : ajouter un tableau dans Cockpit, ou la page de Noam suffit ?
+4. **Stripe sur Android** : il est remonté à 50 téléphones le 29/12 (6 la veille), sans achat réussi. Est-ce voulu ?
+5. **MRR et abonnés : passer sur Adapty ?** L'import de l'historique devait finir vers le 29/12 : est-il terminé ?
+6. Toujours ouvertes : test « Stripe contre Apple / Google » dans Cockpit ? Essai web du 25/12 à 14h50, test de l'équipe ? Groupes mensuel 3 jours / annuel 7 jours dans Cockpit ? Essais web annulés en quelques minutes. Essais web iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 29/12/2026
 
 Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (ebcf3cbd, 28/12 à 17h50), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : 3 scans gratuits par jour dès le premier jour et nouvel écran au 4e scan ; catalogues complets téléchargés en Wi-Fi seulement.

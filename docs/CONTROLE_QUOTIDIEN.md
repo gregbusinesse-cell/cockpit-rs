@@ -25,7 +25,7 @@ Achats : versions actuelles seulement (Android 515191 et 520900, iPhone 516266),
 - **Événements et étapes** : aucun nom lu par Cockpit n'a été renommé ou supprimé. Pas de nouvelle étape d'onboarding. Une nouvelle page dans le paywall, voir « Corrigé ».
 - **Adapty arrive** : dernier événement le 30/12 à 00h03. Sur les achats, essais et renouvellements des 26 dernières heures, chaque double Adapty / RevenueCat n'est compté qu'une fois.
 - **Produits** : premier achat Android de `zest_premium_monthly_notrial`, déjà connu. `zest_premium_annual_3999`, prévu pour la prochaine version iPhone, n'a eu aucun achat depuis 40 jours.
-- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 00h21. Les 4 morceaux de l'accès complet d'Adam sont présents.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 00h21, puis à 01h10 après la mise à jour. Les 4 morceaux de l'accès complet d'Adam sont présents.
 
 ### Autres écarts
 
@@ -40,7 +40,7 @@ Achats : versions actuelles seulement (Android 515191 et 520900, iPhone 516266),
 - **Cockpit relancé** à 00h13.
 - **Suivi, Paywalls** : la nouvelle page du paywall s'affichait sous son nom de code (`exitQuestion`). Elle s'appelle maintenant « Question « Qu'est-ce qui t'a fait hésiter ? » ». Un test vérifie que chaque page du paywall de l'app a un nom. 247 tests du programme et 37 tests d'écran passent.
 - **Documentation** : `blocs.md` disait encore que l'onboarding de l'app utilise les anciens noms d'étapes. Le calcul, lui, était juste.
-- **Version 0.2.57** envoyée à GitHub, qui fabrique Windows et Mac. La 0.2.56 n'est jamais sortie sur Mac (trois essais, pas de machine disponible).
+- **Version 0.2.57 publiée pour Windows**, installée sur ce PC à 00h56. **Pas pour Mac** : GitHub n'avait pas de machine disponible, deux essais ont échoué, un troisième est parti à 01h11, résultat à vérifier. La 0.2.56 n'est jamais sortie sur Mac non plus : les Mac restent en 0.2.55. Il leur manque deux libellés, les chiffres sont les mêmes.
 
 ### Questions pour Adam / Grégoire
 

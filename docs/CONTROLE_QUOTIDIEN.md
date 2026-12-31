@@ -35,13 +35,13 @@ Achats : versions actuelles seulement (Android 515191, 520900 et 523100, iPhone 
 3. **Achats en échec** : 18 iPhone et 6 Android. Achats sans réponse : 21 téléphones, contre 33 la veille.
 4. **Web** : 6 annuels Stripe impayés, contre 5. Deux paiements web ont été remboursés le 30/12 (environ 85 $ et 15 $).
 5. **Pas encore lus par Cockpit** : réponses à « Qu'est-ce qui t'a fait hésiter ? » (157 fois le prix, 138 passent, 120 veulent d'abord tester, 21 ont peur d'être prélevés, 7 un souci de paiement), verdict caché (84 téléphones), test « Stripe contre Apple / Google », `web_checkout_*`, `purchase_still_waiting`.
-6. **Disque du PC presque plein** : 3,9 Go libres à 01h09. Une compilation l'a fait descendre à 290 Mo, je l'ai supprimée. À zéro, Cockpit ne pourrait plus enregistrer ses chiffres.
+6. **Disque du PC presque plein** : 1,8 Go libres à 01h27. Une compilation l'a fait descendre à 290 Mo, je l'ai supprimée. À zéro, Cockpit ne pourrait plus enregistrer ses chiffres.
 
 ### Corrigé
 
 - **Cockpit relancé** à 00h14.
-- **Libellés In-app, Segments, Onboarding et New data** : ils annonçaient « chaque heure », « toutes les 30 minutes » ou « toutes les 20 minutes ». Ils disent maintenant « chaque nuit » et « toutes les 15 minutes ». 247 tests du programme et 37 tests d'écran passent. Version 0.2.58 envoyée à GitHub à 01h10, résultat à vérifier.
-- **Mac** : la 0.2.57 a été relancée à 00h19 et a encore échoué, GitHub n'ayant pas de machine disponible. Les Mac restent en 0.2.55.
+- **Libellés In-app, Segments, Onboarding et New data** : ils annonçaient « chaque heure », « toutes les 30 minutes » ou « toutes les 20 minutes ». Ils disent maintenant « chaque nuit » et « toutes les 15 minutes ». 247 tests du programme et 37 tests d'écran passent. **Version 0.2.58 publiée pour Windows** à 01h27, pas encore installée sur ce PC (bouton « Actualiser »).
+- **Mac** : la 0.2.57 relancée à 00h19 puis la 0.2.58 ont échoué, GitHub n'ayant pas de machine disponible la première fois (même durée d'échec la seconde). Les Mac restent en 0.2.55.
 
 ### Questions pour Adam / Grégoire
 

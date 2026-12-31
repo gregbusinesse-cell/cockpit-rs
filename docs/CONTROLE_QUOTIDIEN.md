@@ -2,6 +2,53 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 01/01/2027
+
+Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (101e34f8, 31/12 à 22h46), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : résiliation en ligne des abonnements web (Stripe) depuis l'app, catalogue lu par Cloudflare, règles halal, traductions.
+
+### À retenir
+
+1. **Cockpit est encore resté arrêté 21 heures et demie**, du 31/12 à 02h48 (extinction du PC) au 01/01 à 00h14. Le PC a démarré trois fois dans la journée sans le rouvrir. Adam a vu des chiffres figés, sauf En direct et New data.
+2. **L'écran In-app est figé au 29/12.** Son calcul de la nuit a échoué (coupé à 2 minutes), et il n'y en a plus qu'un par nuit. Corrigé en base ; le premier vrai essai est le calcul de 02h10. Résultat à confirmer après 02h10.
+3. **Moins de monde le 31/12** : 1 442 téléphones ouvrent l'onboarding, contre 2 041 la veille.
+4. **Plus d'achats réussis** : 41 sur iPhone (23 la veille) et 5 sur Android (1 la veille).
+
+| Le 31/12 (téléphones) | Ouvrent l'onboarding | Lancent un achat Apple / Google | Réussis | Lancent un achat Stripe | Réussis |
+|---|---|---|---|---|---|
+| iPhone | 832 | 287 | 41 | 5 | 0 |
+| Android | 610 | 178 | 5 | 17 | 0 |
+
+Achats : versions actuelles seulement (Android 515191, 520900 et 523100, iPhone 516266 et 522372), essais compris. Un téléphone qui a changé de version dans la journée peut compter deux fois.
+
+### Conforme
+
+- **Événements et étapes** : aucun nom lu par Cockpit n'a été renommé ou supprimé. Pas de nouvelle étape d'onboarding ni de paywall. Seuls nouveaux noms : les boutons de résiliation web (`subscription_web_cancel`, `subscription_web_manage`), que Cockpit ne lit pas.
+- **Adapty arrive** : dernier événement le 31/12 à 23h58. Sur les achats, essais et renouvellements des 26 dernières heures, chaque double Adapty / RevenueCat n'est compté qu'une fois, Stripe compris.
+- **Produits** : aucun produit inconnu dans les achats.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 00h23. Les 4 morceaux de l'accès complet d'Adam sont présents.
+- **Segments et Onboarding** : calculés comme prévu dans la nuit du 31/12.
+
+### Autres écarts
+
+1. **MRR et abonnés** viennent toujours de RevenueCat seul (320 abonnés, 3 050 $ de MRR, 153 essais). Trois lignes du 31/12 ne sont connues que de RevenueCat : un essai et un renouvellement iPhone, un renouvellement Android.
+2. **Android** : 162 des 178 téléphones qui lancent un achat Google l'annulent.
+3. **Web** : 7 annuels Stripe impayés, contre 6.
+4. **Achats en échec** : 9 iPhone et 2 Android (18 et 6 la veille). Achats sans réponse : 20 téléphones.
+5. **Pas encore lus par Cockpit** : réponses à « Qu'est-ce qui t'a fait hésiter ? » (143 fois le prix, 130 passent, 96 veulent d'abord tester, 20 ont peur d'être prélevés, 4 un souci de paiement), verdict caché (86 téléphones), test « Stripe contre Apple / Google », `purchase_still_waiting`.
+
+### Corrigé
+
+- **Cockpit relancé** à 00h14, déjà en 0.2.58.
+- **Calcul In-app** (`cockpit_stats_v44_inapp_rapide.sql`, appliqué en base) : les tapotements répétés étaient relus en entier pour chaque pays, ils sont maintenant lus une seule fois. Sur une heure de données, l'ancienne et la nouvelle lecture donnent les mêmes lignes. Le calcul complet n'a pas été lancé à la main, pour ne pas ralentir l'app comme hier. Un retour arrière est prêt.
+- **Pas de nouvelle version publiée** : la correction est en base, le programme n'a pas changé. 247 tests du programme et 37 tests d'écran passent.
+- **Mac** : la 0.2.58 a échoué chez GitHub, comme les deux précédentes. Les Mac restent en 0.2.55.
+
+### Questions pour Adam / Grégoire
+
+1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** Environ 138 heures d'arrêt depuis le 25/12.
+2. **Suivre les résiliations web faites depuis l'app dans Cockpit ?** Le bouton arrivera avec la prochaine version.
+3. Toujours ouvertes : écrans In-app, Segments et Onboarding une fois par nuit, est-ce suffisant ? Annuel à 39,99 € dans Cockpit (123 téléphones iPhone le 31/12), et retirer le tableau 79,99 € contre 59,99 € ? Stripe sur Android (17 téléphones, 134 la veille), est-ce voulu ? Tableau pour « Qu'est-ce qui t'a fait hésiter ? » et le verdict caché ? MRR et abonnés à passer sur Adapty ? Test « Stripe contre Apple / Google » dans Cockpit ? Essai web du 25/12 à 14h50, test de l'équipe ? Groupes mensuel 3 jours / annuel 7 jours dans Cockpit ? Essais web annulés en quelques minutes. Essais web iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 31/12/2026
 
 Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (3cc9cd86, 30/12 à 23h59), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : rappel de fin d'essai programmé dès le début de l'essai, session renouvelée avant qu'elle expire, recherche de produits allégée.

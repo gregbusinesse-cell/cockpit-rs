@@ -108,7 +108,7 @@ Côté invité, seules ces tables et colonnes sont écrites : un morceau reçu n
 | Quoi | Fraîcheur | Coût côté Supabase |
 |---|---|---|
 | En direct (haut de New data) : actifs 5 et 30 min, jour en cours, derniers gestes, stores | relu toutes les 5 s ; l'app envoie par paquets (30 s au plus) | calcul partagé (`cockpit_stats.direct_cache`) : « maintenant » au plus toutes les 5 s (11 ms), « aujourd'hui » toutes les 30 s (36 ms), quel que soit le nombre de postes |
-| New data (cumuls) | cron `cockpit-stats-horaire` toutes les 5 min (2 s en moyenne, 10 s au plus sur 3 jours) ; la page se redessine toutes les 3 min | une lecture de 2 à 3 s par poste qui regarde la page |
+| New data (cumuls) | cron `cockpit-stats-horaire` toutes les 15 min depuis le 31/12 (2 s en moyenne, 10 s au plus sur 3 jours) ; la page se redessine toutes les 3 min | une lecture de 2 à 3 s par poste qui regarde la page |
 | Autres écrans d'un invité | publication du propriétaire et relecture : toutes les minutes ; dépend du Cockpit du propriétaire allumé ; chaque source garde sa propre cadence de collecte | manifeste 1 ms |
 
 En direct et New data viennent de Supabase directement : ils marchent même quand le Cockpit du propriétaire est éteint.

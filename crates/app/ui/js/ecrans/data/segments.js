@@ -378,7 +378,7 @@ export async function segments(ctx, relire) {
   const net = ["global", "pays"].includes(section) ? await tableauArgent(ctx, section === "pays" ? "semaine" : "mois") : [];
   return [
     h("div", { class: "nd-filtres" }, sections),
-    note(`Installs des 30 derniers jours (mesure depuis le 25 nov., jours entiers à partir du 26), appareils de l'équipe retirés. Recalculé toutes les 30 minutes sur le serveur, même ordinateur du propriétaire éteint ; dernier calcul le ${heure}.`),
+    note(`Installs des 30 derniers jours (mesure depuis le 25 nov., jours entiers à partir du 26), appareils de l'équipe retirés. Recalculé chaque nuit sur le serveur, même ordinateur du propriétaire éteint ; dernier calcul le ${heure}.`),
     net,
     RENDUS[section](s, g, relire),
   ].flat(Infinity).filter(Boolean);

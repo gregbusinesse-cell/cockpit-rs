@@ -44,6 +44,7 @@ Fichier : `crates/noyau/src/sources/supabase.rs`. Cadence : 1 min (`cockpit_stat
 | `cockpit_stats_v11_suivi.sql` | Onglet « Suivi » : événements des 7 derniers jours comptés par page, source ou étape (jamais le texte d'une réponse), appareils de l'équipe retirés, cases d'onboarding sous 5 appareils masquées ; cron `cockpit-stats-suivi` toutes les heures. Retour : `cockpit_stats_v11_suivi_retour.sql`. |
 | `cockpit_stats_retour.sql` | Retour arrière complet. |
 
+- **Horaires des crons depuis le 31/12/2026 à 00h00** (décalés pour ne plus ralentir la recherche de l'app ; ils priment sur les cadences écrites dans le tableau ; anciens horaires dans `public.cockpit_fixes_log`, id 1), en UTC : `cockpit-stats-inapp` 01:10, `cockpit-stats-segments` 01:40, `cockpit-stats-onboarding` 02:10, une fois par jour ; `cockpit-stats-horaire` à :03, :18, :33 et :48. `liens`, `suivi` et `retention` restent toutes les heures. Ne pas lancer ces calculs à la main en journée.
 - `integrer` ne lit que les événements reçus depuis le dernier passage (index `event, received_at`, 30 ms pour une heure de brut, mesuré par `explain analyze`).
 - `cumuler_jour` refait les cumuls des seuls jours touchés (environ 2 s pour un jour chargé) ; `cumuler_cohortes` les cohortes des 45 derniers jours, toutes les 3 h (environ 1 s aujourd'hui).
 - Rétention du brut (existante, `analytics.app_events_maintenance`) : 90 jours, 14 jours pour `tap_zone`. `cumul_jour` et `cumul_cohorte` ne sont jamais purgées ; les tables intermédiaires `appareil*` (pseudonymes) le sont après 100 jours.

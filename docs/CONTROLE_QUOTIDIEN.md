@@ -2,6 +2,56 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 31/12/2026
+
+Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (3cc9cd86, 30/12 à 23h59), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : rappel de fin d'essai programmé dès le début de l'essai, session renouvelée avant qu'elle expire, recherche de produits allégée.
+
+### À retenir
+
+1. **Cockpit est encore resté arrêté 22 heures et demie**, du 30/12 à 01h44 (extinction du PC) au 31/12 à 00h14. Il ne s'est pas rouvert au démarrage de 11h01. Adam a vu des chiffres figés, sauf En direct et New data.
+2. **Trois écrans ne se mettent plus à jour qu'une fois par nuit** : In-app (02h10), Segments (02h40) et Onboarding (03h10). La Bûche a décalé ces calculs le 31/12 à 00h00, car ils ralentissaient la recherche de l'app. New data passe de 5 à 15 minutes. Jusqu'à ces heures, les trois écrans montrent le calcul du 30/12 au soir.
+3. **Deux nouvelles versions chez les clients**, pas marquées « test » : iPhone 2.2.14 (522372) et Android 2.2.15 (523100, depuis le 30/12 à 12h35).
+4. **Android : 150 téléphones lancent un achat Google, 1 seul réussit.** La plupart annulent eux-mêmes. La 2.2.15 n'a eu son premier achat que le 31/12 à 00h19.
+5. **Erreur de ma part** : deux essais de calcul lancés en base vers 00h33 ont très probablement fait échouer 25 recherches de produits dans l'app, en 5 secondes. Ils ont été annulés, rien n'est resté en base. La Bûche est prévenue.
+
+| Le 30/12 (téléphones) | Ouvrent l'onboarding | Lancent un achat Apple / Google | Réussis | Lancent un achat Stripe | Réussis |
+|---|---|---|---|---|---|
+| iPhone | 1 068 | 328 | 23 | 5 | 0 |
+| Android | 973 | 150 | 1 | 134 | 0 |
+
+Achats : versions actuelles seulement (Android 515191, 520900 et 523100, iPhone 516266 et 522372), essais compris.
+
+### Conforme
+
+- **Événements et étapes** : aucun nom lu par Cockpit n'a été renommé ou supprimé. Pas de nouvelle étape d'onboarding ni de paywall.
+- **Adapty arrive** : dernier événement le 31/12 à 00h19. Sur les achats, essais et renouvellements des 26 dernières heures, chaque double Adapty / RevenueCat n'est compté qu'une fois, Stripe compris.
+- **Produits** : aucun produit inconnu dans les achats. `zest_premium_annual_3999` est maintenant proposé sur iPhone : 8 téléphones ont lancé l'achat, aucun n'a abouti.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe à 00h29, puis à 00h47. Les 4 morceaux de l'accès complet d'Adam sont présents.
+
+### Autres écarts
+
+1. **MRR et abonnés** viennent toujours de RevenueCat seul (308 abonnés, 2 894 $ de MRR). Deux essais iPhone du 30/12 ne sont connus que d'Adapty.
+2. **Calculs en base trop longs** : In-app a échoué 5 fois sur 24 le 30/12, Segments 1 fois sur 47 (coupés à 2 minutes). Un échec de nuit laisserait maintenant l'écran vieux d'un jour de plus : à vérifier demain. Piste : les tapotements répétés sont relus pour chaque pays. Les lire une seule fois ferait gagner du temps, mais l'essai a encore pris 83 puis 61 secondes, et l'égalité des résultats n'est pas prouvée. Rien n'est appliqué.
+3. **Achats en échec** : 18 iPhone et 6 Android. Achats sans réponse : 21 téléphones, contre 33 la veille.
+4. **Web** : 6 annuels Stripe impayés, contre 5. Deux paiements web ont été remboursés le 30/12 (environ 85 $ et 15 $).
+5. **Pas encore lus par Cockpit** : réponses à « Qu'est-ce qui t'a fait hésiter ? » (157 fois le prix, 138 passent, 120 veulent d'abord tester, 21 ont peur d'être prélevés, 7 un souci de paiement), verdict caché (84 téléphones), test « Stripe contre Apple / Google », `web_checkout_*`, `purchase_still_waiting`.
+6. **Disque du PC presque plein** : 3,9 Go libres à 01h09. Une compilation l'a fait descendre à 290 Mo, je l'ai supprimée. À zéro, Cockpit ne pourrait plus enregistrer ses chiffres.
+
+### Corrigé
+
+- **Cockpit relancé** à 00h14.
+- **Libellés In-app, Segments, Onboarding et New data** : ils annonçaient « chaque heure », « toutes les 30 minutes » ou « toutes les 20 minutes ». Ils disent maintenant « chaque nuit » et « toutes les 15 minutes ». 247 tests du programme et 37 tests d'écran passent. Version 0.2.58 envoyée à GitHub à 01h10, résultat à vérifier.
+- **Mac** : la 0.2.57 a été relancée à 00h19 et a encore échoué, GitHub n'ayant pas de machine disponible. Les Mac restent en 0.2.55.
+
+### Questions pour Adam / Grégoire
+
+1. **Écrans In-app, Segments et Onboarding une fois par nuit** : est-ce suffisant pour Adam ?
+2. **Lancer Cockpit tout seul à l'ouverture de Windows ?** Le réglage présent ne marche toujours pas. Environ 117 heures d'arrêt depuis le 25/12.
+3. **Annuel à 39,99 € sur iPhone** : il est en ligne (236 téléphones le 30/12). L'ajouter à Cockpit ? Ce groupe est choisi par la restriction, pas tiré au sort : le comparer directement au 79,99 € tromperait. Et faut-il retirer le tableau 79,99 € contre 59,99 € ?
+4. **Stripe sur Android** : 134 téléphones le 30/12 (50 la veille), sans achat réussi. Est-ce voulu ?
+5. **Libérer de la place sur le PC** : que peut-on supprimer ?
+6. Toujours ouvertes : tableau pour « Qu'est-ce qui t'a fait hésiter ? » et le verdict caché ? MRR et abonnés à passer sur Adapty ? Test « Stripe contre Apple / Google » dans Cockpit ? Essai web du 25/12 à 14h50, test de l'équipe ? Groupes mensuel 3 jours / annuel 7 jours dans Cockpit ? Essais web annulés en quelques minutes. Essais web iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 30/12/2026
 
 Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (08c16a02, 29/12 à 18h41), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : sur iPhone, offre choisie selon la restriction, avec un annuel à 39,99 € ; question « Qu'est-ce qui t'a fait hésiter ? » quand on ferme le paiement ; message en cas de prélèvement web refusé.

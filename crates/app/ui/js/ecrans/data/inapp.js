@@ -1,4 +1,4 @@
-// « In-app » : l'usage dans l'app (commande `inapp`, cockpit_stats_v19_inapp.sql, recalculé toutes les heures).
+// « In-app » : l'usage dans l'app (commande `inapp`, cockpit_stats_v19_inapp.sql, recalculé chaque nuit).
 // En haut, les chiffres qui comptent, chacun comparé à la veille et à la semaine d'avant (vert si mieux, rouge si moins bien).
 // Un filtre Global / pays, puis un panneau à la fois : Ils reviennent ?, Engagement, Fonctionnalités, Frustration, Temps passé.
 
@@ -229,7 +229,7 @@ export async function inapp(ctx, relire) {
   const panneaux = segmente(PANNEAUX.map(([id, libelle]) => ({ id, libelle })), panneau, regler("panneau"));
   const calc = t.calcule ? new Date(t.calcule).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "…";
   const k = v.kpis ?? {};
-  const entete = note(`Hier (${k["0"]?.jour ? jourCourt(k["0"].jour) : "…"}) comparé à la veille (« vs veille ») et à 7 jours avant (« vs sem. »). Vert : mieux, rouge : moins bien. Données depuis le ${t.debut ? jourCourt(t.debut) : "…"}, mises à jour chaque heure (dernière : ${calc}). Sans les téléphones de l'équipe ni les tests ; le pays est celui réglé sur le téléphone.`);
+  const entete = note(`Hier (${k["0"]?.jour ? jourCourt(k["0"].jour) : "…"}) comparé à la veille (« vs veille ») et à 7 jours avant (« vs sem. »). Vert : mieux, rouge : moins bien. Données depuis le ${t.debut ? jourCourt(t.debut) : "…"}, mises à jour chaque nuit (dernière : ${calc}). Sans les téléphones de l'équipe ni les tests ; le pays est celui réglé sur le téléphone.`);
   const peu = choix.pays !== "global" && (k["0"]?.actifs7 ?? 0) < MINIMUM
     ? note(`${nb(k["0"]?.actifs7 ?? 0)} actifs sur 7 jours dans ce pays : trop peu pour conclure.`) : null;
   const contenu = (RENDUS[panneau](v, relire, t.debut) ?? []).flat().filter(Boolean);

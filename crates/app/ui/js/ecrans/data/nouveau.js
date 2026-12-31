@@ -511,7 +511,7 @@ let relireCourant = () => {};
 // ───────── en direct ─────────
 // Relu toutes les 5 s tant que le bandeau est à l'écran et la fenêtre visible ; le serveur partage le calcul entre les postes.
 const RYTHME_DIRECT = 5000;
-// La page entière (cumuls recalculés toutes les 5 minutes côté serveur) se redessine seule.
+// La page entière (cumuls recalculés toutes les 15 minutes côté serveur) se redessine seule.
 const RYTHME_PAGE = 3 * 60 * 1000;
 let dernierDirect = null;
 let minuteriePage = null;
@@ -619,7 +619,7 @@ export async function nouveau(ctx, relire) {
   const barreFiltres = h("div", { class: "nd-filtres" }, filtre(SECTIONS, "section"), section === "remboursements" ? vuePays : null, menuDe(PERIODES, "jours", "Période"), menuDe(PLATEFORMES, "plateforme", "Plateforme"));
   const t = vue.tableau;
   const heure = (v) => new Date(v).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}${t.debut_mesures === "2026-11-25" ? " (jours entiers à partir du 26)" : ""}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (usage toutes les 20 minutes, entonnoirs et retour toutes les 3 heures). Une période plus longue ne remonte pas avant.`);
+  const entete = note(`Mesures de l'app depuis le ${t.debut_mesures ? new Date(t.debut_mesures + "T12:00").toLocaleDateString("fr-FR") : "début"}${t.debut_mesures === "2026-11-25" ? " (jours entiers à partir du 26)" : ""}, calculées le ${t.calcul ? heure(t.calcul) : "…"} (usage toutes les 15 minutes, entonnoirs et retour toutes les 3 heures). Une période plus longue ne remonte pas avant.`);
   const installs = Object.values(t.pays ?? {}).reduce((x, y) => x + y, 0);
   const stores = ["paywall", "abos"].includes(section) ? parPaysStores(t, vue) : null;
   if (section === "direct") {

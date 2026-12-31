@@ -184,7 +184,7 @@ async function rendre(racine, ctx) {
   racine.replaceChildren(...[
     h("div", { class: "nd-filtres ob-filtres" }, boutique, pays, restriction, version),
     note(`Installations App Store et Play Store seulement (ni TestFlight, ni local, ni tests, ni l'équipe), depuis le ${depuis}. `
-      + `Mis à jour chaque heure (dernière : ${calc}).`),
+      + `Mis à jour chaque nuit (dernière : ${calc}).`),
     cartes, peu, restreint,
     ...entonnoir(t, s, () => { rendu.calme = true; rendre(racine, ctx); }),
   ].filter(Boolean));

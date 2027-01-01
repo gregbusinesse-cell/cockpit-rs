@@ -2,6 +2,58 @@
 
 Chaque nuit, on vérifie que les chiffres de Cockpit (ceux qu'Adam voit) correspondent à l'app telle qu'elle est codée. Le plus récent en haut.
 
+## 02/01/2027
+
+Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (13c3c77b, 01/01 à 19h47), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : parcours d'annulation dans l'app, annuel à moitié prix proposé à la moitié des iPhone qui répondent « trop cher », images lues chez Cloudflare.
+
+### À retenir
+
+1. **Cockpit est encore resté arrêté 22 heures**, du 01/01 à 02h16 (extinction du PC) au 02/01 à 00h12. Le PC a démarré à 12h37 sans le rouvrir. Adam a vu des chiffres figés, sauf En direct et New data.
+2. **Adam n'a pas eu l'écran In-app à jour hier** : sa copie montrait encore le 29/12, contrairement à ce que disait le contrôle d'hier. Le calcul était bon, mais le PC s'est éteint 6 minutes après, avant l'envoi de la copie.
+3. **L'écran Suivi donnait un chiffre faux** : 2 achats annulés au paywall sur 7 jours, au lieu de 3 433 (1 858 téléphones). Corrigé, voir plus bas.
+4. **Moins d'achats lancés, et plus de Stripe** : sur iPhone, 52 téléphones ouvrent la page Stripe (5 la veille), surtout en France.
+5. **Base de données presque pleine** : 7,7 Go sur 8 Go inclus (97 %).
+
+| Le 01/01 (téléphones) | Ouvrent l'onboarding | Lancent un achat Apple / Google | Réussis | Lancent un achat Stripe | Réussis |
+|---|---|---|---|---|---|
+| iPhone | 779 | 169 | 29 | 52 | 2 |
+| Android | 599 | 101 | 5 | 32 | 2 |
+
+Achats : versions actuelles seulement (Android 515191, 520900, 523100 et 530100, iPhone 516266 et 522372), essais compris. La veille : 288 achats Apple lancés pour 41 réussis, 178 achats Google pour 5.
+
+### Conforme
+
+- **Étapes** : aucune page d'onboarding ou de paywall ajoutée, renommée ou supprimée depuis hier.
+- **Achats du parcours d'annulation** : l'app les envoie sous un nom à part (`retention_offer_purchase_*`). Ils ne gonfleront pas les achats des paywalls.
+- **Adapty arrive** : dernier événement le 02/01 à 00h08. Sur les achats, essais et renouvellements des 26 dernières heures, chaque double Adapty / RevenueCat n'est compté qu'une fois, les 4 essais Stripe compris.
+- **Produits** : aucun produit inconnu en 7 jours. Premier achat de l'annuel à 39,99 € sur iPhone, le 01/01 à 22h05.
+- **Calculs en base** : aucun échec en 26 heures. In-app a pris 73 secondes, Segments 93, Onboarding 39.
+- **Sources** : toutes en succès après relance, sauf les ventes App Store (erreur 500 d'Apple, dernier succès le 12/12). TikTok et Instagram attendent une connexion. Publication équipe : 00h19, avec la copie In-app du 31/12. Les 4 morceaux de l'accès complet d'Adam sont présents.
+
+### Autres écarts
+
+1. **MRR et abonnés** viennent toujours de RevenueCat seul (328 abonnés, 3 163 $ de MRR, 180 essais). Un essai iPhone du 31/12 à 23h35 n'est connu que de RevenueCat.
+2. **Nouvelle version Android chez les clients** : 2.2.15 (530100), depuis le 01/01 vers 15h00.
+3. **Achats en échec** : 3 iPhone et 3 Android (9 et 2 la veille). Achats sans réponse : 19 téléphones. Web : toujours 7 annuels Stripe impayés.
+4. **Pas encore lus par Cockpit** : le parcours d'annulation (`cancel_*`) et le test « trop cher » (`pw_price_offer`), qui n'ont encore rien envoyé ; les réponses à « Qu'est-ce qui t'a fait hésiter ? » (106 fois le prix, 71 passent, 70 veulent d'abord tester, 11 ont peur d'être prélevés, 4 un souci de paiement) ; le verdict caché (37 téléphones) ; la page Stripe (`web_checkout_*`) ; `purchase_still_waiting`.
+
+### Corrigé
+
+- **Cockpit relancé** à 00h12.
+- **Suivi, Paywalls** : l'app a changé le nom du paywall d'entrée, Cockpit lisait l'ancien. Les achats annulés et en échec ont maintenant chacun leur tableau, endroit par endroit (paywall d'entrée, relance, limite de scans, famille...). Un endroit inconnu s'affichera quand même.
+- **Suivi, Onboarding** : quatre réponses manquaient alors que l'app les envoie (jours de courses, heure, en rayon, proches). Le jeu du panier piégé lisait les anciens noms de cartes : il montre maintenant gauche et droite.
+- **Listes périmées retirées** : « À ajouter dans l'app » (Suivi) et « Pas encore mesuré » (Segments). Chaque ligne a été vérifiée dans le code et dans les données : l'app envoie désormais tout ce qui y était. La note disant que tous les pays valent « France » est retirée aussi, c'était faux.
+- Un test vérifie ces noms. 247 tests du programme et 38 tests d'écran passent.
+- Nouvelle version en cours de publication.
+
+### Questions pour Adam / Grégoire
+
+1. **Lancer Cockpit tout seul à l'ouverture de Windows ?** Environ 160 heures d'arrêt depuis le 25/12. C'est aussi la cause de la copie In-app en retard.
+2. **Base de données à 97 %** : faire le ménage, ou accepter de payer le dépassement ?
+3. **Parcours d'annulation et test « trop cher »** : les ajouter à Cockpit à la sortie de la 2.2.15 iPhone, ou la page de Noam suffit ?
+4. **Stripe** : 52 téléphones iPhone et 32 Android le 01/01, surtout hors États-Unis. Est-ce voulu ?
+5. Toujours ouvertes : suivre les résiliations web faites depuis l'app ? Écrans In-app, Segments et Onboarding une fois par nuit, est-ce suffisant ? Annuel à 39,99 € dans Cockpit, et retirer le tableau 79,99 € contre 59,99 € ? Tableau pour « Qu'est-ce qui t'a fait hésiter ? » et le verdict caché ? MRR et abonnés à passer sur Adapty ? Test « Stripe contre Apple / Google » dans Cockpit ? Essai web du 25/12 à 14h50, test de l'équipe ? Groupes mensuel 3 jours / annuel 7 jours dans Cockpit ? Essais web annulés en quelques minutes. Essais web iPhone à compter dans « iPhone » ? Produit Stripe `prod_VVn9RSjBXI7xtP` annuel ou mensuel ? RevenueCat sur le nouveau compte Google Play. Rapports de ventes Apple (erreur 500).
+
 ## 01/01/2027
 
 Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`unified-ios-android`** (101e34f8, 31/12 à 22h46), plus récente que `adapty-unified` (14/12). Depuis hier, dans le code : résiliation en ligne des abonnements web (Stripe) depuis l'app, catalogue lu par Cloudflare, règles halal, traductions.

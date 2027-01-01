@@ -15,7 +15,7 @@ import { nb, dec, euros, duree, lisible, table, barre, barresH, cartes, note, EC
 // assez d'installs pour classer des groupes entre eux
 const A_CLASSER = 100;
 const choix = { section: "global", groupe: "tous|", versions: "maj" };
-export const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"], ["manque", "Pas encore mesuré"]];
+export const SECTIONS = [["global", "Vue globale"], ["pays", "Par pays"], ["onboarding", "Onboarding"], ["paywalls", "Paywalls"], ["app", "Dans l'app"], ["restrictions", "Restrictions"]];
 const GROUPES = { "tous|": "Tous les installs", "chemin|general": "Chemin général", "chemin|grossesse": "Chemin grossesse", "chemin|avant_choix": "Arrêté avant le choix du chemin",
   "paywall|freemium": "Avec accès gratuit (freemium)", "paywall|hard": "Hard paywall", "offre|gratuit": "Gratuits", "offre|abonne": "Abonnés ou en essai",
   "classement|inscrit": "Inscrits au classement", "classement|non_inscrit": "Pas au classement", "store|ios": "iPhone", "store|android": "Android" };
@@ -350,18 +350,7 @@ function restrictions(s) {
   ];
 }
 
-const MANQUE = [
-  ["Pays réel à l'install", "app_events.country vaut « FR » pour tout le monde : corriger la détection (pays du store ou de l'appareil)"],
-  ["Achat rattaché à un des 4 paywalls", "purchase_started, purchase_cancelled, purchase_completed : ajouter paywall_variant (freemium ou hard), paywall_design (da1 ou da2) et paywall_source"],
-  ["Réponses aux écrans à choix multiples « Fini les doutes »", "onboarding_answered (g_noMore, g_no_more) : envoyer le libellé choisi, pas seulement son numéro"],
-  ["Choix « Autre »", "aucun écran n'envoie de valeur « autre » : l'ajouter à onboarding_answered (la valeur « autre » seulement, jamais le texte saisi)"],
-  ["Écran passé ou fermé", "onboarding_tap element=skip n'existe que sur quelques écrans : l'envoyer partout où « Passer » existe"],
-  ["Abonnement relié à l'install", "poser l'identifiant RevenueCat sur les événements de l'app (rc_app_user_id) pour rattacher tous les essais et paiements"],
-  ["Classement consulté", "engagement_leaderboard_viewed : à vérifier dans la prochaine version, aucun envoi sur les 7 derniers jours"],
-];
-
-const RENDUS = { global: globale, pays, onboarding, paywalls, app: dansLapp, restrictions,
-  manque: () => [table("Ce qui n'est pas encore mesuré", ["Question sans réponse", "Ce qu'il faut ajouter à l'app (nouvelle version)"], MANQUE)] };
+const RENDUS = { global: globale, pays, onboarding, paywalls, app: dansLapp, restrictions };
 
 /** La page Segments. `relire` la redessine après un choix. */
 export async function segments(ctx, relire) {

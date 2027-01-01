@@ -4,24 +4,23 @@
 
 import { h, segmente, rendu } from "../../composants.js";
 import { nb, lisible, table, tri, cartes, note, ECRANS_OB } from "./nouveau.js";
-import { nomNouveauZest, ETAPES_PAYWALL } from "./noms_onboarding.js";
+import { nomNouveauZest, ETAPES_PAYWALL, GESTES, CARTES_PIEGE, ENDROITS_ACHAT } from "./noms_onboarding.js";
 import { brefSuivi } from "../en_bref.js";
 import { enBref } from "../../composants.js";
 
 const RIEN = "0, pas encore de données";
 const choix = { section: "onboarding" };
-export const SECTIONS = [["onboarding", "Nouvel onboarding"], ["paywalls", "Paywalls"], ["relance", "Relance et web"], ["nouveautes", "Nouveautés"], ["pays", "Pays et versions"], ["manque", "À ajouter dans l'app"]];
+export const SECTIONS = [["onboarding", "Nouvel onboarding"], ["paywalls", "Paywalls"], ["relance", "Relance et web"], ["nouveautes", "Nouveautés"], ["pays", "Pays et versions"]];
 
 // les pages du nouvel onboarding, dans l'ordre du parcours (z_<nom>)
 const PAGES = [["splash", "Écran d'ouverture"], ["hello", "Bonjour"], ["restrictions", "Choix des restrictions"], ["restriction", "Nom de la restriction"], ["name", "Prénom"], ["nice", "Enchanté"], ["country", "Pays (remplace « Enchanté »)"], ["forWho", "Pour qui"], ["since", "Depuis quand (ou semaines de grossesse)"], ["dietitians", "Diététiciens"], ["noMore", "« Fini les doutes »"], ["noMoreReply", "Réponse à « Fini les doutes »"], ["expert", "L'experte"], ["ready", "Prêt"], ["why", "Pourquoi"], ["looks", "Les apparences"], ["feel", "Le ressenti"], ["specialty", "Spécialité"], ["reviews", "Avis"], ["aisle", "Rayon ou panier"], ["product", "Un produit"], ["days", "Jours de courses"], ["hours", "Heure des courses"], ["shelf", "En rayon"], ["analysis", "Analyse"], ["trap", "Jeu du panier piégé"], ["store", "Magasin"], ["people", "Les proches"], ["recipes", "Recettes"], ["cooking", "Cuisine"], ["everywhere", "Partout"], ["plan", "Votre plan"], ["withZest", "Avec Zest"], ["commit", "Engagement"]];
-const GESTES = [["restriction", "Restriction choisie"], ["restriction_one_only", "Restriction : un seul choix permis"], ["option", "Réponse choisie"], ["since", "Ancienneté choisie"], ["weeks", "Semaine de grossesse choisie"], ["no_more", "« Fini les doutes » : choix"], ["no_more_other", "« Fini les doutes » : « Autre »"], ["why", "« Pourquoi » : choix"], ["feel", "Ressenti : choix"], ["trap", "Panier piégé : partie jouée"], ["trap_card", "Panier piégé : carte touchée"], ["store", "Magasin choisi"], ["cooking", "Cuisine : choix"], ["commit", "Engagement validé"], ["country", "Pays choisi"], ["country_not_listed", "« Votre pays n'est pas là ? » touché"], ["country_wanted", "Pays demandé, pas encore ouvert"], ["skip", "Page passée"]];
 
 const SOURCES = [["auto", "Fin d'onboarding"], ["flow_da1", "Parcours paywall, design 1"], ["flow_da2", "Parcours paywall, design 2"], ["first_scan", "Premier scan"], ["scan_close", "Fermeture d'un scan"], ["daily", "Rappel du jour"], ["gate:scans_illimites", "Limite de scans atteinte"], ["gate:scan_menu", "Scan de menu"], ["gate:profils_supplementaires", "Profils supplémentaires"], ["premium_page", "Page Premium"], ["premium_plans", "Offres Premium"], ["premium_all_plans", "Toutes les offres"], ["premium_exit_offer", "Offre de sortie"], ["family", "Famille"], ["manage", "Gestion de l'abonnement"], ["user", "Ouvert par la personne"]];
 const PAYWALL = ["paywall_shown", "paywall_plan_selected", "paywall_close_tapped", "paywall_left", "paywall_continued_free", "paywall_restore"];
 
 const RELANCE = [["winback_funnel_start", "Relance : parcours démarré"], ["winback_verdict", "Relance : décision prise"], ["winback_not_eligible", "Relance : non éligible"], ["winback_triggered", "Relance déclenchée"], ["winback_page_viewed", "Page de relance vue"], ["winback_cta_tapped", "Bouton de l'offre touché"], ["winback_purchase_started", "Achat lancé"], ["winback_purchased", "Achat réussi"], ["winback_purchase_cancelled", "Achat annulé"], ["winback_purchase_failed", "Achat en échec"], ["winback_dismissed", "Page fermée"], ["winback_gift_opened", "Cadeau ouvert"], ["winback_widget_shown", "Bandeau affiché"], ["winback_widget_tapped", "Bandeau touché"], ["winback_widget_hidden", "Bandeau masqué"], ["winback_notif_scheduled", "Notification programmée"], ["winback_notif_opened", "Notification ouverte"], ["winback_expiring_scheduled", "Rappel d'expiration programmé"], ["winback_expiring_opened", "Rappel d'expiration ouvert"], ["winback_expired", "Offre expirée"], ["winback_db_error", "Erreur serveur"],
   ["trial_gift_viewed", "Cadeau d'essai vu"], ["trial_gift_continue", "Cadeau d'essai accepté"], ["trial_gift_closed", "Cadeau d'essai fermé"], ["offer_consent_shown", "Accord demandé pour l'offre"], ["offer_consent_choice", "Accord : réponse"], ["offer_grant_started", "Offre accordée"], ["offer_grant_message_closed", "Message d'offre fermé"], ["free_nudge_armed", "Petit rappel aux gratuits : prévu"], ["free_nudge_entry", "Petit rappel : ouvert"], ["free_nudge_free_entry", "Petit rappel : suite en gratuit"], ["free_nudge_tapped", "Petit rappel : touché"], ["daily_offer_shown", "Offre du jour affichée"], ["referral_second_offer_blocked", "Parrainage : seconde offre refusée"]];
-const ACHATS = [["premium_lock_tapped", "", "Fonction verrouillée touchée"], ["purchase_started", "monthly", "Achat mensuel lancé"], ["purchase_started", "annual", "Achat annuel lancé"], ["purchase_completed", "monthly", "Achat mensuel réussi"], ["purchase_completed", "annual", "Achat annuel réussi"], ["trial_started", "*", "Essai démarré"], ["purchase_cancelled", "paywall", "Achat annulé (paywall)"], ["purchase_cancelled", "winback", "Achat annulé (relance)"], ["purchase_failed", "paywall", "Achat en échec (paywall)"], ["paywall_exit", "*", "Sortie du paywall"], ["paywall_shown_to_subscriber", "*", "Paywall montré à un abonné"]];
+const ACHATS = [["premium_lock_tapped", "", "Fonction verrouillée touchée"], ["purchase_started", "monthly", "Achat mensuel lancé"], ["purchase_started", "annual", "Achat annuel lancé"], ["purchase_completed", "monthly", "Achat mensuel réussi"], ["purchase_completed", "annual", "Achat annuel réussi"], ["trial_started", "*", "Essai démarré"], ["paywall_exit", "*", "Sortie du paywall"], ["paywall_shown_to_subscriber", "*", "Paywall montré à un abonné"]];
 const STRIPE = [["INITIAL_PURCHASE (essai)", "Essais démarrés"], ["INITIAL_PURCHASE", "Premiers paiements"], ["RENEWAL", "Renouvellements"], ["CANCELLATION", "Résiliations"], ["EXPIRATION", "Expirations"]];
 
 const QUIZ = [["quiz_opened", "Quiz ouvert"], ["quiz_answered", "Question répondue"], ["quiz_finished", "Quiz fini"], ["quiz_streak_validated", "Série validée"], ["quiz_play_without_points", "Partie sans points"]];
@@ -32,15 +31,6 @@ const RECHERCHE = [["found", "Trouvé"], ["not_found", "Pas trouvé"], ["searchi
 const PAYS = [["FR", "France"], ["US", "États-Unis"], ["DE", "Allemagne"], ["ES", "Espagne"], ["IT", "Italie"], ["MX", "Mexique"], ["GB", "Royaume-Uni"], ["BE", "Belgique"], ["CH", "Suisse"]];
 const BOUTIQUES = [["FRA", "France"], ["USA", "États-Unis"], ["DEU", "Allemagne"], ["ESP", "Espagne"], ["ITA", "Italie"], ["MEX", "Mexique"], ["GBR", "Royaume-Uni"], ["BEL", "Belgique"], ["CHE", "Suisse"]];
 const LANGUES = [["fr", "Français"], ["en", "Anglais"], ["de", "Allemand"], ["es", "Espagnol"], ["it", "Italien"]];
-
-const MANQUE = [
-  ["Paiement web Stripe (US)", "achat lancé et réussi sans mention du web ni de l'endroit ; l'abandon sur la page Stripe n'envoie rien ; le lien « Payer dans l'app » et l'échec du retour d'achat ne sont pas mesurés"],
-  ["Paywall de fermeture de scan", "affichage compté, mais ni fermeture ni refus : envoyer paywall_left"],
-  ["Offre de sortie", "seul l'affichage est envoyé, ni accepté ni refusé"],
-  ["Achats par paywall", "purchase_started et purchase_completed sans la source ni le design du paywall"],
-  ["Réponses de l'onboarding", "les pages jours, heure, proches et rayon n'envoient pas la valeur choisie ; la page engagement n'est jamais vue avec le parcours paywall, l'écran d'ouverture est souvent passé"],
-  ["« Autre » dans « Fini les doutes »", "le texte tapé par la personne part avec l'événement : n'envoyer que « autre » (vie privée)"],
-];
 
 /** Les lignes du serveur, indexées par « événement|clé » ; la clé « * » est le total de l'événement. */
 function index(s) {
@@ -83,7 +73,7 @@ function onboarding(x) {
     table("Nouvel onboarding, page par page", ["Page", "Vues", "Appareils", "Temps mesurés"], pages, "dans l'ordre du parcours ; certaines pages dépendent des réponses"),
     table("Gestes", ["Geste", "Fois"], GESTES.map(([id, nom]) => [nom, principal(geste(id))])),
     table("Jeu du panier piégé : cartes touchées", ["Carte", "Fois"],
-      [["piege", "Carte piège"], ["compatible", "Carte compatible"]].map(([id, nom]) => [nom, principal(x.de("onboarding_tap", "z_trap|trap_card=" + id))])),
+      CARTES_PIEGE.map(([id, nom]) => [nom, principal(x.de("onboarding_tap", "z_trap|trap_card=" + id))])),
     compte("Réponses envoyées", [["« Fini les doutes »", x.de("onboarding_answered", "z_no_more")], ["Ressenti", x.de("onboarding_answered", "z_feel")]]),
     compte("Onboarding des versions en magasin", anciennes.length ? anciennes : [["Toutes les pages", null]], "ce que les versions actuelles envoient"),
     compte("Création d'un autre Zest, depuis l'app", nouveauZest.length ? nouveauZest : [["Toutes les pages", null]], "hors onboarding : la personne a déjà un compte"),
@@ -102,6 +92,8 @@ function paywalls(x) {
     compte("Parcours paywall, étape par étape", avecInconnues(ETAPES_PAYWALL, x.cles("paywall_step")).map(([id, nom]) => [nom, x.de("paywall_step", id)])),
     compte("Événements du test A/B (envoi seulement ; résultats dans Segments, Paywalls)", [["Design 1 attribué", x.de("paywall_design_assigned", "da1")], ["Design 2 attribué", x.de("paywall_design_assigned", "da2")], ["Test A/B attribué", x.de("paywall_ab_assigned")], ["Cohorte du test", x.de("paywall_ab_cohort")]]),
     compte("Achats dans l'app", ACHATS.map(([e, cle, nom]) => [nom, x.de(e, cle || "*")])),
+    ...[["purchase_cancelled", "Achats annulés, par endroit"], ["purchase_failed", "Achats en échec, par endroit"]].map(([e, titre]) =>
+      compte(titre, [["Tous", x.de(e)], ...avecInconnues(ENDROITS_ACHAT, x.cles(e)).map(([id, nom]) => [nom, x.de(e, id)])])),
   ];
 }
 
@@ -126,7 +118,6 @@ function nouveautes(x) {
 function pays(x) {
   const liste = (e, connues) => avecInconnues(connues, x.cles(e)).map(([id, nom]) => [nom, x.de(e, id)]);
   return [
-    note("L'app des versions en magasin envoie « FR » comme pays pour tout le monde ; la prochaine version corrige. Le pays de la boutique n'arrive qu'avec elle."),
     compte("Sessions par pays envoyé par l'app", liste("pays", PAYS)),
     compte("Paywalls vus par pays de la boutique", liste("pays_boutique", BOUTIQUES)),
     compte("Sessions par langue", liste("langue", LANGUES)),
@@ -135,9 +126,7 @@ function pays(x) {
   ];
 }
 
-const manque = () => [table("Ce que l'app n'envoie pas encore", ["Sujet", "Ce qui manque"], MANQUE)];
-
-const RENDUS = { onboarding, paywalls, relance, nouveautes, pays, manque };
+const RENDUS = { onboarding, paywalls, relance, nouveautes, pays };
 
 /** La page Suivi. `relire` la redessine après un choix. */
 export async function suivi(ctx, relire) {

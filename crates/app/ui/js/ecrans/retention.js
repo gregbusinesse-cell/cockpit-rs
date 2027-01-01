@@ -97,7 +97,7 @@ function onglets(r) {
 }
 
 const MANQUES = [
-  ["Source d'acquisition", "le filtre lit la réponse à « Comment as-tu connu Zest ? » de l'onboarding. ctx_acq_source (le lien ou la campagne d'install) n'est presque jamais rempli : à envoyer sur session_started."],
+  ["Source d'acquisition", "le filtre lit la réponse à « Comment as-tu connu Zest ? » de l'onboarding. ctx_acq_source (le lien ou la campagne d'install) arrive maintenant sur environ une session sur deux, le filtre ne le lit pas encore."],
   ["Notifications ouvertes", "notification_opened n'arrive que rarement (moins de 100 en 30 jours) : à vérifier dans l'app, au tap sur une notif iOS et Android."],
   ["Onglets", "screen_view n'arrive en volume que depuis le 7 décembre : les chiffres sur 30 jours n'en ont que quelques jours."],
   ["Churn par filtre", "RevenueCat ne donne le churn que pour tous les abonnés. Les résiliations reçues de RevenueCat (store_events, depuis le 25 novembre) ne sont pas encore reliées à l'appareil : pas de churn par restriction, version ou source."],

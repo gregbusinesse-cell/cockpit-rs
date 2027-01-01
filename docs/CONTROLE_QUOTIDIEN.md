@@ -9,7 +9,7 @@ Contrôle fait à partir de 00h12 (heure de Paris). Branche de l'app lue : **`un
 ### À retenir
 
 1. **Cockpit est encore resté arrêté 21 heures et demie**, du 31/12 à 02h48 (extinction du PC) au 01/01 à 00h14. Le PC a démarré trois fois dans la journée sans le rouvrir. Adam a vu des chiffres figés, sauf En direct et New data.
-2. **L'écran In-app est figé au 29/12.** Son calcul de la nuit a échoué (coupé à 2 minutes), et il n'y en a plus qu'un par nuit. Corrigé en base ; le premier vrai essai est le calcul de 02h10. Résultat à confirmer après 02h10.
+2. **L'écran In-app était figé au 29/12, il est de nouveau à jour.** Son calcul du 31/12 avait échoué (coupé à 2 minutes), et il n'y en a plus qu'un par nuit. Corrigé en base : le calcul de 02h10 a réussi en 73 secondes et l'écran montre le 31/12. La marge reste limitée (le dernier calcul réussi avant la correction prenait 80 secondes) : à surveiller.
 3. **Moins de monde le 31/12** : 1 442 téléphones ouvrent l'onboarding, contre 2 041 la veille.
 4. **Plus d'achats réussis** : 41 sur iPhone (23 la veille) et 5 sur Android (1 la veille).
 
